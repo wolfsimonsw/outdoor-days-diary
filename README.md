@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/wolfsimonsw/outdoor-days-diary/actions/workflows/image.yml"><img src="https://github.com/wolfsimonsw/outdoor-days-diary/actions/workflows/image.yml/badge.svg" alt="Image build"></a>
   <img src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-2496ed?logo=docker&logoColor=white" alt="Docker amd64 | arm64">
-  <img src="https://img.shields.io/badge/node-22-5fa04e?logo=nodedotjs&logoColor=white" alt="Node 22">
+  <img src="https://img.shields.io/badge/node-26-5fa04e?logo=nodedotjs&logoColor=white" alt="Node 26">
   <img src="https://img.shields.io/badge/UI-English%20%7C%20Deutsch-e8622c" alt="UI in English and German">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
 </p>
@@ -110,7 +110,7 @@ cd outdoor-days-diary
 docker compose up -d --build        # → http://localhost:3000
 ```
 
-Or from source (Node 22):
+Or from source (Node 26; 22 works too):
 
 ```sh
 cd backend

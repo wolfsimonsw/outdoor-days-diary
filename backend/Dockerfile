@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 
 # ---- build stage: compile better-sqlite3's native addon ----
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # ---- runtime stage: no compilers, runs as the unprivileged `node` user ----
-FROM node:22-alpine
+FROM node:26-alpine
 RUN apk add --no-cache su-exec
 WORKDIR /app
 ENV NODE_ENV=production \
