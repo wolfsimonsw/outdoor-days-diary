@@ -4,17 +4,20 @@ Guidance for Claude Code in this repository.
 
 ## What this is
 
-Ski Season Stats: a self-hosted ski diary. Node + Express + SQLite
+Outdoor Days Diary: a self-hosted logbook of outdoor days (skiing,
+paragliding, hiking, biking, climbing …), forked from Ski Season Stats. Node + Express + SQLite
 (better-sqlite3) in one Docker image; the frontend is static files with no
 build step. Deployment model: Tailscale/LAN only, no HTTPS or rate
-limiting of its own, manual redeploys in Portainer. Repo `github.com/wolfsimonsw/ski-season-statistics` (MIT),
+limiting of its own, manual redeploys in Portainer. Repo `github.com/wolfsimonsw/outdoor-days-diary` (MIT),
 image on ghcr.io, CI on GitHub Actions.
 
 ```
 backend/src/index.js          Express app, static serving, error handler
-backend/src/db.js             schema (users, sessions, days, tracks, crew_members, settings)
+backend/src/db.js             schema (users, sessions, days, activities, tracks, crew_members,
+                              settings); converts a Ski Season Stats database on start
 backend/src/auth.js           bearer-token sessions
-backend/src/days-store.js     day validation/normalisation, coordinates, shared queries
+backend/src/days-store.js     day + activity validation/normalisation, coordinates, totals
+                              from tracks, shared queries
 backend/src/places.js         hand-entered approximate coordinates of known places
 backend/src/xlsx-template.js  writes the empty import template (zip + XML by hand)
 backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/);
@@ -22,11 +25,16 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends)
 backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26"
 backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no dependency)
-backend/src/parsers/excel-import.js  the "Ski Season Stats" workbook -> days
+backend/src/parsers/excel-import.js  the "Ski Season Stats" workbook -> days (one ski activity each)
+backend/src/parsers/strava.js the Strava account export: activities.csv (English or German
+                              headers) + activities/* files; Strava type -> sport/type
 backend/src/parsers/fit.js    FIT reader (records + session), hand-written
-backend/src/parsers/gpx.js    GPX reader (regex, no XML library)
-backend/src/parsers/track.js  totals, climbs/runs, tour-vs-resort guess, downsampling
-backend/src/routes/           auth, users (admin), days, import (xlsx + export), tracks
+backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
+backend/src/parsers/track.js  format detection (+ .gz), totals, climbs/runs, sport guess,
+                              downsampling
+backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, tracks
+backend/public/app/sports.js  THE list of sports, their types, colours and detail fields;
+                              used by the browser and (require) the server's validation
 backend/public/app/           index.html, app.css, i18n.js, lib.js, charts.js, maps.js, app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
                               and the template dropdown (require on the server)
@@ -43,7 +51,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   committed: personal data).
 - Docker: `docker compose up -d --build`; Portainer: `deploy/compose.yml`;
   CI `.github/workflows/image.yml` runs the tests, then builds
-  `ghcr.io/wolfsimonsw/ski-season-statistics` for amd64 + arm64
+  `ghcr.io/wolfsimonsw/outdoor-days-diary` for amd64 + arm64
   (`:latest`, `:sha-…`, `:X.Y.Z` on `vX.Y.Z` tags) with the workflow's
   own `GITHUB_TOKEN` – no secrets.
   Setup, release, rollback and backup steps: `docs/DEPLOYMENT.md` – keep it
@@ -55,21 +63,41 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
 
 ## Data model
 
-- `days`: one row per log entry, owned by a user. `date` is `YYYY-MM-DD`
-  (`date_precision` 'day'), `YYYY-MM` ('month' – older logs only have
-  months) or NULL ('none'); `season` is always set. `day_count` > 1 for
-  multi-day entries ("Ischgl (Feb) 2 Days"); every statistic weights by it.
-  `source` is manual | xlsx | track. Coordinates: `coord_source` is
-  'track' (from an attached track: summit for tours, start for resort days),
+- `days`: one row per day (or log entry), owned by a user: place, weather,
+  crew, rating, notes, position. `date` is `YYYY-MM-DD` (`date_precision`
+  'day'), `YYYY-MM` ('month' – older logs only have months) or NULL
+  ('none'); then `year` and/or `season` say where it belongs. `year` is
+  the calendar year, `season` the ski season (Aug 1 – Jul 31, "2025/26");
+  both are derived from a date. `day_count` > 1 for multi-day entries
+  ("Ischgl (Feb) 2 Days"); every statistic weights by it. `source` is
+  manual | xlsx | track | strava. Coordinates: `coord_source` is 'track'
+  (from an attached track: summit for types flagged `summit`, else start),
   'manual' (user pin; wins over everything) or 'approx' (from `places.js`
-  by name). `normalizeDay` is the only place that turns input into a row.
+  by name).
+- `activities`: 1..n per day (`position` orders them; the first is the
+  day's "primary" one for stacked charts). `sport` + `type` must exist in
+  `sports.js`; `details` is JSON holding only the fields that sport/type
+  defines (validated by kind: text/int/num/select). `conditions`,
+  `vertical_m`, `distance_m`, `duration_s` are common to all. Empty
+  totals are filled from the activity's tracks, except vertical for
+  assisted types (lift, glider: `ASSISTED_ASCENT`). `external_id`
+  ('strava:<id>') is unique per user: it keeps a Strava re-import from
+  duplicating anything. `normalizeDay` / `normalizeActivity` are the only
+  places that turn input into rows; PUT /api/days/:id syncs the whole
+  activities list (with id = update, without = insert, missing = delete).
 - `tracks`: parsed track (summary JSON, downsampled points
-  `[lat, lon, ele, sec, hr, metres]` ≤ 3000, preview ≤ ~160 points, bbox);
-  `day_id` NULL until the user picks a day (leftovers deleted after 24 h).
-  The original file is `DATA_DIR/tracks/<id>.<format>`; deleting a day,
-  track or user must delete these files too (`deleteTrackFiles`).
+  `[lat, lon, ele, sec, hr, metres]` ≤ 3000, preview ≤ ~160 points, bbox),
+  belonging to an activity (`activity_id`, and `day_id` for queries);
+  both NULL until the user picks one (leftovers deleted after 24 h). The
+  original file is `DATA_DIR/tracks/<id>.<format>`; deleting an activity,
+  day, track or user must delete these files too (`deleteTrackFiles`).
+- Strava uploads wait in `DATA_DIR/tmp/` between preview and import
+  (token, 2 h). Dates in activities.csv are UTC; the browser sends its
+  offset (`tz`), so a day can be off by one around DST changes at most.
 
 ## Excel import rules
+
+Every row becomes a day with one ski activity (type resort or tour).
 
 Columns are found by header text (the layout changed between seasons).
 Wrong-year dates are moved into the sheet's season and noted on the day and
@@ -99,19 +127,29 @@ once a season.
 - Two languages: German (source, informal "du") and English. `i18n.js`
   (loaded first): `t('German text {x}', {x})` / `tn(n, one, many)`; the
   German text is the key, English lives in the `EN` dictionary – every new
-  UI string needs an `EN` entry (set `localStorage.ssv_i18n_debug` to get
-  warnings for missing ones). Language = `localStorage.ssv_lang`, else the
+  UI string needs an `EN` entry (set `localStorage.odd_i18n_debug` to get
+  warnings for missing ones). Language = `localStorage.odd_lang`, else the
   browser (de* → German, otherwise English); switch under More and on the
   login card. Numbers/dates use `LOCALE` (de-DE / en-GB), never a fixed
   locale. API errors are English, mapped in `apiMessage()` (lib.js).
 - Dark by default, light under `prefers-color-scheme: light`, CSS variables
-  only. Resort = blue (`--resort`), tour = orange (`--tour`) everywhere.
+  only. Each sport has a colour (`--sport-*`), each type one of the
+  category colours (ski keeps resort = blue `--resort`, tour = orange
+  `--tour`). In the "all sports" view the categories are sports, in a
+  sport's view its types (`catsFor()` in lib.js); rows, badges and cards
+  take the colour from `--c`.
+- Every view is filtered by the sport chips and the period chips: calendar
+  year, or ski season for skiing (`periodKind()`). `project(day, sport)`
+  narrows a day to that sport's activities and totals; `computeStats`
+  counts a day once per category in `withCat` and by its first activity in
+  `byCat` (so stacked bars add up).
 - Charts are hand-rolled SVG (charts.js) following data-viz rules: bars
   ≤ 24px with 4px rounded ends, 2px gaps between stacked segments, hairline
   grid, legend for ≥ 2 series, tooltip on every mark (`data-tip`, one
   global handler in lib.js), "Tabelle" toggle on each chart. The category
   colours (`--cat-*`) were checked with the dataviz palette validator in
-  both modes – re-run it if they change.
+  both modes – re-run it if they change. The `--sport-*` colours have not
+  been run through it yet.
 - Leaflet: a map needs a view before polylines are added (else
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make

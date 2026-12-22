@@ -32,7 +32,7 @@ const Api = {
     if (!res.ok) {
       if (res.status === 401 && !path.startsWith('/api/auth/login')) {
         this.setToken(null);
-        window.dispatchEvent(new Event('ssv:logout'));
+        window.dispatchEvent(new Event('odd:logout'));
       }
       throw new ApiError(apiMessage(path, res.status, data), res.status, data?.code);
     }

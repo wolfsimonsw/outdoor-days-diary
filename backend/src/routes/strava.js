@@ -15,7 +15,7 @@ const express = require('express');
 const { db, DATA_DIR } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
-const { readStravaExport } = require('../parsers/strava');
+const { readStravaExport, mapStravaType } = require('../parsers/strava');
 const { saveTrack, linkTrack } = require('./tracks');
 
 const router = express.Router();
@@ -42,13 +42,13 @@ function localDate(iso, tz) {
 function preview(userId, activities) {
   const done = new Set(db.prepare("SELECT external_id FROM activities WHERE user_id = ? AND external_id LIKE 'strava:%'").all(userId).map((r) => r.external_id));
   const byType = new Map();
+  // what the Strava type itself becomes; flights found by their name are
+  // counted apart (flightsByName) and have their own checkbox
   for (const a of activities) {
-    const e = byType.get(a.type) || { type: a.type, count: 0, withFile: 0, imported: 0, mapped: a.mapped };
+    const e = byType.get(a.type) || { type: a.type, count: 0, withFile: 0, imported: 0, mapped: mapStravaType(a.type, '') };
     e.count++;
     if (a.file) e.withFile++;
     if (done.has(`strava:${a.id}`)) e.imported++;
-    // a type maps by its name except for single named flights: show the type's own mapping
-    if (a.mapped && (!e.mapped || e.mapped.sport === 'paragliding')) e.mapped = a.mapped;
     byType.set(a.type, e);
   }
   const starts = activities.map((a) => a.start).filter(Boolean).sort();

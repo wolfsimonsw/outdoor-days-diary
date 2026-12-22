@@ -1,7 +1,7 @@
 # Build & deploy
 
 ```
-push to main ──► GitHub Actions ──► tests ──► image ──► ghcr.io/wolfsimonsw/ski-season-statistics:latest
+push to main ──► GitHub Actions ──► tests ──► image ──► ghcr.io/wolfsimonsw/outdoor-days-diary:latest
                                                                    │
                                                                    ▼
                                               Portainer: "Pull and redeploy" (manual)
@@ -9,7 +9,7 @@ push to main ──► GitHub Actions ──► tests ──► image ──► 
 tag v1.2.3   ──► same, plus image tags :1.2.3 and :1.2
 ```
 
-- **Repository:** `github.com/wolfsimonsw/ski-season-statistics` (private).
+- **Repository:** `github.com/wolfsimonsw/outdoor-days-diary` (private).
   The clone pushes with its own deploy key from the Bitwarden SSH agent,
   pinned in `core.sshCommand` (GitHub deploy keys work for one repo only).
 - **CI:** `.github/workflows/image.yml`. It runs when something under
@@ -47,7 +47,7 @@ The package is private, like the repo. It appears under the repo's
 - If the first push of the package fails with `denied: permission_denied`
   (this happens when a package of that name existed before), open the
   package → **Package settings** → Manage Actions access → add the repo
-  `ski-season-statistics` with **Write**.
+  `outdoor-days-diary` with **Write**.
 
 ### 2. A GitHub token for Portainer
 
@@ -67,8 +67,8 @@ that token. If Portainer already has a `ghcr.io` entry, nothing to add.
 
 Portainer → **Stacks** → Add stack → **Repository**
 
-- Name: `ski-season-statistics`
-- Repository URL: `https://github.com/wolfsimonsw/ski-season-statistics`
+- Name: `outdoor-days-diary`
+- Repository URL: `https://github.com/wolfsimonsw/outdoor-days-diary`
 - Repository reference: `refs/heads/main`
 - Compose path: `deploy/compose.yml`
 - Authentication: on, with your GitHub username and the token
@@ -115,10 +115,10 @@ migration says otherwise in the commit log.
 
 Two volumes (Docker names with the stack prefix):
 
-- `ski-season-statistics_data` at `/app/data`: `app.db` (SQLite: accounts,
-  ski days, crew, track summaries; plus `app.db-wal` / `app.db-shm` while it
+- `outdoor-days-diary_data` at `/app/data`: `app.db` (SQLite: accounts,
+  days, activities, crew, track summaries; plus `app.db-wal` / `app.db-shm` while it
   runs) and `tracks/<id>.fit|gpx` (the original track files)
-- `ski-season-statistics_backups` at `/app/backups`: the backup archives,
+- `outdoor-days-diary_backups` at `/app/backups`: the backup archives,
   or a host folder instead (`BACKUP_HOST_DIR`, see below)
 
 ### Built-in backups
@@ -129,7 +129,7 @@ admin switches them on** there. The same card shows the last run, the next
 one, free space and the list of archives, where you can download or delete
 them.
 
-Each backup is one uncompressed tar, `ski-season-stats-YYYY-MM-DD_HHMMSS.tar`:
+Each backup is one uncompressed tar, `outdoor-days-diary-YYYY-MM-DD_HHMMSS.tar`:
 
 ```
 ./backup.db      consistent snapshot of app.db (SQLite's backup API; the app keeps running)
@@ -158,10 +158,10 @@ owners, so mount it with `uid=1000,gid=1000` in `/etc/fstab` (uid 1000 is
 the app's user in the container). Give the app its own folder on it:
 
 ```sh
-mkdir -p /mnt/usb/ski-season-backups
+mkdir -p /mnt/usb/outdoor-diary-backups
 ```
 
-Then set in the stack: `BACKUP_HOST_DIR=/mnt/usb/ski-season-backups`
+Then set in the stack: `BACKUP_HOST_DIR=/mnt/usb/outdoor-diary-backups`
 and `BACKUP_SKIP_CHOWN=true`, redeploy, and switch backups on under Mehr.
 If the card reports `EACCES`, the mount isn't writable for uid 1000. Check
 the `uid=1000,gid=1000` options in `/etc/fstab`.
@@ -174,12 +174,12 @@ the `uid=1000,gid=1000` options in `/etc/fstab`.
 
    ```sh
    # archive in the backups volume:
-   docker run --rm -v ski-season-statistics_data:/data -v ski-season-statistics_backups:/b:ro alpine sh -c \
-     'cd /data && rm -rf app.db app.db-wal app.db-shm tracks && tar xf /b/ski-season-stats-2026-12-20_033000.tar && mv backup.db app.db && chown -R 1000:1000 /data'
+   docker run --rm -v outdoor-days-diary_data:/data -v outdoor-days-diary_backups:/b:ro alpine sh -c \
+     'cd /data && rm -rf app.db app.db-wal app.db-shm tracks && tar xf /b/outdoor-days-diary-2026-12-20_033000.tar && mv backup.db app.db && chown -R 1000:1000 /data'
    ```
 
    With `BACKUP_HOST_DIR`, mount that folder instead
-   (`-v /mnt/usb/ski-season-backups:/b:ro`). For a downloaded
+   (`-v /mnt/usb/outdoor-diary-backups:/b:ro`). For a downloaded
    archive, use the folder it's in.
 3. Start the stack. Logins made after the backup are gone, so log in again.
 
@@ -188,10 +188,10 @@ the `uid=1000,gid=1000` options in `/etc/fstab`.
 Without the built-in backups, the same snapshot can be taken from outside:
 
 ```sh
-C=$(docker ps -qf name=ski-season-statistics)
+C=$(docker ps -qf name=outdoor-days-diary)
 docker exec -u node "$C" node -e "require('better-sqlite3')('/app/data/app.db').backup('/app/data/backup.db').then(()=>console.log('ok'))"
-docker cp "$C":/app/data/backup.db ./ski-$(date +%F).db
-docker cp "$C":/app/data/tracks ./ski-tracks-$(date +%F)
+docker cp "$C":/app/data/backup.db ./odd-$(date +%F).db
+docker cp "$C":/app/data/tracks ./odd-tracks-$(date +%F)
 docker exec "$C" rm /app/data/backup.db
 ```
 
@@ -233,3 +233,20 @@ docker compose up -d --build     # http://localhost:3000, volume "data"
 # or from source:
 cd backend && npm install && npm start
 ```
+
+## Moving from Ski Season Stats
+
+The app reads a Ski Season Stats data folder as it is: on the first start
+it converts the database (every ski day becomes a day with one ski
+activity, tracks stay attached) and logs
+`[db] converted a Ski Season Stats database`. The conversion runs inside
+one transaction; take a backup first anyway. To reuse the old volume, copy
+it into the new stack's data volume while both stacks are stopped:
+
+```sh
+docker run --rm -v ski-season-statistics_data:/from:ro -v outdoor-days-diary_data:/to alpine \
+  sh -c 'cp -a /from/. /to/ && chown -R 1000:1000 /to'
+```
+
+Old backup archives (`ski-season-stats-*.tar`) restore the same way as
+new ones; the app converts the restored database on its next start.

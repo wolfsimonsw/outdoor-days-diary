@@ -1,23 +1,29 @@
-/* Ski Season Stats — the app. One page, hash routes:
+/* Outdoor Days Diary — the app. One page, hash routes:
    #/overview  #/days  #/day/<id>  #/map  #/import  #/settings
-   UI German ("du") or English via t() (i18n.js), API English. Data: GET /api/days once, kept in App.days. */
+   UI German ("du") or English via t() (i18n.js), API English.
+   Data: GET /api/days once, kept in App.days: days, each with activities[]
+   (sport, type, details, tracks[]). Every view looks at one sport or all
+   (App.sport) and one period: calendar years, or ski seasons for skiing. */
 'use strict';
 
-const SEASON_KEY = 'ssv_season';
+const SPORT_KEY = 'odd_sport';
+const PERIOD_KEY = 'odd_period_'; // + 'year' | 'season'
 const App = {
   user: null,
   days: [],
-  season: localStorage.getItem(SEASON_KEY) || null,
+  sport: localStorage.getItem(SPORT_KEY) || 'all',
+  periods: { year: localStorage.getItem(`${PERIOD_KEY}year`), season: localStorage.getItem(`${PERIOD_KEY}season`) },
   view: null,
-  filters: { q: '', type: 'all' },
+  filters: { q: '', cat: 'all' },
   cleanup: [],
   drawer: null,
   version: null,
 };
 const root = document.getElementById('root');
+const APP_NAME = 'Outdoor Days Diary';
 
 /* ---------------- boot & auth ---------------- */
-window.addEventListener('ssv:logout', () => { App.user = null; showLogin(); });
+window.addEventListener('odd:logout', () => { App.user = null; showLogin(); });
 
 async function boot() {
   Api.get('/health').then((h) => { App.version = h; }).catch(() => {});
@@ -41,8 +47,8 @@ async function showLogin() {
   try { needsBootstrap = (await Api.get('/api/auth/status')).needsBootstrap; } catch { /* show login anyway */ }
   root.innerHTML = `<div class="login"><div class="login-card">
     <div class="lang-toggle" role="group" aria-label="Sprache / Language">${['de', 'en'].map((l) => `<button type="button" data-lang="${l}" class="${l === LANG ? 'active' : ''}" aria-pressed="${l === LANG}" title="${l === 'de' ? 'Deutsch' : 'English'}">${l.toUpperCase()}</button>`).join('<span aria-hidden="true">|</span>')}</div>
-    <div class="brand">${LOGO}<div>Ski Season Stats</div></div>
-    <p>${needsBootstrap ? t('Willkommen! Leg dein Konto an – es wird das Admin-Konto.') : t('Melde dich an, um deine Saison zu sehen.')}</p>
+    <div class="brand">${LOGO}<div>${APP_NAME}</div></div>
+    <p>${needsBootstrap ? t('Willkommen! Leg dein Konto an – es wird das Admin-Konto.') : t('Melde dich an, um deine Outdoor-Tage zu sehen.')}</p>
     <form id="login-form">
       <label class="field"><span>${t('Benutzername')}</span><input name="username" autocomplete="username" required autofocus></label>
       <label class="field"><span>${t('Passwort')}</span><input name="password" type="password" autocomplete="${needsBootstrap ? 'new-password' : 'current-password'}" required minlength="${needsBootstrap ? 8 : 1}"></label>
@@ -69,41 +75,63 @@ async function loadDays() {
   [App.days, App.crew] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => [])]);
 }
 
-function seasons() {
-  const set = new Set(App.days.map((d) => d.season));
-  set.add(currentSeason());
-  return [...set].sort().reverse();
+/* ---------------- sport & period ---------------- */
+/** Sports that occur in the log, in sports.js order. */
+function sportsInUse() {
+  const used = new Set(App.days.flatMap((d) => d.activities.map((a) => a.sport)));
+  return SPORTS.filter((s) => used.has(s.key)).map((s) => s.key);
 }
-function activeSeason() {
-  const all = seasons();
-  if (App.season === 'all') return 'all';
-  if (App.season && all.includes(App.season)) return App.season;
-  // default: the running season if it has days, else the latest with data
-  const cur = currentSeason();
-  if (App.days.some((d) => d.season === cur)) return cur;
-  return App.days.length ? [...new Set(App.days.map((d) => d.season))].sort().pop() : cur;
+function activeSport() {
+  return App.sport !== 'all' && SPORT_BY_KEY.has(App.sport) ? App.sport : 'all';
 }
-function setSeason(s) {
-  App.season = s;
-  localStorage.setItem(SEASON_KEY, s);
+function setSport(s) {
+  App.sport = s;
+  App.filters.cat = 'all';
+  localStorage.setItem(SPORT_KEY, s);
   route();
 }
-const daysIn = (season) => (season === 'all' ? App.days : App.days.filter((d) => d.season === season));
+const activeKind = () => periodKind(activeSport());
+/** The days of the active sport, projected (see project() in lib.js). */
+const sportDays = (sport = activeSport()) => App.days.map((d) => project(d, sport)).filter(Boolean);
+
+function periods(kind = activeKind(), days = sportDays()) {
+  const set = new Set(days.map((d) => periodOf(d, kind)).filter(Boolean));
+  set.add(currentPeriod(kind));
+  return [...set].sort().reverse();
+}
+function activePeriod(kind = activeKind()) {
+  const days = sportDays();
+  const all = periods(kind, days);
+  const chosen = App.periods[kind];
+  if (chosen === 'all') return 'all';
+  if (chosen && all.includes(chosen)) return chosen;
+  // default: the running period if it has days, else the latest with data
+  const cur = currentPeriod(kind);
+  if (days.some((d) => periodOf(d, kind) === cur)) return cur;
+  const withData = [...new Set(days.map((d) => periodOf(d, kind)).filter(Boolean))].sort();
+  return withData.length ? withData.pop() : cur;
+}
+function setPeriod(p, kind = activeKind()) {
+  App.periods[kind] = p;
+  localStorage.setItem(`${PERIOD_KEY}${kind}`, p);
+  route();
+}
+const inPeriod = (days, p, kind = activeKind()) => (p === 'all' ? days : days.filter((d) => periodOf(d, kind) === p));
 
 /* ---------------- shell & routing ---------------- */
 function startApp() {
   root.innerHTML = `<div class="app">
     <header class="topbar"><div class="topbar-inner">
-      <a class="brand" href="#/overview">${LOGO}<div>Ski Season Stats<small>${t('Saison-Tagebuch')}</small></div></a>
+      <a class="brand" href="#/overview">${LOGO}<div>${APP_NAME}<small>${t('Tagebuch für draußen')}</small></div></a>
       <nav class="nav">
         <a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
-        <a href="#/days" data-nav="days">${icon('list')}<span>${t('Skitage')}</span></a>
+        <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
         <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
         <a href="#/import" data-nav="import">${icon('upload')}<span>${t('Import')}</span></a>
         <a href="#/settings" data-nav="settings">${icon('settings')}<span>${t('Mehr')}</span></a>
       </nav>
       <div class="spacer"></div>
-      <button class="btn primary" id="add-day" aria-label="${t('Skitag eintragen')}">${icon('plus')}<span class="add-label">${t('Skitag')}</span></button>
+      <button class="btn primary" id="add-day" aria-label="${t('Tag eintragen')}">${icon('plus')}<span class="add-label">${t('Tag')}</span></button>
     </div></header>
     <main id="main"></main>
   </div>`;
@@ -138,15 +166,33 @@ function renderView(view) {
   ({ overview: viewOverview, days: viewDays, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
 }
 
-function seasonBar(onPick, { includeAll = true, current = activeSeason() } = {}) {
-  const cur = currentSeason();
-  return `<div class="seasonbar" role="tablist">
-    ${includeAll ? `<button class="chip ${current === 'all' ? 'active' : ''}" data-season="all">${t('Alle')}</button>` : ''}
-    ${seasons().map((s) => `<button class="chip ${current === s ? 'active' : ''}" data-season="${s}" title="${t('Saison {season}', { season: s })}">${s}${s === cur ? `<span class="dot" title="${t('laufende Saison')}"></span>` : ''}</button>`).join('')}
+/** Chips: all sports, then each sport in the log (the picked one always shows). */
+function sportBar() {
+  const cur = activeSport();
+  const list = sportsInUse();
+  if (cur !== 'all' && !list.includes(cur)) list.push(cur);
+  if (list.length < 2 && cur === 'all') return '';
+  return `<div class="seasonbar sportbar" role="tablist" aria-label="${t('Sportart')}">
+    <button class="chip ${cur === 'all' ? 'active' : ''}" data-sport="all">${t('Alle Sportarten')}</button>
+    ${list.map((s) => `<button class="chip ${cur === s ? 'active' : ''}" data-sport="${s}" style="--c:${sportColor(s)}">${icon(sportDef(s).icon)}${esc(sportLabel(s, true))}</button>`).join('')}
   </div>`;
 }
-function wireSeasonBar(el, onPick = setSeason) {
-  el.querySelectorAll('[data-season]').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.season)));
+
+function periodBar({ includeAll = true, current = activePeriod() } = {}) {
+  const kind = activeKind();
+  const cur = currentPeriod(kind);
+  return `<div class="seasonbar" role="tablist" aria-label="${kind === 'season' ? t('Saison') : t('Jahr')}">
+    ${includeAll ? `<button class="chip ${current === 'all' ? 'active' : ''}" data-period="all">${t('Alle')}</button>` : ''}
+    ${periods(kind).map((p) => `<button class="chip ${current === p ? 'active' : ''}" data-period="${p}" title="${esc(periodLabel(p, kind))}">${p}${p === cur ? `<span class="dot" title="${kind === 'season' ? t('laufende Saison') : t('laufendes Jahr')}"></span>` : ''}</button>`).join('')}
+  </div>`;
+}
+function wireBars(el) {
+  el.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => setPeriod(b.dataset.period)));
+  el.querySelectorAll('[data-sport]').forEach((b) => b.addEventListener('click', () => setSport(b.dataset.sport)));
+}
+/** Page head: title, then sport chips and period chips. */
+function pageHead(title) {
+  return `<div class="page-head"><h1>${title}</h1><div class="spacer"></div><div class="bars">${sportBar()}${periodBar()}</div></div>`;
 }
 
 /* ---------------- overview ---------------- */
@@ -163,24 +209,46 @@ function ridgeSvg() {
   </svg>`;
 }
 
-function viewOverview(main) {
-  const season = activeSeason();
-  const days = daysIn(season);
-  const st = computeStats(days);
-  const allSeasons = seasons().slice().reverse();
-  const isAll = season === 'all';
+/** "Outdoor-Tage" in the all view, else "Skitage", "Flugtage" … */
+function daysWord(sport, n) {
+  const words = {
+    all: ['{n} Outdoor-Tag', '{n} Outdoor-Tage'],
+    ski: ['{n} Skitag', '{n} Skitage'],
+    paragliding: ['{n} Flugtag', '{n} Flugtage'],
+    hiking: ['{n} Bergtag', '{n} Bergtage'],
+    bike: ['{n} Radtag', '{n} Radtage'],
+    climbing: ['{n} Klettertag', '{n} Klettertage'],
+    other: ['{n} Tag', '{n} Tage'],
+  }[sport] || ['{n} Tag', '{n} Tage'];
+  return tn(n, words[0], words[1], { n: fmtInt(n) });
+}
+const daysTitle = (sport) => { const s = daysWord(sport, 2).replace(/^\S+\s/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-  // delta vs previous season (same point in time for a running season)
+function viewOverview(main) {
+  const sport = activeSport();
+  const kind = activeKind();
+  const period = activePeriod();
+  const cats = catsFor(sport);
+  const catBy = new Map(cats.map((c) => [c.key, c]));
+  const allDays = sportDays();
+  const days = inPeriod(allDays, period);
+  const st = computeStats(days, cats);
+  const allPeriods = periods(kind, allDays).slice().reverse();
+  const isAll = period === 'all';
+  const title = `${sport === 'all' ? t('Alle Sportarten') : esc(sportLabel(sport))} · ${isAll ? (kind === 'season' ? t('alle Saisons') : t('alle Jahre')) : esc(periodLabel(period, kind))}`;
+
+  // delta vs the previous period (same point in time for a running one)
   let deltaHtml = '';
   if (!isAll) {
-    const prev = seasonLabel(seasonStart(season) - 1);
-    const prevDays = daysIn(prev);
+    const prev = prevPeriod(period, kind);
+    const prevDays = inPeriod(allDays, prev);
     if (prevDays.length) {
       let prevCount;
       let label;
-      if (season === currentSeason()) {
-        const offset = (new Date() - new Date(seasonStart(season), 7, 1)) / 86400000;
-        prevCount = prevDays.filter((d) => d.date && (parseYMD(d.date_precision === 'month' ? `${d.date}-15` : d.date) - new Date(seasonStart(prev), 7, 1)) / 86400000 <= offset).reduce((a, d) => a + (d.day_count || 1), 0);
+      if (period === currentPeriod(kind)) {
+        const offset = (new Date() - periodWindow(period, kind).start) / 86400000;
+        const prevStart = periodWindow(prev, kind).start;
+        prevCount = prevDays.filter((d) => d.date && (parseYMD(d.date_precision === 'month' ? `${d.date}-15` : d.date) - prevStart) / 86400000 <= offset).reduce((a, d) => a + (d.day_count || 1), 0);
         label = t('ggü. {prev} bis heute', { prev });
       } else {
         prevCount = prevDays.reduce((a, d) => a + (d.day_count || 1), 0);
@@ -190,119 +258,132 @@ function viewOverview(main) {
       deltaHtml = `<span class="delta ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${diff > 0 ? '+' : ''}${diff} ${label}</span>`;
     }
   }
-  const seasonsWithData = new Set(App.days.map((d) => d.season)).size;
+  const periodsWithData = new Set(allDays.map((d) => periodOf(d, kind)).filter(Boolean)).size;
+  const shownCats = cats.filter((c) => st.withCat[c.key]);
+  const mixed = sport === 'all' && days.some((d) => d.cats.length > 1);
 
+  // tiles: shared ones, then what the sport has to say
+  const tiles = [];
+  if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Tag mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
+  if (st.distance) tiles.push(tile('route', t('Distanz'), `${fmtInt(st.distance / 1000)} km`, st.duration ? t('{time} unterwegs', { time: fmtDuration(st.duration) }) : ''));
+  if (sport === 'ski' || (sport === 'all' && st.withCat.ski)) {
+    const skiDays = sport === 'ski' ? st.total : st.withCat.ski;
+    tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), skiDays ? t('{pct} % der Skitage', { pct: Math.round((st.powder / skiDays) * 100) }) : ''));
+  }
+  if (st.airtime || (sport === 'paragliding')) tiles.push(tile('glider', t('Flugzeit'), fmtDuration(st.airtime * 60), tn(st.flights, '{n} Flug', '{n} Flüge') + (st.xc ? ` · ${fmt1(st.xc)} km XC` : '')));
+  if (sport === 'ski') tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
+  if (sport === 'all' && st.activities > st.entries) tiles.push(tile('list', t('Aktivitäten'), fmtInt(st.activities), t('an {n} Tagen', { n: fmtInt(st.entries) })));
+  tiles.push(tile('pin', t('Orte'), fmtInt(st.places.length), st.places[0] ? t('meist: {place}', { place: st.places[0].name }) : ''));
+  tiles.push(tile('users', t('Top-Crew'), st.crew[0]?.name || '–', st.crew[0] ? tn(st.crew[0].count, '{n} Tag zusammen', '{n} Tage zusammen') : '', true));
+  tiles.push(tile('calendar', t('Längste Serie'), st.streak ? tn(st.streak, '{n} Tag', '{n} Tage') : '–', st.streakEnd ? t('bis {date}', { date: parseYMD(st.streakEnd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: '2-digit' }) }) : '', true));
+
+  const per = allPeriods.map((p) => ({ key: p, days: inPeriod(allDays, p) }));
+  const perWord = kind === 'season' ? t('pro Saison') : t('pro Jahr');
   main.innerHTML = `
-    <div class="page-head"><h1>${isAll ? t('Alle Saisons') : t('Saison {season}', { season })}</h1><div class="spacer"></div>${seasonBar()}</div>
-    ${!App.days.length ? emptyState() : `
+    ${pageHead(title)}
+    ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${t('Trag einen Tag ein oder wähl oben eine andere Sportart.')}</p></div>` : `
     <section class="hero">
       ${ridgeSvg()}
       <div class="hero-content">
         <div>
-          <div class="hero-label">${isAll ? tn(seasonsWithData, 'Skitage in {n} Saison', 'Skitage in {n} Saisons') : season === currentSeason() ? t('Skitage bisher') : t('Skitage')}</div>
-          <div class="hero-number">${fmtInt(st.total)}${isAll ? `<small>${t('Ø {avg} pro Saison', { avg: fmt1(st.total / Math.max(1, seasonsWithData)) })}</small>` : ''}</div>
+          <div class="hero-label">${isAll ? (kind === 'season' ? tn(periodsWithData, '{days} in {n} Saison', '{days} in {n} Saisons', { days: daysTitle(sport) }) : tn(periodsWithData, '{days} in {n} Jahr', '{days} in {n} Jahren', { days: daysTitle(sport) })) : period === currentPeriod(kind) ? t('{days} bisher', { days: daysTitle(sport) }) : daysTitle(sport)}</div>
+          <div class="hero-number">${fmtInt(st.total)}${isAll ? `<small>${kind === 'season' ? t('Ø {avg} pro Saison', { avg: fmt1(st.total / Math.max(1, periodsWithData)) }) : t('Ø {avg} pro Jahr', { avg: fmt1(st.total / Math.max(1, periodsWithData)) })}</small>` : ''}</div>
           <div class="hero-split">
-            <span><i class="swatch resort"></i>${tn(st.resort, '{n} Pistentag', '{n} Pistentage', { n: fmtInt(st.resort) })}</span>
-            <span><i class="swatch tour"></i>${tn(st.tours, '{n} Skitour', '{n} Skitouren', { n: fmtInt(st.tours) })}</span>
+            ${shownCats.map((c) => `<span><i class="swatch" style="background:${c.color}"></i>${fmtInt(st.withCat[c.key])} ${esc(c.label)}</span>`).join('')}
             ${deltaHtml}
           </div>
-          <div class="hero-bar" aria-hidden="true">${st.total ? `<i style="flex:${st.resort};background:var(--resort)"></i><i style="flex:${st.tours};background:var(--tour)"></i>` : ''}</div>
+          <div class="hero-bar" aria-hidden="true">${st.total ? shownCats.map((c) => `<i style="flex:${st.byCat[c.key] || 0};background:${c.color}"></i>`).join('') : ''}</div>
+          ${mixed ? `<div class="hero-note">${t('Ein Tag mit mehreren Sportarten zählt bei jeder mit.')}</div>` : ''}
         </div>
       </div>
     </section>
-    <section class="tiles">
-      ${tile('peak', t('Tourenhöhenmeter'), fmtInt(st.tourVert), st.tours ? t('Ø {vert} hm pro Tour', { vert: fmtInt(st.tourVert / Math.max(1, days.filter((d) => d.type === 'tour' && d.vertical_m).length)) }) : t('noch keine Touren'))}
-      ${tile('snow', t('Powder-Tage'), fmtInt(st.powder), st.total ? t('{pct} % aller Tage', { pct: Math.round((st.powder / st.total) * 100) }) : '')}
-      ${tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : '')}
-      ${tile('pin', t('Orte'), fmtInt(st.places.length), st.places[0] ? t('meist: {place}', { place: st.places[0].name }) : '')}
-      ${tile('users', t('Top-Crew'), st.crew[0]?.name || '–', st.crew[0] ? tn(st.crew[0].count, '{n} Tag zusammen', '{n} Tage zusammen') : '', true)}
-      ${tile('calendar', t('Längste Serie'), st.streak ? tn(st.streak, '{n} Tag', '{n} Tage') : '–', st.streakEnd ? t('bis {date}', { date: parseYMD(st.streakEnd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: '2-digit' }) }) : '', true)}
-    </section>
+    <section class="tiles">${tiles.slice(0, 6).join('')}</section>
     <div class="grid cols-2" style="margin-bottom:16px">
-      <section class="card"><div class="card-head"><div><h2>${t('Skitage pro Saison')}</h2><div class="card-sub">${t('Klick auf eine Saison, um sie anzusehen')}</div></div></div><div id="c-seasons"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${t('Tourenhöhenmeter pro Saison')}</h2><div class="card-sub">${t('Summe der Aufstiege aller Skitouren')}</div></div></div><div id="c-vert"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${esc(daysTitle(sport))} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: erste Sportart des Tages')}` : ''}</div></div></div><div id="c-periods"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Höhenmeter')} ${perWord}</h2><div class="card-sub">${t('Aus eigener Kraft – Lift und Thermik zählen nicht')}</div></div></div><div id="c-vert"></div></section>
     </div>
-    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${t('Saisonverlauf')}</h2><div class="card-sub">${t('Skitage kumuliert ab 1. Oktober')}${App.days.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
+    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${kind === 'season' ? t('Saisonverlauf') : t('Jahresverlauf')}</h2><div class="card-sub">${kind === 'season' ? t('Tage kumuliert ab 1. Oktober') : t('Tage kumuliert ab 1. Jänner')}${allDays.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
     <div class="grid cols-2" style="margin-bottom:16px">
-      <section class="card"><div class="card-head"><div><h2>${t('Skitage pro Monat')}</h2><div class="card-sub">${isAll ? t('alle Saisons zusammen') : t('Saison {season}', { season })}</div></div></div><div id="c-months"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Tage pro Monat')}</h2><div class="card-sub">${isAll ? (kind === 'season' ? t('alle Saisons zusammen') : t('alle Jahre zusammen')) : esc(periodLabel(period, kind))}</div></div></div><div id="c-months"></div></section>
       ${isAll
-        ? `<section class="card"><div class="card-head"><div><h2>${t('Wochentage')}</h2><div class="card-sub">${t('Wann du am liebsten auf Ski stehst')}</div></div></div><div id="c-weekdays"></div></section>`
-        : `<section class="card"><div class="card-head"><div><h2>${t('Kalender')}</h2><div class="card-sub">${t('Jeder Skitag der Saison')}</div></div></div><div id="c-cal"></div></section>`}
+        ? `<section class="card"><div class="card-head"><div><h2>${t('Wochentage')}</h2><div class="card-sub">${t('Wann du am liebsten draußen bist')}</div></div></div><div id="c-weekdays"></div></section>`
+        : `<section class="card"><div class="card-head"><div><h2>${t('Kalender')}</h2><div class="card-sub">${t('Jeder Tag im Zeitraum')}</div></div></div><div id="c-cal"></div></section>`}
     </div>
     <div class="grid cols-3" style="margin-bottom:16px">
       <section class="card"><div class="card-head"><div><h2>${t('Top-Spots')}</h2><div class="card-sub">${t('Tage pro Ort')}</div></div></div><div id="c-places"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Crew')}</h2><div class="card-sub">${t('Mit wem du unterwegs warst')}${st.solo ? ` · ${tn(st.solo, '{n} Tag ohne Angabe', '{n} Tage ohne Angabe')}` : ''}</div></div></div><div id="c-crew"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${t('Schnee &amp; Wetter')}</h2><div class="card-sub">${t('aus deinen Notizen zu Bedingungen und Wetter')}</div></div></div>
+      ${sport === 'ski'
+        ? `<section class="card"><div class="card-head"><div><h2>${t('Schnee &amp; Wetter')}</h2><div class="card-sub">${t('aus deinen Notizen zu Bedingungen und Wetter')}</div></div></div>
         <div class="small muted" style="font-weight:600">${t('Bedingungen')}</div><div id="c-cond"></div>
-        <div class="small muted" style="font-weight:600;margin-top:16px">${t('Wetter')}</div><div id="c-weather"></div>
-      </section>
+        <div class="small muted" style="font-weight:600;margin-top:16px">${t('Wetter')}</div><div id="c-weather"></div></section>`
+        : `<section class="card"><div class="card-head"><div><h2>${sport === 'all' ? t('Sportarten') : t('Arten')}</h2><div class="card-sub">${t('Tage je Kategorie und Wetter')}</div></div></div>
+        <div id="c-mix"></div>
+        <div class="small muted" style="font-weight:600;margin-top:16px">${t('Wetter')}</div><div id="c-weather"></div></section>`}
     </div>
     <div class="grid cols-2">
-      <section class="card"><div class="card-head"><div><h2>${t('Bestwerte')}</h2><div class="card-sub">${st.trackCount ? tn(st.trackCount, '{n} GPS-Track · {km} km aufgezeichnet', '{n} GPS-Tracks · {km} km aufgezeichnet', { km: fmtInt(st.trackKm) }) : t('Importier Tracks von deiner Uhr für mehr Bestwerte')}</div></div></div><div id="c-records"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Bestwerte')}</h2><div class="card-sub">${st.trackCount ? tn(st.trackCount, '{n} GPS-Track · {km} km aufgezeichnet', '{n} GPS-Tracks · {km} km aufgezeichnet', { km: fmtInt(st.trackKm) }) : t('Importier Tracks von Uhr oder Vario für mehr Bestwerte')}</div></div></div><div id="c-records"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Zuletzt')}</h2></div><div class="spacer"></div><a class="btn sm ghost" href="#/days">${t('Alle Tage')}</a></div><div id="c-recent" class="daylist"></div></section>
     </div>`}
     <footer class="app-foot">${versionText()}</footer>`;
-  wireSeasonBar(main);
+  wireBars(main);
   if (!App.days.length) { wireEmptyState(main); return; }
+  if (!allDays.length) return;
 
-  const blue = 'var(--resort)'; const orange = 'var(--tour)';
-  const per = allSeasons.map((s) => ({ s, days: daysIn(s) }));
+  const catSeries = (rows, valueOf) => cats.filter((c) => rows.some((r) => valueOf(r, c.key))).map((c) => ({ key: c.key, label: c.label, color: c.color, values: rows.map((r) => valueOf(r, c.key)) }));
   const charts = [];
-  charts.push(columnChart(main.querySelector('#c-seasons'), {
-    categories: per.map((p) => ({ key: p.s, label: shortSeason(p.s), strong: p.s === season, onClick: () => setSeason(p.s) })),
-    series: [
-      { key: 'resort', label: t('Piste'), color: blue, values: per.map((p) => p.days.filter((d) => d.type === 'resort').reduce((a, d) => a + (d.day_count || 1), 0)) },
-      { key: 'tour', label: t('Skitour'), color: orange, values: per.map((p) => p.days.filter((d) => d.type === 'tour').reduce((a, d) => a + (d.day_count || 1), 0)) },
-    ],
-    tipTitle: (c) => t('Saison {season}', { season: c.key }),
+  const perRows = per.map((p) => ({ key: p.key, days: p.days }));
+  const tip = (c) => periodLabel(c.key, kind);
+  const periodCats = per.map((p) => ({ key: p.key, label: shortPeriod(p.key, kind), strong: p.key === period, onClick: () => setPeriod(p.key) }));
+  charts.push(columnChart(main.querySelector('#c-periods'), {
+    categories: periodCats,
+    series: catSeries(perRows, (r, k) => r.days.filter((d) => d.cat === k).reduce((a, d) => a + (d.day_count || 1), 0)),
+    tipTitle: tip,
   }));
   charts.push(columnChart(main.querySelector('#c-vert'), {
-    categories: per.map((p) => ({ key: p.s, label: shortSeason(p.s), strong: p.s === season, onClick: () => setSeason(p.s) })),
-    series: [{ key: 'vert', label: t('Höhenmeter'), color: orange, values: per.map((p) => p.days.filter((d) => d.type === 'tour').reduce((a, d) => a + (d.vertical_m || 0), 0)) }],
-    unit: ` ${t('hm')}`, tipTitle: (c) => t('Saison {season}', { season: c.key }),
+    categories: periodCats,
+    series: catSeries(perRows, (r, k) => r.days.filter((d) => d.cat === k).reduce((a, d) => a + d.vertical, 0)),
+    unit: ` ${t('hm')}`, tipTitle: tip,
   }));
   charts.push(progressChart(main.querySelector('#c-progress'), {
-    seasons: per.map((p) => ({ season: p.s, days: p.days })), highlight: isAll ? (per.some((p) => p.s === currentSeason() && p.days.length) ? currentSeason() : per[per.length - 1].s) : season,
+    periods: per, kind,
+    highlight: isAll ? (per.some((p) => p.key === currentPeriod(kind) && p.days.length) ? currentPeriod(kind) : per[per.length - 1].key) : period,
   }));
-  const mb = monthBuckets(days);
+  const mb = monthBuckets(days, kind, cats);
   charts.push(columnChart(main.querySelector('#c-months'), {
     categories: mb.map((r) => ({ key: r.month, label: r.label })),
-    series: [
-      { key: 'resort', label: t('Piste'), color: blue, values: mb.map((r) => r.resort) },
-      { key: 'tour', label: t('Skitour'), color: orange, values: mb.map((r) => r.tour) },
-    ],
+    series: catSeries(mb, (r, k) => r.byCat[k] || 0),
     tipTitle: (c) => MONTHS[c.key - 1],
   }));
   if (isAll) {
     const order = [1, 2, 3, 4, 5, 6, 0];
     charts.push(columnChart(main.querySelector('#c-weekdays'), {
       categories: order.map((i) => ({ key: i, label: WEEKDAYS[i] })),
-      series: [{ key: 'n', label: t('Skitage'), color: blue, values: order.map((i) => st.weekdays[i]) }],
+      series: [{ key: 'n', label: t('Tage'), color: 'var(--accent)', values: order.map((i) => st.weekdays[i]) }],
       tipTitle: (c) => WEEKDAYS_LONG[c.key],
     }));
   } else {
-    seasonCalendar(main.querySelector('#c-cal'), {
-      season, days,
+    periodCalendar(main.querySelector('#c-cal'), {
+      period, kind, days, cats,
       onDay: (list) => { location.hash = `#/day/${list[0].id}`; },
     });
   }
+  const parts = (byCat) => cats.filter((c) => byCat[c.key]).map((c) => ({ value: byCat[c.key], color: c.color, label: c.label }));
   hbarList(main.querySelector('#c-places'), st.places.slice(0, 8).map((p) => ({
-    name: p.name, total: p.resort + p.tour,
-    parts: [{ value: p.resort, color: blue, label: t('Piste') }, { value: p.tour, color: orange, label: t('Skitour') }],
+    name: p.name, total: p.total, parts: parts(p.byCat),
     onClick: () => { App.filters.q = p.name; location.hash = '#/days'; },
   })));
   if (st.crew.length) {
     hbarList(main.querySelector('#c-crew'), st.crew.slice(0, 8).map((c) => ({
-      name: c.name, total: c.count,
-      parts: [{ value: c.resort, color: blue, label: t('Piste') }, { value: c.tour, color: orange, label: t('Skitour') }],
+      name: c.name, total: c.count, parts: parts(c.byCat),
       onClick: () => { App.filters.q = c.name; location.hash = '#/days'; },
     })));
   } else main.querySelector('#c-crew').innerHTML = `<p class="muted small">${t('Noch niemand eingetragen.')}</p>`;
-  segBar(main.querySelector('#c-cond'), COND_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.cond.get(c.key) || 0 })));
+  if (sport === 'ski') segBar(main.querySelector('#c-cond'), COND_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.cond.get(c.key) || 0 })));
+  else segBar(main.querySelector('#c-mix'), shownCats.map((c) => ({ label: c.label, color: c.color, dark: /yellow/.test(c.color), value: st.withCat[c.key] })));
   segBar(main.querySelector('#c-weather'), WEATHER_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.weather.get(c.key) || 0 })));
-  renderRecords(main.querySelector('#c-records'), st, days);
+  renderRecords(main.querySelector('#c-records'), st, catBy);
   const recent = [...days].sort(byDateDesc).slice(0, 5);
-  main.querySelector('#c-recent').innerHTML = recent.map(dayRowHtml).join('');
+  main.querySelector('#c-recent').innerHTML = recent.map((d) => dayRowHtml(d, catBy)).join('');
   wireDayRows(main.querySelector('#c-recent'));
 
   const onResize = debounce(() => charts.forEach((c) => c.redraw()), 150);
@@ -314,24 +395,28 @@ function tile(ic, label, value, foot, isText = false) {
   return `<div class="tile"><div class="label">${icon(ic)}${esc(label)}</div><div class="value${isText ? ' text' : ''}" title="${esc(value)}">${esc(value)}</div><div class="foot" title="${esc(foot)}">${esc(foot)}</div></div>`;
 }
 
-function renderRecords(el, st, days) {
+function renderRecords(el, st) {
   const r = st.records;
   const items = [];
-  const add = (label, value, d, extra = '') => items.push({ label, value, d, extra });
-  if (r.recTourVert) add(t('Meiste Tourenhöhenmeter'), `${fmtInt(r.recTourVert.vertical_m)} ${t('hm')}`, r.recTourVert);
-  if (r.recClimb && (!r.recTourVert || r.recClimb.ascent_m !== r.recTourVert.vertical_m)) add(t('Größter Aufstieg (GPS)'), `${fmtInt(r.recClimb.ascent_m)} ${t('hm')}`, r.recClimb.day);
+  const add = (label, value, d) => items.push({ label, value, d });
+  const where = (x) => x.day || x;
+  if (r.recVert) add(t('Meiste Höhenmeter an einem Tag'), `${fmtInt(r.recVert.vertical)} ${t('hm')}`, r.recVert);
+  if (r.recClimb && (!r.recVert || r.recClimb.ascent_m !== r.recVert.vertical)) add(t('Größter Aufstieg (GPS)'), `${fmtInt(r.recClimb.ascent_m)} ${t('hm')}`, r.recClimb.day);
   if (r.recHigh) add(t('Höchster Punkt'), `${fmtInt(r.recHigh.max_ele)} m`, r.recHigh.day);
   if (r.recDist) add(t('Längster Track'), `${fmtKm(r.recDist.distance_m)} km`, r.recDist.day);
+  if (r.recLong && r.recLong.duration >= 3600) add(t('Längster Tag'), fmtDuration(r.recLong.duration), r.recLong);
+  if (r.recAirtime) add(t('Längster Flug'), fmtDuration(r.recAirtime.details.airtime_min * 60), where(r.recAirtime));
+  if (r.recXc) add(t('Weitester Streckenflug'), `${fmt1(r.recXc.details.xc_km)} km`, where(r.recXc));
   if (r.recSpeed) add(t('Top-Speed'), `${fmtInt(r.recSpeed.max_speed * 3.6)} km/h`, r.recSpeed.day);
   if (r.recRuns && r.recRuns.runs) add(t('Meiste Abfahrten'), tn(r.recRuns.runs, '{n} Abfahrt', '{n} Abfahrten'), r.recRuns.day);
   const mostVisited = st.places[0];
-  if (mostVisited) items.push({ label: t('Stammgebiet'), value: mostVisited.name, extra: tn(mostVisited.resort + mostVisited.tour, '{n} Tag', '{n} Tage'), place: mostVisited.name });
+  if (mostVisited) items.push({ label: t('Stammgebiet'), value: mostVisited.name, extra: tn(mostVisited.total, '{n} Tag', '{n} Tage'), place: mostVisited.name });
   if (st.spent > 0) items.push({ label: t('Liftkarten bezahlt'), value: `${fmtInt(st.spent)} €`, extra: tn(st.pass, '{n} Tag mit Freizeitticket', '{n} Tage mit Freizeitticket') });
   else if (st.pass) items.push({ label: t('Freizeitticket-Tage'), value: `${st.pass}`, extra: t('mit Saisonkarte') });
   if (!items.length) { el.innerHTML = `<p class="muted small">${t('Noch keine Bestwerte.')}</p>`; return; }
-  el.innerHTML = `<div class="records">${items.map((it, i) => `<div class="record" data-i="${i}">
+  el.innerHTML = `<div class="records">${items.slice(0, 9).map((it, i) => `<div class="record" data-i="${i}">
     <div class="label">${esc(it.label)}</div><div class="value">${esc(it.value)}</div>
-    <div class="where">${it.d ? `${esc(it.d.location || typeLabel(it.d.type))} · ${esc(fmtDayDate(it.d, { long: false, weekday: false }))}` : esc(it.extra)}</div></div>`).join('')}</div>`;
+    <div class="where">${it.d ? `${esc(dayName(it.d))} · ${esc(fmtDayDate(it.d, { long: false, weekday: false }))}` : esc(it.extra)}</div></div>`).join('')}</div>`;
   el.querySelectorAll('.record').forEach((c) => c.addEventListener('click', () => {
     const it = items[Number(c.dataset.i)];
     if (it.d) location.hash = `#/day/${it.d.id}`;
@@ -339,24 +424,28 @@ function renderRecords(el, st, days) {
   }));
 }
 
+/** A day's name: its place, else what was done. */
+const dayName = (d) => d.location || (d.acts || d.activities).map(actLabel).join(' + ') || t('Ohne Ort');
+
 function emptyState() {
   return `<div class="card empty-state">
     <svg class="big" viewBox="0 0 140 90" aria-hidden="true"><path d="M5 85 50 25l20 28 15-18 50 50z" fill="var(--surface-3)"/><path d="M50 25l-9 12 6-2 3 4 5-6z" fill="var(--snow)"/><path d="M10 88c25-8 45-4 65-14s35-8 55-8" stroke="var(--tour)" stroke-width="3" fill="none" stroke-dasharray="4 6" stroke-linecap="round"/></svg>
-    <h2>${t('Noch keine Skitage')}</h2>
-    <p>${t('Importier deine Excel-Tabelle, lade Tracks von deiner Uhr hoch oder trag deinen ersten Tag ein.')}</p>
+    <h2>${t('Noch keine Tage')}</h2>
+    <p>${t('Importier deinen Strava-Export, Tracks von Uhr oder Vario, dein Ski-Excel – oder trag deinen ersten Tag ein.')}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
-      <a class="btn primary" href="#/import">${icon('upload')}${t('Excel / Tracks importieren')}</a>
-      <button class="btn" data-empty-add>${icon('plus')}${t('Skitag eintragen')}</button>
+      <a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a>
+      <button class="btn" data-empty-add>${icon('plus')}${t('Tag eintragen')}</button>
     </div></div>`;
 }
 function wireEmptyState(main) {
   main.querySelector('[data-empty-add]')?.addEventListener('click', () => openForm(null));
 }
 function versionText() {
-  return App.version ? `Ski Season Stats ${esc(App.version.version)}${App.version.revision && App.version.revision !== 'unknown' ? ` · ${esc(App.version.revision.slice(0, 7))}` : ''}` : 'Ski Season Stats';
+  return App.version ? `${APP_NAME} ${esc(App.version.version)}${App.version.revision && App.version.revision !== 'unknown' ? ` · ${esc(App.version.revision.slice(0, 7))}` : ''}` : APP_NAME;
 }
 
 /* ---------------- day list ---------------- */
+/** d = a projected day (see project()); its row shows the activities of the view. */
 function dayRowHtml(d) {
   const vague = d.date_precision !== 'day';
   const dt = d.date ? parseYMD(d.date) : null;
@@ -370,15 +459,21 @@ function dayRowHtml(d) {
   if (d.weather) meta.push(`<span>${icon(weatherCategory(d.weather)?.key === 'sun' ? 'sun' : 'cloud')}${esc(d.weather)}</span>`);
   if (d.squad) meta.push(`<span>${icon('users')}${esc(d.squad)}</span>`);
   const hasTrack = d.tracks.length > 0;
-  const vert = d.type === 'tour' && d.vertical_m ? `<div class="vert">${fmtInt(d.vertical_m)} <small>${t('hm')}</small></div>`
-    : hasTrack && d.tracks[0].runs ? `<div class="vert">${d.tracks[0].runs} <small>${d.tracks[0].runs === 1 ? t('Abfahrt') : t('Abfahrten')}</small></div>` : '';
-  return `<div class="dayrow ${d.type}" data-day="${d.id}" tabindex="0" role="button">
+  const runs = d.tracks.filter((tr) => tr.act.sport === 'ski' && tr.act.type === 'resort').reduce((a, tr) => a + (tr.runs || 0), 0);
+  const air = d.acts.reduce((a, x) => a + (Number(x.details?.airtime_min) || 0), 0);
+  const big = d.vertical ? `<div class="vert">${fmtInt(d.vertical)} <small>${t('hm')}</small></div>`
+    : air ? `<div class="vert">${fmtDuration(air * 60)} <small>${t('Flug')}</small></div>`
+      : runs ? `<div class="vert">${runs} <small>${runs === 1 ? t('Abfahrt') : t('Abfahrten')}</small></div>`
+        : d.distance ? `<div class="vert">${fmtKm(d.distance)} <small>km</small></div>` : '';
+  const others = d.activities.length - d.acts.length;
+  const avy = d.acts.map((a) => a.details?.avy).find(Boolean);
+  return `<div class="dayrow" style="--c:${actColor(d.acts[0])}" data-day="${d.id}" tabindex="0" role="button">
     ${dateBox}
     <div style="min-width:0">
-      <div class="title"><span class="loc">${esc(d.location || typeLabel(d.type))}</span><span class="badge ${d.type}">${typeLabel(d.type)}</span>${d.rating ? `<span class="stars">${'★'.repeat(d.rating)}</span>` : ''}</div>
+      <div class="title"><span class="loc">${esc(dayName(d))}</span>${d.acts.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${icon(typeDef(a.sport, a.type).icon || sportDef(a.sport).icon)}${esc(actLabel(a))}</span>`).join('')}${others ? `<span class="badge neutral" title="${t('weitere Aktivitäten an diesem Tag')}">+${others}</span>` : ''}${d.rating ? `<span class="stars">${'★'.repeat(d.rating)}</span>` : ''}</div>
       ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
     </div>
-    <div class="right">${vert}<div class="icons">${hasTrack ? `<span title="${t('GPS-Track')}" class="has">${icon('route')}</span>` : ''}${d.avy ? `<span title="${esc(t('Lawinenwarnstufe {level}', { level: d.avy }))}" class="badge neutral">⚠ ${esc(d.avy)}</span>` : ''}${d.notes ? `<span title="${t('Notizen')}">${icon('file')}</span>` : ''}</div></div>
+    <div class="right">${big}<div class="icons">${hasTrack ? `<span title="${t('GPS-Track')}" class="has">${icon('route')}</span>` : ''}${avy ? `<span title="${esc(t('Lawinenwarnstufe {level}', { level: avy }))}" class="badge neutral">⚠ ${esc(avy)}</span>` : ''}${d.notes ? `<span title="${t('Notizen')}">${icon('file')}</span>` : ''}</div></div>
   </div>`;
 }
 function wireDayRows(el) {
@@ -390,52 +485,57 @@ function wireDayRows(el) {
 }
 
 function viewDays(main) {
-  const season = activeSeason();
+  const sport = activeSport();
+  const kind = activeKind();
+  const period = activePeriod();
+  const cats = catsFor(sport);
+  const shownCats = cats.filter((c) => sportDays().some((d) => d.cats.includes(c.key)));
+  if (App.filters.cat !== 'all' && App.filters.cat !== 'track' && !shownCats.some((c) => c.key === App.filters.cat)) App.filters.cat = 'all';
   main.innerHTML = `
-    <div class="page-head"><h1>${t('Skitage')}</h1><div class="spacer"></div>${seasonBar()}</div>
+    ${pageHead(sport === 'all' ? t('Tage') : esc(daysTitle(sport)))}
     <div class="filters">
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(App.filters.q)}"></label>
-      <div class="seg" id="typeseg">
-        <button data-type="all">${t('Alle')}</button>
-        <button data-type="resort"><i class="swatch resort"></i>${t('Piste')}</button>
-        <button data-type="tour"><i class="swatch tour"></i>${t('Skitour')}</button>
-        <button data-type="track">${icon('route')}${t('Mit Track')}</button>
+      <div class="seg" id="catseg">
+        <button data-cat="all">${t('Alle')}</button>
+        ${shownCats.length > 1 ? shownCats.map((c) => `<button data-cat="${c.key}"><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</button>`).join('') : ''}
+        <button data-cat="track">${icon('route')}${t('Mit Track')}</button>
       </div>
     </div>
     <div id="list"></div>
     <footer class="app-foot">${versionText()}</footer>`;
-  wireSeasonBar(main);
+  wireBars(main);
   const list = main.querySelector('#list');
-  const seg = main.querySelector('#typeseg');
+  const seg = main.querySelector('#catseg');
   const draw = () => {
-    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.type === App.filters.type));
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.cat === App.filters.cat));
     const q = App.filters.q.trim().toLowerCase();
-    let days = daysIn(season).filter((d) => {
-      if (App.filters.type === 'track') { if (!d.tracks.length) return false; } else if (App.filters.type !== 'all' && d.type !== App.filters.type) return false;
+    let days = inPeriod(sportDays(), period).filter((d) => {
+      if (App.filters.cat === 'track') { if (!d.tracks.length) return false; } else if (App.filters.cat !== 'all' && !d.cats.includes(App.filters.cat)) return false;
       if (!q) return true;
-      return [d.location, d.conditions, d.squad, d.weather, d.notes, d.pass, d.date].some((v) => (v || '').toLowerCase().includes(q));
+      return [d.location, d.conditions, d.squad, d.weather, d.notes, d.date, ...d.acts.flatMap((a) => [actLabel(a), sportLabel(a.sport), ...Object.values(a.details || {})])]
+        .some((v) => String(v ?? '').toLowerCase().includes(q));
     });
     days = days.sort(byDateDesc);
     if (!App.days.length) { list.innerHTML = emptyState(); wireEmptyState(list); return; }
-    if (!days.length) { list.innerHTML = `<div class="card empty-state"><h2>${t('Nichts gefunden')}</h2><p>${t('Keine Skitage passen zu deiner Auswahl.')}</p></div>`; return; }
+    if (!days.length) { list.innerHTML = `<div class="card empty-state"><h2>${t('Nichts gefunden')}</h2><p>${t('Keine Tage passen zu deiner Auswahl.')}</p></div>`; return; }
     const groups = [];
     for (const d of days) {
-      const key = d.date ? d.date.slice(0, 7) : `x-${d.season}`;
+      const key = d.date ? d.date.slice(0, 7) : `x-${periodOf(d, kind) || d.season || d.year}`;
       let g = groups[groups.length - 1];
-      if (!g || g.key !== key) { g = { key, days: [], season: d.season }; groups.push(g); }
+      if (!g || g.key !== key) { g = { key, days: [], label: d.season && !d.year ? t('Saison {season} · ohne Datum', { season: d.season }) : t('{year} · ohne Datum', { year: d.year ?? '?' }) }; groups.push(g); }
       g.days.push(d);
     }
     const total = days.reduce((a, d) => a + (d.day_count || 1), 0);
-    const vert = days.filter((d) => d.type === 'tour').reduce((a, d) => a + (d.vertical_m || 0), 0);
-    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${tn(total, '{n} Skitag', '{n} Skitage')}${vert ? ` · ${t('{vert} Tourenhöhenmeter', { vert: fmtInt(vert) })}` : ''}</div>` + groups.map((g) => {
+    const vert = days.reduce((a, d) => a + d.vertical, 0);
+    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${daysWord(sport, total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}</div>` + groups.map((g) => {
       const n = g.days.reduce((a, d) => a + (d.day_count || 1), 0);
-      const title = g.key.startsWith('x-') ? t('Saison {season} · ohne Datum', { season: g.season }) : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
-      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map(dayRowHtml).join('')}</div>`;
+      const title = g.key.startsWith('x-') ? g.label : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
+      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map((d) => dayRowHtml(d)).join('')}</div>`;
     }).join('');
     wireDayRows(list);
   };
   main.querySelector('#q').addEventListener('input', debounce((e) => { App.filters.q = e.target.value; draw(); }, 120));
-  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { App.filters.type = b.dataset.type; draw(); } });
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { App.filters.cat = b.dataset.cat; draw(); } });
   draw();
 }
 
@@ -470,119 +570,153 @@ function closeDrawer(silent = false) {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && App.drawer && !document.querySelector('.overlay.center')) requestClose(); });
 
 /* ---------------- day detail ---------------- */
-async function openDay(id) {
-  const day = App.days.find((d) => d.id === id);
-  if (!day) { toast(t('Diesen Skitag gibt es nicht (mehr).'), true); history.replaceState(null, '', `#/${App.view || 'days'}`); return; }
-  const t0 = day.tracks[0];
-  const statItems = [];
-  const stat = (ic, label, value, unit = '') => statItems.push(`<div class="stat"><div class="label">${icon(ic)}${label}</div><div class="value">${value}${unit ? `<small>${unit}</small>` : ''}</div></div>`);
-  if (day.tracks.length) {
-    const sum = (k) => day.tracks.reduce((a, t) => a + (t[k] || 0), 0);
-    const max = (k) => Math.max(...day.tracks.map((t) => t[k] || 0));
+/** A detail value of an activity as text ("Freizeitticket Tirol" for FTT). */
+function detailText(a, f) {
+  const v = a.details?.[f.key];
+  if (v == null || v === '') return '';
+  if (f.key === 'pass' && v === 'FTT') return 'Freizeitticket Tirol';
+  if (f.kind === 'num') return fmt1(v).replace(/[.,]0$/, '');
+  return String(v);
+}
+
+function activityStats(a) {
+  const items = [];
+  const stat = (ic, label, value, unit = '') => items.push(`<div class="stat"><div class="label">${icon(ic)}${label}</div><div class="value">${value}${unit ? `<small>${unit}</small>` : ''}</div></div>`);
+  const trs = a.tracks;
+  if (trs.length) {
+    const sum = (k) => trs.reduce((s, x) => s + (x[k] || 0), 0);
+    const max = (k) => Math.max(...trs.map((x) => x[k] || 0));
+    const t0 = trs[0];
     stat('up', t('Aufstieg'), fmtInt(sum('ascent_m')), t('hm'));
-    stat('down', t('Abfahrt'), fmtInt(sum('descent_m')), t('hm'));
+    stat('down', t('Abstieg'), fmtInt(sum('descent_m')), t('hm'));
     stat('route', t('Distanz'), fmtKm(sum('distance_m')), 'km');
     stat('clock', t('Dauer'), fmtDuration(sum('duration_s')));
     stat('peak', t('Höchster Punkt'), fmtInt(max('max_ele')), 'm');
     if (max('max_speed')) stat('speed', t('Top-Speed'), fmtInt(max('max_speed') * 3.6), 'km/h');
-    if (day.type === 'resort' && sum('runs')) stat('skier', t('Abfahrten'), fmtInt(sum('runs')));
-    if (day.type === 'tour' && t0.climb_rate) stat('flame', t('Aufstiegstempo'), fmtInt(t0.climb_rate), t('hm/h'));
+    if (a.sport === 'ski' && a.type === 'resort' && sum('runs')) stat('skier', t('Abfahrten'), fmtInt(sum('runs')));
+    if (!isAssisted(a) && t0.climb_rate) stat('flame', t('Aufstiegstempo'), fmtInt(t0.climb_rate), t('hm/h'));
     if (t0.avg_hr) stat('heart', t('Puls Ø / max'), `${t0.avg_hr}${t0.max_hr ? ` / ${t0.max_hr}` : ''}`);
     if (sum('calories')) stat('flame', t('Kalorien'), fmtInt(sum('calories')), 'kcal');
     if (t0.min_temp != null) stat('thermo', t('Temperatur'), `${t0.min_temp}…${t0.max_temp}`, '°C');
-  } else if (day.vertical_m) {
-    stat('up', day.type === 'tour' ? t('Aufstieg') : t('Höhenmeter'), fmtInt(day.vertical_m), t('hm'));
+  } else {
+    if (a.vertical_m) stat('up', isAssisted(a) ? t('Höhenmeter') : t('Aufstieg'), fmtInt(a.vertical_m), t('hm'));
+    if (a.distance_m) stat('route', t('Distanz'), fmtKm(a.distance_m), 'km');
+    if (a.duration_s) stat('clock', t('Dauer'), fmtDuration(a.duration_s));
   }
-  const field = (label, value) => (value ? `<dt>${label}</dt><dd>${esc(value)}</dd>` : '');
-  const fields = [
-    field(t('Bedingungen'), day.conditions),
+  return items;
+}
+
+async function openDay(id) {
+  const day = App.days.find((d) => d.id === id);
+  if (!day) { toast(t('Diesen Tag gibt es nicht (mehr).'), true); history.replaceState(null, '', `#/${App.view || 'days'}`); return; }
+  const all = project(day, 'all');
+  const tracks = all.tracks;
+  const field = (label, value) => (value ? `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>` : '');
+  const dayFields = [
     field(t('Wetter'), day.weather),
     field(t('Crew'), day.squad),
-    day.type === 'tour' ? field(t('Lawinenwarnstufe'), day.avy) : '',
-    day.vertical_m && day.tracks.length && day.vertical_m !== day.tracks.reduce((a, tr) => a + (tr.ascent_m || 0), 0) ? field(t('Höhenmeter (Log)'), `${fmtInt(day.vertical_m)} ${t('hm')}`) : '',
-    field(t('Liftkarte / Pass'), day.pass === 'FTT' ? 'Freizeitticket Tirol' : day.pass),
-    field(t('Preis'), day.ticket_price),
     day.day_count > 1 ? field(t('Anzahl Tage'), String(day.day_count)) : '',
     field(t('Notizen'), day.notes),
   ].join('');
+  const actHtml = day.activities.map((a) => {
+    const sp = sportDef(a.sport);
+    const stats = activityStats(a);
+    const fields = [
+      field(t('Bedingungen'), a.conditions),
+      ...sp.fields.filter((f) => !f.types || f.types.includes(a.type)).map((f) => field(L10N(f.label), detailText(a, f))),
+      a.vertical_m && a.tracks.length && a.vertical_m !== a.tracks.reduce((s, x) => s + (x.ascent_m || 0), 0) ? field(t('Höhenmeter (eingetragen)'), `${fmtInt(a.vertical_m)} ${t('hm')}`) : '',
+      a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
+    ].join('');
+    return `<section class="act-section" style="--c:${actColor(a)}">
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}</div>
+      ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
+      ${fields ? `<dl class="fields">${fields}</dl>` : ''}
+      <div class="act-tracks">
+        ${a.tracks.map((tr) => `<div class="trackitem">${icon('route')}<span class="grow" title="${esc(tr.filename)}">${esc(tr.filename)} <span class="muted">· ${tr.format.toUpperCase()}${tr.sport ? ` · ${esc(tr.sport)}` : ''}</span></span>
+          <button class="btn sm ghost" data-dl="${tr.id}" title="${t('Original herunterladen')}">${icon('download')}</button>
+          <button class="btn sm ghost danger" data-rmtrack="${tr.id}" title="${t('Track entfernen')}">${icon('trash')}</button></div>`).join('')}
+        <label class="btn sm ghost">${icon('upload')}<span>${a.tracks.length ? t('Weiteren Track') : t('Track hinzufügen')}</span><input type="file" accept=".fit,.gpx,.igc,.tcx,.gz" hidden data-addtrack="${a.id}"></label>
+      </div>
+    </section>`;
+  }).join('');
+  const periodBadge = day.season && (day.activities.some((a) => sportDef(a.sport).seasons) || !day.year) ? t('Saison {season}', { season: day.season }) : day.year;
   const { el, cleanups } = openDrawer(`
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Schließen')}" aria-label="${t('Schließen')}">${icon('back')}</button>
-      <h2>${esc(day.location || typeLabel(day.type))}</h2>
+      <h2>${esc(dayName(all))}</h2>
       <button class="btn sm" data-edit>${icon('edit')}<span>${t('Bearbeiten')}</span></button>
     </div>
     <div class="drawer-body">
       <div class="day-hero">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge ${day.type}">${typeLabel(day.type)}</span><span class="badge neutral">${t('Saison {season}', { season: day.season })}</span>${day.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(day.rating)}${'☆'.repeat(5 - day.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : ''}</div>
-        <h1>${esc(day.location || typeLabel(day.type))}</h1>
-        <div class="when">${esc(fmtDayDate(day))}${t0?.start_time ? ` · ${t('{time} Uhr', { time: new Date(t0.start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}` : ''}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${day.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(day.rating)}${'☆'.repeat(5 - day.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : ''}</div>
+        <h1>${esc(dayName(all))}</h1>
+        <div class="when">${esc(fmtDayDate(day))}${tracks[0]?.start_time ? ` · ${t('{time} Uhr', { time: new Date(tracks[0].start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}` : ''}</div>
       </div>
-      ${day.lat != null || day.tracks.length ? `<div class="daymap${day.tracks.length ? '' : ' small'}" id="daymap"></div>` : ''}
-      ${day.coord_source === 'approx' && !day.tracks.length ? `<div class="approx-note">${icon('pin')}${t('Ungefähre Position des Gebiets – setz den genauen Punkt unter „Bearbeiten“.')}</div>` : ''}
-      ${day.tracks.length ? '<div class="card" style="padding:14px"><div id="profile"></div></div>' : ''}
-      ${statItems.length ? `<div class="statgrid">${statItems.join('')}</div>` : ''}
-      ${fields ? `<dl class="fields card" style="margin:0">${fields}</dl>` : ''}
-      <div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:15px">${t('GPS-Tracks')}</h3><div style="flex:1"></div>
-          <label class="btn sm">${icon('upload')}<span>${t('Track hinzufügen')}</span><input type="file" accept=".fit,.gpx" hidden data-addtrack></label></div>
-        ${day.tracks.length ? `<div class="tracklist">${day.tracks.map((tr) => `<div class="trackitem">${icon('route')}<span class="grow" title="${esc(tr.filename)}">${esc(tr.filename)} <span class="muted">· ${tr.format.toUpperCase()}${tr.sport ? ` · ${esc(tr.sport)}` : ''}</span></span>
-          <button class="btn sm ghost" data-dl="${tr.id}" title="${t('Original herunterladen')}">${icon('download')}</button>
-          <button class="btn sm ghost danger" data-rmtrack="${tr.id}" title="${t('Track entfernen')}">${icon('trash')}</button></div>`).join('')}</div>` : `<p class="muted small" style="margin:0">${t('Noch kein Track. Lade eine .fit- oder .gpx-Datei von deiner Uhr hoch.')}</p>`}
-      </div>
+      ${day.lat != null || tracks.length ? `<div class="daymap${tracks.length ? '' : ' small'}" id="daymap"></div>` : ''}
+      ${day.coord_source === 'approx' && !tracks.length ? `<div class="approx-note">${icon('pin')}${t('Ungefähre Position des Gebiets – setz den genauen Punkt unter „Bearbeiten“.')}</div>` : ''}
+      ${tracks.length ? `<div class="card" style="padding:14px">${tracks.length > 1 ? `<select class="profile-pick" data-profile>${tracks.map((tr, i) => `<option value="${i}">${esc(actLabel(tr.act))} · ${esc(tr.filename)}</option>`).join('')}</select>` : ''}<div id="profile"></div></div>` : ''}
+      ${actHtml}
+      ${dayFields ? `<dl class="fields card" style="margin:0">${dayFields}</dl>` : ''}
       <div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px">
-        <button class="btn danger" data-delete>${icon('trash')}${t('Skitag löschen')}</button>
+        <button class="btn danger" data-delete>${icon('trash')}${t('Tag löschen')}</button>
         <button class="btn" data-close>${t('Schließen')}</button>
       </div>
     </div>`);
   el.querySelector('[data-edit]').addEventListener('click', () => openForm(day));
   el.querySelector('[data-delete]').addEventListener('click', async () => {
-    if (!(await confirmDialog(t('Skitag löschen?'), t(day.tracks.length ? '„{name}“ ({date}) und seine Tracks werden gelöscht.' : '„{name}“ ({date}) wird gelöscht.', { name: day.location || typeLabel(day.type), date: fmtDayDate(day, { long: false }) }), t('Löschen')))) return;
+    if (!(await confirmDialog(t('Tag löschen?'), t(tracks.length ? '„{name}“ ({date}) mit allen Aktivitäten und Tracks wird gelöscht.' : '„{name}“ ({date}) mit allen Aktivitäten wird gelöscht.', { name: dayName(all), date: fmtDayDate(day, { long: false }) }), t('Löschen')))) return;
     try {
       await Api.del(`/api/days/${day.id}`);
       App.days = App.days.filter((d) => d.id !== day.id);
       closeDrawer();
       renderView(App.view);
-      toast(t('Skitag gelöscht'));
+      toast(t('Tag gelöscht'));
     } catch (e) { toast(e.message, true); }
   });
   el.querySelectorAll('[data-dl]').forEach((b) => b.addEventListener('click', async () => {
     try {
       const res = await Api.req('GET', `/api/tracks/${b.dataset.dl}/file`, undefined, { raw: true });
-      const tr = day.tracks.find((x) => String(x.id) === b.dataset.dl);
+      const tr = tracks.find((x) => String(x.id) === b.dataset.dl);
       saveBlob(await res.blob(), tr.filename);
     } catch (e) { toast(e.message, true); }
   }));
   el.querySelectorAll('[data-rmtrack]').forEach((b) => b.addEventListener('click', async () => {
-    if (!(await confirmDialog(t('Track entfernen?'), t('Der Skitag bleibt, nur der GPS-Track wird gelöscht.'), t('Entfernen')))) return;
+    if (!(await confirmDialog(t('Track entfernen?'), t('Tag und Aktivität bleiben, nur der GPS-Track wird gelöscht.'), t('Entfernen')))) return;
     try {
       await Api.del(`/api/tracks/${b.dataset.rmtrack}`);
       await refreshDay(day.id);
       openDay(day.id);
     } catch (e) { toast(e.message, true); }
   }));
-  el.querySelector('[data-addtrack]').addEventListener('change', async (e) => {
+  el.querySelectorAll('[data-addtrack]').forEach((input) => input.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
       const up = await uploadTrack(file);
-      await Api.post(`/api/tracks/${up.track.id}/attach`, { dayId: day.id });
+      await Api.post(`/api/tracks/${up.track.id}/attach`, { activityId: Number(input.dataset.addtrack) });
       await refreshDay(day.id);
       toast(t('Track hinzugefügt'));
       openDay(day.id);
     } catch (ex) { toast(ex.message, true); }
-  });
+  }));
 
   // map + profile (needs the full points)
   const mapEl = el.querySelector('#daymap');
   if (mapEl) {
     let full = [];
-    try { full = await Promise.all(day.tracks.map((tr) => Api.get(`/api/tracks/${tr.id}`))); } catch (e) { toast(e.message, true); }
+    try { full = await Promise.all(tracks.map((tr) => Api.get(`/api/tracks/${tr.id}`).then((f) => ({ ...f, act: tr.act })))); } catch (e) { toast(e.message, true); }
     if (!App.drawer || !document.body.contains(mapEl)) return;
     const ctl = mountDayMap(mapEl, day, full);
     cleanups.push(() => ctl.destroy());
-    if (full[0]) {
-      const prof = mountProfile(el.querySelector('#profile'), full[0], ctl, day.type);
-      cleanups.push(() => prof.destroy());
+    if (full.length) {
+      let prof = null;
+      const showProfile = (i) => {
+        prof?.destroy();
+        prof = mountProfile(el.querySelector('#profile'), full[i], ctl, actColor(full[i].act));
+      };
+      showProfile(0);
+      el.querySelector('[data-profile]')?.addEventListener('change', (e) => showProfile(Number(e.target.value)));
+      cleanups.push(() => prof?.destroy());
     }
   }
 }
@@ -614,56 +748,81 @@ function confirmDialog(title, text, okLabel = t('OK')) {
 }
 
 /* ---------------- add / edit form ---------------- */
-function topValues(key, n = 40) {
+/** Most frequent values of a day field, or of an activity field when `actKey`. */
+function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
   const counts = new Map();
+  const add = (v) => { v = String(v || '').trim(); if (v) counts.set(v, (counts.get(v) || 0) + 1); };
   for (const d of App.days) {
-    const v = (d[key] || '').trim();
-    if (v) counts.set(v, (counts.get(v) || 0) + 1);
+    if (!actKey) { add(d[key]); continue; }
+    for (const a of d.activities) if (!sport || a.sport === sport) add(key in a ? a[key] : a.details?.[key]);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
 }
 
+/** The sport a new day starts with: the picked one, else the most recent. */
+function defaultSport() {
+  if (activeSport() !== 'all') return activeSport();
+  const last = [...App.days].sort(byDateDesc)[0];
+  return last?.activities[0]?.sport || 'ski';
+}
+
+const fmtHm = (s) => (s ? `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : '');
+/** "2:30", "2h30", "150" (minutes), "1.5" (hours) -> seconds, '' -> null, nonsense -> NaN. */
+function parseHm(v) {
+  const s = String(v || '').trim().replace(',', '.');
+  if (!s) return null;
+  let m = /^(\d+)\s*[:h]\s*(\d{1,2})?\s*(min)?$/i.exec(s);
+  if (m) return Number(m[1]) * 3600 + Number(m[2] || 0) * 60;
+  m = /^(\d+)\s*(min|m)?$/i.exec(s);
+  if (m) return Number(m[1]) * 60;
+  m = /^(\d+\.\d+)\s*h?$/i.exec(s);
+  if (m) return Math.round(Number(m[1]) * 3600);
+  return NaN;
+}
+
 function openForm(existing, preset = {}) {
   const d = existing ? { ...existing } : {
-    type: preset.type || 'resort', date: ymd(new Date()), date_precision: 'day', season: currentSeason(), location: '', conditions: '', squad: '',
-    weather: '', avy: '', vertical_m: '', day_count: 1, pass: '', ticket_price: '', notes: '', rating: null, lat: null, lon: null, coord_source: null, ...preset,
+    date: ymd(new Date()), date_precision: 'day', season: null, year: null, location: '', squad: '', weather: '',
+    day_count: 1, notes: '', rating: null, lat: null, lon: null, coord_source: null,
+    activities: [{ sport: defaultSport(), type: null, details: {}, tracks: [] }], ...preset,
   };
+  // the form's working copy of the activities
+  const acts = d.activities.map((a) => ({
+    id: a.id, sport: a.sport, type: a.type || sportDef(a.sport).types[0].key, conditions: a.conditions || '',
+    vertical_m: a.vertical_m ?? '', distance_km: a.distance_m ? Math.round(a.distance_m / 100) / 10 : '', duration: fmtHm(a.duration_s),
+    details: { ...(a.details || {}) }, trackCount: (a.tracks || []).length,
+  }));
   const dateMode = d.date_precision === 'day' ? 'day' : d.date_precision === 'month' ? 'month' : 'none';
   const saved = (App.crew || []).map((c) => c.name);
   const savedLc = new Set(saved.map((n) => n.toLowerCase()));
-  const pastCrew = computeStats(App.days).crew.map((c) => c.name).filter((n) => !savedLc.has(n.toLowerCase())).slice(0, 10);
+  const pastCrew = computeStats(sportDays('all'), catsFor('all')).crew.map((c) => c.name).filter((n) => !savedLc.has(n.toLowerCase())).slice(0, 10);
   const fttNames = new Set(FTT_RESORTS.map(([n]) => n.toLowerCase()));
-  const avyOptions = ['', '1', '2', '3', '4', '5']; // avalanche danger level; old entries may hold e.g. "2/3"
-  if (d.avy && !avyOptions.includes(d.avy)) avyOptions.push(d.avy);
-  const allSeasons = [...new Set([...seasons(), seasonLabel(seasonStart(currentSeason()) + 1)])].sort().reverse();
+  const allSeasons = [...new Set([...periods('season', sportDays('all')), seasonLabel(seasonStart(currentSeason()) + 1)])].sort().reverse();
   const { el, cleanups } = openDrawer(`
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Abbrechen')}" aria-label="${t('Abbrechen')}">${icon('x')}</button>
-      <h2>${existing ? t('Skitag bearbeiten') : t('Neuer Skitag')}</h2>
+      <h2>${existing ? t('Tag bearbeiten') : t('Neuer Tag')}</h2>
       <button class="btn primary" form="dayform" type="submit">${t('Speichern')}</button>
     </div>
     <div class="drawer-body">
       <form id="dayform" class="form" autocomplete="off">
-        <div class="full typepick">
-          <button type="button" class="resort" data-type="resort">${icon('lift')}<span>${t('Pistentag')}<small>${t('Skigebiet, Lift')}</small></span></button>
-          <button type="button" class="tour" data-type="tour">${icon('peak')}<span>${t('Skitour')}<small>${t('Aufstieg aus eigener Kraft')}</small></span></button>
-        </div>
         <label class="field"><span>${t('Datum')}</span>
           <select name="dateMode"><option value="day">${t('Genaues Datum')}</option><option value="month">${t('Nur Monat bekannt')}</option><option value="none">${t('Datum unbekannt')}</option></select></label>
         <label class="field" data-show="day"><span>${t('Tag')}</span><input type="date" name="date_day" value="${d.date_precision === 'day' ? esc(d.date) : ''}"></label>
         <label class="field" data-show="month"><span>${t('Monat')}</span><input type="month" name="date_month" value="${d.date ? esc(d.date.slice(0, 7)) : ''}"></label>
-        <label class="field" data-show="none"><span>${t('Saison')}</span><select name="season">${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-        <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input name="location" list="dl-loc" value="${esc(d.location)}" placeholder="${t('z. B. Kühtai, Birgitzköpfl, Hakuba …')}">
-          <select id="ftt-pick" data-resort aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select></div></label>
-        <label class="field"><span>${t('Bedingungen')}</span><input name="conditions" list="dl-cond" value="${esc(d.conditions)}" placeholder="Powder, Groomers, Icy …"></label>
-        <label class="field"><span>${t('Wetter')}</span><input name="weather" list="dl-weather" value="${esc(d.weather)}" placeholder="Bluebird, Overcast, Nightskiing …"></label>
+        <label class="field" data-show="none"><span>${t('Jahr')}</span><input name="year" type="number" min="1900" max="2200" inputmode="numeric" value="${d.year ?? ''}" placeholder="${new Date().getFullYear()}"></label>
+        <label class="field" data-show="none"><span>${t('Skisaison (optional)')}</span><select name="season"><option value="">–</option>${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input name="location" list="dl-loc" value="${esc(d.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
+          <select id="ftt-pick" aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select></div></label>
+
+        <div class="full acts-head"><h3>${t('Aktivitäten')}</h3><span class="hint">${t('Mehrere an einem Tag, z. B. Skitour am Vormittag und Flug am Nachmittag')}</span></div>
+        <div class="full" id="acts"></div>
+        <div class="full"><button type="button" class="btn sm" id="add-act">${icon('plus')}${t('Aktivität hinzufügen')}</button></div>
+
+        <label class="field"><span>${t('Wetter')}</span><input name="weather" list="dl-weather" value="${esc(d.weather)}" placeholder="Bluebird, Föhn, Gewitter …"></label>
+        <label class="field" data-daycount><span>${t('Anzahl Tage')}</span><input name="day_count" type="number" min="1" max="60" value="${d.day_count || 1}"><span class="hint">${t('für Sammel-Einträge wie „3 Days“')}</span></label>
         <label class="field full"><span>${t('Crew')}</span><input name="squad" value="${esc(d.squad)}" placeholder="${t('Namen, mit Komma getrennt')}">${saved.length ? '' : `<span class="hint">${t('Tipp: Familie & Freunde unter „Mehr → Meine Crew“ speichern, dann sind sie hier mit einem Klick drin.')}</span>`}
           <div class="suggest" id="crew-suggest"></div></label>
-        <label class="field" data-tour><span>${t('Lawinenwarnstufe')}</span><select name="avy">${avyOptions.map((o) => `<option value="${esc(o)}" ${o === (d.avy || '') ? 'selected' : ''}>${o ? esc(o) : '–'}</option>`).join('')}</select></label>
-        <label class="field"><span data-vert-label>${t('Höhenmeter')}</span><input name="vertical_m" type="number" min="0" max="20000" step="1" inputmode="numeric" value="${d.vertical_m ?? ''}"></label>
-        <label class="field" data-resort><span>${t('Liftkarte / Pass')}</span><input name="pass" list="dl-pass" value="${esc(d.pass)}" placeholder="${t('FTT, Tageskarte …')}"><span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span></label>
-        <label class="field" data-resort><span>${t('Preis')}</span><input name="ticket_price" value="${esc(d.ticket_price)}" placeholder="${t('z. B. 62€')}"></label>
-        <label class="field" data-daycount><span>${t('Anzahl Tage')}</span><input name="day_count" type="number" min="1" max="60" value="${d.day_count || 1}"><span class="hint">${t('für Sammel-Einträge wie „3 Days“')}</span></label>
         <div class="field"><span>${t('Bewertung')}</span><div class="starpick" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${tn(n, '{n} Stern', '{n} Sterne')}">★</button>`).join('')}</div></div>
         <label class="field full"><span>${t('Notizen')}</span><textarea name="notes" placeholder="${t('Was war besonders?')}">${esc(d.notes)}</textarea></label>
         <div class="field full"><span>${t('Position auf der Karte')}</span>
@@ -677,25 +836,70 @@ function openForm(existing, preset = {}) {
         <div class="error-text full" id="form-error" hidden></div>
       </form>
       <datalist id="dl-loc">${[...new Set([...topValues('location', 200), ...FTT_RESORTS.map(([n]) => n)])].map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
-      <datalist id="dl-cond">${topValues('conditions').map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
+      <datalist id="dl-cond">${topValues('conditions', 40, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-weather">${topValues('weather').map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
-      <datalist id="dl-pass">${['FTT', ...topValues('pass')].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
+      <datalist id="dl-pass">${['FTT', ...topValues('pass', 40, { actKey: true })].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
+      ${['launch', 'landing', 'glider', 'summit'].map((k) => `<datalist id="dl-${k}">${topValues(k, 60, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
     </div>`, {
     onClose: () => { if (existing) openDay(existing.id); else closeDrawer(); },
   });
   const form = el.querySelector('#dayform');
-  let type = d.type;
+  const actsEl = el.querySelector('#acts');
   let rating = d.rating || null;
   let pin = d.coord_source && d.coord_source !== 'approx' && d.lat != null ? { lat: d.lat, lon: d.lon } : null;
   let pinTouched = false;
+  let picker = null;
+
+  const detailInput = (a, f) => {
+    const v = a.details[f.key] ?? '';
+    const ph = f.placeholder ? ` placeholder="${esc(L10N(f.placeholder))}"` : '';
+    if (f.kind === 'select') {
+      const opts = ['', ...f.options];
+      if (v && !opts.includes(String(v))) opts.push(String(v)); // e.g. "2/3" from an old log
+      return `<select data-d="${f.key}">${opts.map((o) => `<option value="${esc(o)}" ${o === String(v) ? 'selected' : ''}>${o ? esc(o) : '–'}</option>`).join('')}</select>`;
+    }
+    if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
+    const list = ['pass', 'launch', 'landing', 'glider', 'summit'].includes(f.key) ? ` list="dl-${f.key}"` : '';
+    return `<input data-d="${f.key}" maxlength="${f.max || 200}" value="${esc(v)}"${list}${ph}>`;
+  };
+  const actCard = (a, i) => {
+    const sp = sportDef(a.sport);
+    const fields = sp.fields.filter((f) => !f.types || f.types.includes(a.type));
+    const ph = sp.placeholders || {};
+    return `<div class="act-card" data-i="${i}" style="--c:${actColor(a)}">
+      <div class="act-card-head">
+        <span class="act-num">${i + 1}</span>
+        <select data-k="sport" aria-label="${t('Sportart')}">${SPORTS.map((s) => `<option value="${s.key}" ${s.key === a.sport ? 'selected' : ''}>${esc(sportLabel(s.key))}</option>`).join('')}</select>
+        <div class="spacer"></div>
+        ${acts.length > 1 ? `<button type="button" class="btn sm ghost danger" data-remove title="${t('Aktivität entfernen')}" aria-label="${t('Aktivität entfernen')}">${icon('trash')}</button>` : ''}
+      </div>
+      ${sp.types.length > 1 ? `<div class="typepick">${sp.types.map((x) => `<button type="button" data-type="${x.key}" class="${x.key === a.type ? 'active' : ''}" style="--c:var(${x.color})">${icon(x.icon || sp.icon)}<span>${esc(L10N(x.label))}${x.hint ? `<small>${esc(L10N(x.hint))}</small>` : ''}</span></button>`).join('')}</div>` : ''}
+      <div class="form act-fields">
+        <label class="field"><span>${t('Bedingungen')}</span><input data-k="conditions" list="dl-cond" value="${esc(a.conditions)}" placeholder="${esc(ph.conditions || '')}"></label>
+        <label class="field"><span>${isAssisted(a) ? t('Höhenmeter (optional)') : t('Höhenmeter (Aufstieg)')}</span><input data-k="vertical_m" type="number" min="0" max="20000" step="1" inputmode="numeric" value="${esc(a.vertical_m)}"></label>
+        <label class="field"><span>${t('Distanz (km)')}</span><input data-k="distance_km" type="number" min="0" max="2000" step="0.1" inputmode="decimal" value="${esc(a.distance_km)}"></label>
+        <label class="field"><span>${t('Dauer (h:mm)')}</span><input data-k="duration" value="${esc(a.duration)}" placeholder="2:30"></label>
+        ${fields.map((f) => `<label class="field"><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</label>`).join('')}
+      </div>
+      ${a.trackCount ? `<div class="hint">${icon('route')} ${tn(a.trackCount, '{n} GPS-Track – Höhenmeter, Distanz und Dauer kommen aus dem Track, wenn du sie leer lässt', '{n} GPS-Tracks – Höhenmeter, Distanz und Dauer kommen aus den Tracks, wenn du sie leer lässt')}</div>` : ''}
+    </div>`;
+  };
+  /** Reads the inputs of every card back into `acts`. */
+  const collect = () => {
+    actsEl.querySelectorAll('.act-card').forEach((card) => {
+      const a = acts[Number(card.dataset.i)];
+      card.querySelectorAll('[data-k]').forEach((inp) => { if (inp.dataset.k !== 'sport') a[inp.dataset.k] = inp.value; });
+      card.querySelectorAll('[data-d]').forEach((inp) => { a.details[inp.dataset.d] = inp.value; });
+    });
+  };
+  const drawActs = () => { actsEl.innerHTML = acts.map(actCard).join(''); sync(); };
+  const hasSkiResort = () => acts.some((a) => a.sport === 'ski' && a.type === 'resort');
+
   const sync = () => {
-    el.querySelectorAll('[data-type]').forEach((b) => b.classList.toggle('active', b.dataset.type === type));
-    el.querySelectorAll('[data-tour]').forEach((x) => { x.hidden = type !== 'tour'; });
-    el.querySelectorAll('[data-resort]').forEach((x) => { x.hidden = type !== 'resort'; });
-    el.querySelector('[data-vert-label]').textContent = type === 'tour' ? t('Höhenmeter (Aufstieg)') : t('Höhenmeter (optional)');
     const mode = form.dateMode.value;
     el.querySelectorAll('[data-show]').forEach((x) => { x.hidden = x.dataset.show !== mode; });
     el.querySelector('[data-daycount]').hidden = !(mode !== 'day' || (d.day_count || 1) > 1);
+    el.querySelector('#ftt-pick').hidden = !hasSkiResort();
     el.querySelectorAll('[data-star]').forEach((b) => b.classList.toggle('on', rating && Number(b.dataset.star) <= rating));
     const names = new Set(squadNames(form.squad.value).map((n) => n.toLowerCase()));
     el.querySelector('#crew-suggest').innerHTML = [
@@ -707,21 +911,56 @@ function openForm(existing, preset = {}) {
     picker?.refreshIcon();
   };
   form.dateMode.value = dateMode;
-  el.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => { type = b.dataset.type; sync(); }));
   form.dateMode.addEventListener('change', sync);
   form.squad.addEventListener('input', sync);
   form.location.addEventListener('input', sync);
+
+  actsEl.addEventListener('change', (e) => {
+    const card = e.target.closest('.act-card');
+    if (!card || e.target.dataset.k !== 'sport') return;
+    collect();
+    const a = acts[Number(card.dataset.i)];
+    a.sport = e.target.value;
+    a.type = sportDef(a.sport).types[0].key;
+    drawActs();
+  });
+  actsEl.addEventListener('click', async (e) => {
+    const card = e.target.closest('.act-card');
+    if (!card) return;
+    const i = Number(card.dataset.i);
+    const typeBtn = e.target.closest('[data-type]');
+    if (typeBtn) { collect(); acts[i].type = typeBtn.dataset.type; drawActs(); return; }
+    if (e.target.closest('[data-remove]')) {
+      collect();
+      if (acts[i].trackCount && !(await confirmDialog(t('Aktivität entfernen?'), tn(acts[i].trackCount, 'Ihr GPS-Track wird beim Speichern gelöscht.', 'Ihre {n} GPS-Tracks werden beim Speichern gelöscht.'), t('Entfernen')))) return;
+      acts.splice(i, 1);
+      drawActs();
+    }
+  });
+  el.querySelector('#add-act').addEventListener('click', () => {
+    collect();
+    const last = acts[acts.length - 1];
+    const next = last?.sport === 'ski' ? 'paragliding' : defaultSport();
+    acts.push({ sport: next, type: sportDef(next).types[0].key, conditions: '', vertical_m: '', distance_km: '', duration: '', details: {}, trackCount: 0 });
+    drawActs();
+    actsEl.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
   el.querySelector('#ftt-pick').addEventListener('change', (e) => {
     const v = e.target.value;
     if (!v) return;
+    collect();
     form.location.value = v;
-    if (!form.pass.value.trim()) form.pass.value = 'FTT';
+    const ski = acts.find((a) => a.sport === 'ski' && a.type === 'resort');
+    if (ski && !String(ski.details.pass || '').trim()) ski.details.pass = 'FTT';
     e.target.value = '';
-    sync();
+    drawActs();
   });
   // typing an FTT resort's name also fills in the pass, if it's still empty
   form.location.addEventListener('change', () => {
-    if (type === 'resort' && fttNames.has(form.location.value.trim().toLowerCase()) && !form.pass.value.trim()) form.pass.value = 'FTT';
+    if (!fttNames.has(form.location.value.trim().toLowerCase())) return;
+    collect();
+    const ski = acts.find((a) => a.sport === 'ski' && a.type === 'resort');
+    if (ski && !String(ski.details.pass || '').trim()) { ski.details.pass = 'FTT'; drawActs(); }
   });
   el.querySelector('#crew-suggest').addEventListener('click', (e) => {
     const b = e.target.closest('[data-crew]');
@@ -737,37 +976,51 @@ function openForm(existing, preset = {}) {
     rating = rating === n ? null : n;
     sync();
   });
-  const picker = mountPinPicker(el.querySelector('#pinmap'), {
-    lat: d.lat, lon: d.lon, approx: d.coord_source === 'approx', type: () => type,
+  picker = mountPinPicker(el.querySelector('#pinmap'), {
+    lat: d.lat, lon: d.lon, approx: d.coord_source === 'approx', color: () => actColor(acts[0]),
     onChange: (ll) => { pin = ll ? { lat: ll.lat, lon: ll.lng } : null; pinTouched = true; sync(); },
   });
   cleanups.push(() => picker.destroy());
   el.querySelector('#pin-clear').addEventListener('click', () => picker.clear());
-  sync();
+  drawActs();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    collect();
     const err = el.querySelector('#form-error');
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
     err.hidden = true;
     const mode = form.dateMode.value;
+    const activities = [];
+    for (const a of acts) {
+      const duration = parseHm(a.duration);
+      if (Number.isNaN(duration)) { fail(t('Die Dauer bitte als h:mm eingeben, z. B. 2:30.')); return; }
+      const details = Object.fromEntries(Object.entries(a.details).filter(([, v]) => v !== '' && v != null));
+      activities.push({
+        ...(a.id ? { id: a.id } : {}),
+        sport: a.sport, type: a.type, conditions: a.conditions, details,
+        vertical_m: a.vertical_m === '' ? null : Number(a.vertical_m),
+        distance_m: a.distance_km === '' ? null : Math.round(Number(a.distance_km) * 1000),
+        duration_s: duration,
+      });
+    }
     const body = {
-      type,
       date: mode === 'day' ? form.date_day.value : mode === 'month' ? form.date_month.value : null,
-      season: form.season.value,
       location: form.location.value,
-      conditions: form.conditions.value,
       weather: form.weather.value,
       squad: form.squad.value,
-      avy: type === 'tour' ? form.avy.value : null,
-      vertical_m: form.vertical_m.value === '' ? null : Number(form.vertical_m.value),
-      pass: type === 'resort' ? form.pass.value : null,
-      ticket_price: type === 'resort' ? form.ticket_price.value : null,
       day_count: mode === 'day' && (d.day_count || 1) <= 1 ? 1 : Number(form.day_count.value || 1),
       rating,
       notes: form.notes.value,
+      activities,
     };
-    if (mode === 'day' && !body.date) { err.textContent = t('Bitte wähl ein Datum.'); err.hidden = false; return; }
-    if (mode === 'month' && !body.date) { err.textContent = t('Bitte wähl einen Monat.'); err.hidden = false; return; }
+    if (mode === 'none') {
+      body.season = form.season.value || null;
+      body.year = form.year.value ? Number(form.year.value) : null;
+      if (!body.season && !body.year) { fail(t('Ohne Datum brauch ich ein Jahr oder eine Skisaison.')); return; }
+    }
+    if (mode === 'day' && !body.date) { fail(t('Bitte wähl ein Datum.')); return; }
+    if (mode === 'month' && !body.date) { fail(t('Bitte wähl einen Monat.')); return; }
     if (pinTouched) {
       body.lat = pin ? pin.lat : null;
       body.lon = pin ? pin.lon : null;
@@ -778,52 +1031,67 @@ function openForm(existing, preset = {}) {
       if (same) { body.lat = same.lat; body.lon = same.lon; }
     }
     try {
-      const saved = existing ? await Api.put(`/api/days/${existing.id}`, body) : await Api.post('/api/days', body);
+      const savedDay = existing ? await Api.put(`/api/days/${existing.id}`, body) : await Api.post('/api/days', body);
       if (body.applyPinToSameLocation) await loadDays();
       else {
-        const i = App.days.findIndex((x) => x.id === saved.id);
-        if (i >= 0) App.days[i] = saved; else App.days.push(saved);
+        const i = App.days.findIndex((x) => x.id === savedDay.id);
+        if (i >= 0) App.days[i] = savedDay; else App.days.push(savedDay);
       }
       closeDrawer(true);
-      toast(existing ? t('Gespeichert') : t('Skitag eingetragen'));
-      if (!existing && saved.season !== activeSeason() && activeSeason() !== 'all') { App.season = saved.season; localStorage.setItem(SEASON_KEY, saved.season); }
+      toast(existing ? t('Gespeichert') : t('Tag eingetragen'));
+      // show the new day: switch sport/period if it would be hidden
+      if (!existing) {
+        const sp = activeSport();
+        if (sp !== 'all' && !savedDay.activities.some((a) => a.sport === sp)) { App.sport = 'all'; localStorage.setItem(SPORT_KEY, 'all'); }
+        const kind = activeKind();
+        const p = periodOf(savedDay, kind);
+        if (p && activePeriod(kind) !== 'all' && activePeriod(kind) !== p) { App.periods[kind] = p; localStorage.setItem(`${PERIOD_KEY}${kind}`, p); }
+      }
       renderView(App.view === 'day' ? 'days' : App.view);
-      location.hash = `#/day/${saved.id}`;
-      if (location.hash === `#/day/${saved.id}`) openDay(saved.id);
-    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+      location.hash = `#/day/${savedDay.id}`;
+      if (location.hash === `#/day/${savedDay.id}`) openDay(savedDay.id);
+    } catch (ex) { fail(ex.message); }
   });
 }
 
 /* ---------------- overview map ---------------- */
 function viewMap(main) {
-  const season = activeSeason();
-  const state = { types: new Set(['resort', 'tour']), tracks: true, pins: true };
+  const sport = activeSport();
+  const period = activePeriod();
+  const cats = catsFor(sport);
+  const days0 = inPeriod(sportDays(), period);
+  const shownCats = cats.filter((c) => days0.some((d) => d.cats.includes(c.key)));
+  const state = { cats: new Set(cats.map((c) => c.key)), tracks: true, pins: true };
   main.innerHTML = `<div class="mapwrap"><div id="bigmap"></div>
     <aside class="map-panel" id="mappanel">
       <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">${t('Karte')}</h2><button class="btn sm ghost map-toggle" id="mp-toggle" title="${t('Ein-/ausklappen')}" aria-label="${t('Ein-/ausklappen')}">${icon('layers')}</button></div>
       <div class="collapsible">
         <div class="muted small" id="mp-sum"></div>
-        ${seasonBar()}
-        <div class="row"><label class="check"><input type="checkbox" data-t="resort" checked><i class="swatch resort"></i>${t('Pistentage')}</label></div>
-        <div class="row"><label class="check"><input type="checkbox" data-t="tour" checked><i class="swatch tour"></i>${t('Skitouren')}</label></div>
+        ${sportBar()}
+        ${periodBar()}
+        ${shownCats.length > 1 ? shownCats.map((c) => `<div class="row"><label class="check"><input type="checkbox" data-c="${c.key}" checked><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</label></div>`).join('') : ''}
         <div class="row"><label class="check"><input type="checkbox" data-l="tracks" checked>${icon('route').replace('<svg', '<svg width="15" height="15"')}${t('GPS-Tracks')}</label><label class="check"><input type="checkbox" data-l="pins" checked>${icon('pin').replace('<svg', '<svg width="15" height="15"')}${t('Orte')}</label></div>
         <div class="list" id="mp-list"></div>
       </div>
     </aside></div>`;
-  wireSeasonBar(main);
+  wireBars(main);
   main.querySelector('#mp-toggle').addEventListener('click', () => main.querySelector('#mappanel').classList.toggle('collapsed'));
   if (window.innerWidth <= 860) main.querySelector('#mappanel').classList.add('collapsed');
+  const catColor = new Map(cats.map((c) => [c.key, c.color]));
   let previews = [];
   const draw = () => {
-    const days = daysIn(season).filter((d) => state.types.has(d.type));
+    const days = days0.filter((d) => d.cats.some((c) => state.cats.has(c)));
     const withPos = days.filter((d) => d.lat != null);
     const ids = new Set(days.map((d) => d.id));
-    const pv = previews.filter((p) => ids.has(p.day_id));
-    BigMap.mount(main.querySelector('#bigmap'), state.pins ? days : [], { previews: state.tracks ? pv : [] });
+    const pv = previews.filter((p) => ids.has(p.day_id) && (sport === 'all' || p.sport === sport) && state.cats.has(sport === 'all' ? p.sport : p.type));
+    BigMap.mount(main.querySelector('#bigmap'), state.pins ? days : [], { previews: state.tracks ? pv : [], cats, sport });
     const missing = days.filter((d) => d.lat == null).length;
-    main.querySelector('#mp-sum').textContent = `${t('{shown} von {total} Einträgen auf der Karte', { shown: withPos.length, total: days.length })} · ${tn(pv.length, '{n} Track', '{n} Tracks')}${missing ? ` · ${t('{n} ohne Position', { n: missing })}` : ''}`;
-    const places = computeStats(withPos).places.slice(0, 12);
-    main.querySelector('#mp-list').innerHTML = places.map((p, i) => `<a href="#" data-i="${i}"><i class="swatch ${p.tour > p.resort ? 'tour' : 'resort'}"></i><span class="grow">${esc(p.name)}</span><span class="muted num">${p.resort + p.tour}</span></a>`).join('');
+    main.querySelector('#mp-sum').textContent = `${t('{shown} von {total} Tagen auf der Karte', { shown: withPos.length, total: days.length })} · ${tn(pv.length, '{n} Track', '{n} Tracks')}${missing ? ` · ${t('{n} ohne Position', { n: missing })}` : ''}`;
+    const places = computeStats(withPos, cats).places.slice(0, 12);
+    main.querySelector('#mp-list').innerHTML = places.map((p, i) => {
+      const top = Object.entries(p.byCat).sort((a, b) => b[1] - a[1])[0]?.[0];
+      return `<a href="#" data-i="${i}"><i class="swatch" style="background:${catColor.get(top) || 'var(--accent)'}"></i><span class="grow">${esc(p.name)}</span><span class="muted num">${p.total}</span></a>`;
+    }).join('');
     main.querySelectorAll('#mp-list a').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault();
       const p = places[Number(a.dataset.i)];
@@ -832,7 +1100,7 @@ function viewMap(main) {
       if (window.innerWidth <= 860) main.querySelector('#mappanel').classList.add('collapsed');
     }));
   };
-  main.querySelectorAll('[data-t]').forEach((c) => c.addEventListener('change', () => { if (c.checked) state.types.add(c.dataset.t); else state.types.delete(c.dataset.t); draw(); }));
+  main.querySelectorAll('[data-c]').forEach((c) => c.addEventListener('change', () => { if (c.checked) state.cats.add(c.dataset.c); else state.cats.delete(c.dataset.c); draw(); }));
   main.querySelectorAll('[data-l]').forEach((c) => c.addEventListener('change', () => { state[c.dataset.l] = c.checked; draw(); }));
   App.cleanup.push(() => BigMap.destroy());
   draw();
@@ -858,18 +1126,41 @@ function nearestPlace(lat, lon, maxKm = 4) {
   return best?.name || null;
 }
 
+/** <select> of every sport:type, grouped by sport. */
+function sportTypeSelect(sel, attrs = '') {
+  return `<select ${attrs}>${SPORTS.map((s) => `<optgroup label="${esc(sportLabel(s.key))}">${s.types.map((x) => {
+    const v = `${s.key}:${x.key}`;
+    return `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(s.types.length > 1 ? L10N(x.label) : sportLabel(s.key))}</option>`;
+  }).join('')}</optgroup>`).join('')}</select>`;
+}
+
 function viewImport(main) {
   main.innerHTML = `
     <div class="page-head"><h1>${t('Import')}</h1></div>
     <div class="grid cols-2">
       <section class="card">
-        <div class="card-head"><div><h2>${t('GPS-Tracks von der Uhr')}</h2><div class="card-sub">${t('.fit (Garmin, Coros, Suunto, Wahoo …) oder .gpx – auch mehrere auf einmal')}</div></div></div>
-        <label class="dropzone" id="track-drop">${icon('route')}<div>${t('<b>Dateien hierher ziehen</b> oder klicken')}</div><div class="small">${t('Jeder Track wird einem Skitag zugeordnet – bestehend oder neu')}</div>
-          <input type="file" id="track-input" accept=".fit,.gpx" multiple hidden></label>
+        <div class="card-head"><div><h2>${t('GPS-Tracks')}</h2><div class="card-sub">${t('.fit (Garmin, Coros, Suunto, Wahoo …), .gpx, .tcx oder .igc vom Vario – auch gezippt (.gz) und mehrere auf einmal')}</div></div></div>
+        <label class="dropzone" id="track-drop">${icon('route')}<div>${t('<b>Dateien hierher ziehen</b> oder klicken')}</div><div class="small">${t('Jeder Track wird einer Aktivität zugeordnet – an einem bestehenden Tag oder als neuer Tag')}</div>
+          <input type="file" id="track-input" accept=".fit,.gpx,.igc,.tcx,.gz" multiple hidden></label>
         <div id="track-items"></div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Excel-Tabelle')}</h2><div class="card-sub">${t('„Ski Season Stats“ – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
+        <div class="card-head"><div><h2>${t('Strava-Export')}</h2><div class="card-sub">${t('Alle Aktivitäten mit ihren Tracks auf einmal')}</div></div></div>
+        <label class="dropzone" id="strava-drop">${icon('upload')}<div>${t('<b>Strava-ZIP auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
+          <input type="file" id="strava-input" accept=".zip" hidden></label>
+        <div id="strava-result"></div>
+        <details class="howto"><summary>${t('So bekommst du den Export')}</summary>
+          <ol class="small">
+            <li>${t('Auf strava.com (Browser, nicht App): Profilbild → <b>Einstellungen</b> → <b>Mein Konto</b>.')}</li>
+            <li>${t('Unter „Konto herunterladen oder löschen“ auf <b>Loslegen</b>, dann bei „Archiv anfordern“ auf <b>Archiv anfordern</b>.')}</li>
+            <li>${t('Strava schickt dir einen Download-Link per E-Mail (kann ein paar Stunden dauern).')}</li>
+            <li>${t('Die ZIP-Datei hier ablegen. Ist sie riesig (viele Fotos), entpack sie und pack nur <code>activities.csv</code> und den Ordner <code>activities</code> neu.')}</li>
+          </ol>
+          <p class="small muted">${t('Jede Strava-Aktivität wird eine Aktivität an ihrem Tag – gibt es den Tag schon, kommt sie dazu. Was schon importiert ist, wird übersprungen; du kannst den Export also später nochmal importieren. Strava kennt kein Paragleiten: Flüge erkennt die App am Namen („Gleitschirm“, „Paragliding“, „Hike & Fly“ …).')}</p>
+        </details>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Ski-Excel-Tabelle')}</h2><div class="card-sub">${t('„Ski Season Stats“-Log – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
         <label class="dropzone" id="xlsx-drop">${icon('file')}<div>${t('<b>.xlsx auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
           <input type="file" id="xlsx-input" accept=".xlsx" hidden></label>
         <div id="xlsx-result"></div>
@@ -878,21 +1169,57 @@ function viewImport(main) {
     </div>
     <footer class="app-foot">${versionText()}</footer>`;
 
-  // drag & drop for both zones
   main.querySelector('#xlsx-template').addEventListener('click', async () => {
     try {
       const start = seasonStart(currentSeason());
       const res = await Api.req('GET', `/api/import/template?season=${start}&lang=${LANG}`, undefined, { raw: true });
-      saveBlob(await res.blob(), `${t('Ski-Season-Stats-Vorlage')}-${start}-${start + 1}.xlsx`);
+      saveBlob(await res.blob(), `${t('Ski-Log-Vorlage')}-${start}-${start + 1}.xlsx`);
     } catch (e) { toast(e.message, true); }
   });
-  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])]]) {
+  // drag & drop for all zones
+  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])], ['strava-drop', 'strava-input', (fs) => handleStrava(fs[0])]]) {
     const zone = main.querySelector(`#${zoneId}`);
     const input = main.querySelector(`#${inputId}`);
     input.addEventListener('change', () => { if (input.files.length) handler([...input.files]); input.value = ''; });
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files.length) handler([...e.dataTransfer.files]); });
+  }
+
+  async function handleStrava(file) {
+    const out = main.querySelector('#strava-result');
+    out.innerHTML = `<p class="muted">${t('Lade {size} hoch und lese den Export …', { size: fmtBytes(file.size) })}</p>`;
+    let r;
+    try {
+      r = await Api.post(`/api/import/strava?tz=${new Date().getTimezoneOffset()}`, await file.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream' } });
+    } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; return; }
+    const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : '–');
+    const target = (m) => (m ? `<span class="badge cat" style="--c:${actColor(m)}">${esc(actLabel(m))}</span>` : `<span class="muted small">${t('keine Outdoor-Sportart')}</span>`);
+    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit Track.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withFile })}${r.imported ? ` ${t('{n} davon sind schon importiert.', { n: r.imported })}` : ''}</p>
+      <div style="overflow-x:auto"><table class="data">
+        <thead><tr><th></th><th>${t('Strava-Typ')}</th><th>${t('Anzahl')}</th><th>${t('wird zu')}</th></tr></thead>
+        <tbody>${r.types.map((x, i) => `<tr><td><input type="checkbox" data-type-i="${i}" ${x.mapped ? 'checked' : ''} aria-label="${esc(x.type)}"></td><td>${esc(x.type || '–')}</td><td class="num">${x.count}${x.imported ? ` <span class="muted small">(${t('{n} schon da', { n: x.imported })})</span>` : ''}</td><td>${target(x.mapped)}</td></tr>`).join('')}</tbody></table></div>
+      ${r.flightsByName ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="strava-flights" checked>${tn(r.flightsByName, '{n} Gleitschirmflug am Namen erkannt – immer importieren', '{n} Gleitschirmflüge am Namen erkannt – immer importieren')}</label>` : ''}
+      <p class="small muted" style="margin:10px 0">${t('Typen ohne Outdoor-Sportart (Workout, Yoga, Virtual Ride …) sind abgewählt; angehakt landen sie unter „Sonstiges“.')}</p>
+      <button class="btn primary" id="strava-go">${icon('upload')}${t('Jetzt importieren')}</button>`;
+    out.querySelector('#strava-go').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = t('Importiere … das kann bei vielen Aktivitäten ein paar Minuten dauern');
+      const skip = r.types.filter((x, i) => !out.querySelector(`[data-type-i="${i}"]`).checked).map((x) => x.type);
+      if (out.querySelector('#strava-flights') && !out.querySelector('#strava-flights').checked) skip.push('__flights__');
+      try {
+        const res = await Api.post(`/api/import/strava/${r.token}`, { skip, tz: new Date().getTimezoneOffset() });
+        await loadDays();
+        out.innerHTML = `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}</p>
+          ${res.alreadyImported || res.duplicates || res.skipped ? `<p class="small muted">${[res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : ''].filter(Boolean).join(' · ')}</p>` : ''}
+          ${res.errors.length ? `<div style="margin-top:8px"><b class="small">${tn(res.errors.length, '{n} Datei ließ sich nicht lesen (Aktivität ohne Track importiert):', '{n} Dateien ließen sich nicht lesen (Aktivitäten ohne Track importiert):')}</b><ul class="warnlist">${res.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+          <a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;
+        toast(t('Strava importiert'));
+      } catch (ex) {
+        toast(ex.code === 'expired' ? t('Der Upload ist abgelaufen – bitte die ZIP nochmal ablegen.') : ex.message, true);
+        e.target.disabled = false;
+      }
+    });
   }
 
   async function handleXlsx(file) {
@@ -944,21 +1271,25 @@ function viewImport(main) {
   function renderTrackItem(item, { track: tr, matches, duplicateOfDay }) {
     const date = tr.local_date ? parseYMD(tr.local_date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : t('ohne Datum');
     const guess = nearestPlace(tr.summit_lat ?? tr.start_lat, tr.summit_lon ?? tr.start_lon) || nearestPlace(tr.start_lat, tr.start_lon) || tr.name || '';
-    const best = matches.find((m) => m.type === tr.suggested_type && !m.track_count) || matches.find((m) => !m.track_count) || null;
-    item.innerHTML = `${trackPreviewSvg(tr.preview, tr.suggested_type === 'tour' ? 'var(--tour)' : 'var(--resort)')}
+    const suggested = { sport: tr.suggested_sport || 'ski', type: tr.suggested_type };
+    // the best guess: an activity of the same sport and type without a track, else of the same sport
+    const actsOf = matches.flatMap((m) => m.activities.map((a) => ({ ...a, day: m })));
+    const best = actsOf.find((a) => a.sport === suggested.sport && a.type === suggested.type && !a.tracks.length)
+      || actsOf.find((a) => a.sport === suggested.sport && !a.tracks.length) || null;
+    const opt = (value, html, checked) => `<label class="opt"><input type="radio" name="t${tr.id}" value="${value}" ${checked ? 'checked' : ''}><span>${html}</span></label>`;
+    item.innerHTML = `${trackPreviewSvg(tr.preview, actColor(suggested))}
       <div style="min-width:0">
         <h3>${esc(tr.name || tr.filename)}</h3>
         <div class="kv"><span>${esc(date)}${tr.start_time ? `, ${new Date(tr.start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}` : ''}</span>
           <span>↑ <b>${fmtInt(tr.ascent_m)}</b> ${t('hm')}</span><span>↓ <b>${fmtInt(tr.descent_m)}</b> ${t('hm')}</span><span><b>${fmtKm(tr.distance_m)}</b> km</span><span><b>${fmtDuration(tr.duration_s)}</b></span>${tr.max_ele ? `<span>max <b>${fmtInt(tr.max_ele)}</b> m</span>` : ''}</div>
-        <div class="kv" style="margin-top:4px"><span>${t('Sieht aus wie:')} <b>${typeLabel(tr.suggested_type)}</b>${tr.climb_rate ? ` (${t('Aufstieg')} ${fmtInt(tr.climb_rate)} ${t('hm/h')})` : ''}</span>${tr.sport ? `<span>${t('Uhr: {sport}', { sport: esc(tr.sport) })}</span>` : ''}</div>
-        ${duplicateOfDay ? `<p class="small" style="color:var(--warn);margin:6px 0 0">${t('Diese Datei wurde schon einmal importiert – <a href="#/day/{id}">zum Skitag</a>.', { id: duplicateOfDay })}</p>` : ''}
+        <div class="kv" style="margin-top:4px"><span>${t('Sieht aus wie:')} <b>${esc(actLabel(suggested))}</b>${tr.climb_rate && suggested.sport === 'ski' ? ` (${t('Aufstieg')} ${fmtInt(tr.climb_rate)} ${t('hm/h')})` : ''}</span>${tr.sport ? `<span>${t('Gerät: {sport}', { sport: esc(tr.sport) })}</span>` : ''}${tr.glider ? `<span>${t('Schirm: {glider}', { glider: esc(tr.glider) })}</span>` : ''}</div>
+        ${duplicateOfDay ? `<p class="small" style="color:var(--warn);margin:6px 0 0">${t('Diese Datei wurde schon einmal importiert – <a href="#/day/{id}">zum Tag</a>.', { id: duplicateOfDay })}</p>` : ''}
         <div class="chosen">
-          ${matches.map((m) => `<label class="opt"><input type="radio" name="t${tr.id}" value="${m.id}" ${best && best.id === m.id ? 'checked' : ''}><span>${t('An <b>{name}</b> anhängen', { name: esc(m.location || typeLabel(m.type)) })} <span class="badge ${m.type}">${typeLabel(m.type)}</span>${m.track_count ? ` <span class="muted small">${t('(hat schon einen Track)')}</span>` : ''}</span></label>`).join('')}
-          <label class="opt"><input type="radio" name="t${tr.id}" value="new" ${best ? '' : 'checked'}><span>${t('Neuer Skitag am {date}', { date: esc(tr.local_date ? parseYMD(tr.local_date).toLocaleDateString(LOCALE) : '–') })}</span></label>
-          <div class="newday" data-new>
-            <select data-type><option value="tour" ${tr.suggested_type === 'tour' ? 'selected' : ''}>${t('Skitour')}</option><option value="resort" ${tr.suggested_type === 'resort' ? 'selected' : ''}>${t('Piste')}</option></select>
-            <input data-loc list="dl-imp-loc" placeholder="${t('Ort')}" value="${esc(guess)}" style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px">
-          </div>
+          ${actsOf.map((a) => opt(`a${a.id}`, `${t('An <b>{name}</b> anhängen', { name: esc(actLabel(a)) })} <span class="muted small">${esc(dayName({ ...a.day, acts: a.day.activities }))}</span>${a.tracks.length ? ` <span class="muted small">${t('(hat schon einen Track)')}</span>` : ''}`, best && best.id === a.id)).join('')}
+          ${matches.map((m) => opt(`d${m.id}`, t('Als weitere Aktivität zu <b>{name}</b>', { name: esc(dayName({ ...m, acts: m.activities })) }), !best && m === matches[0])).join('')}
+          ${opt('new', t('Neuer Tag am {date}', { date: esc(tr.local_date ? parseYMD(tr.local_date).toLocaleDateString(LOCALE) : '–') }), !best && !matches.length)}
+          <div class="newday" data-sportpick>${sportTypeSelect(`${suggested.sport}:${suggested.type}`, 'data-st')}
+            <input data-loc list="dl-imp-loc" placeholder="${t('Ort')}" value="${esc(guess)}" style="background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 10px"></div>
           <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary sm" data-save>${t('Speichern')}</button></div>
         </div>
       </div>`;
@@ -968,20 +1299,26 @@ function viewImport(main) {
       dl.innerHTML = topValues('location', 200).map((v) => `<option value="${esc(v)}">`).join('');
       main.appendChild(dl);
     }
-    const syncNew = () => { item.querySelector('[data-new]').hidden = item.querySelector(`input[name="t${tr.id}"]:checked`)?.value !== 'new'; };
+    const choice = () => item.querySelector(`input[name="t${tr.id}"]:checked`)?.value || 'new';
+    const syncNew = () => {
+      const c = choice();
+      item.querySelector('[data-sportpick]').hidden = c.startsWith('a');
+      item.querySelector('[data-loc]').hidden = c !== 'new';
+    };
     item.querySelectorAll(`input[name="t${tr.id}"]`).forEach((r) => r.addEventListener('change', syncNew));
     syncNew();
     item.querySelector('[data-save]').addEventListener('click', async (e) => {
-      const choice = item.querySelector(`input[name="t${tr.id}"]:checked`).value;
+      const c = choice();
+      const [sport, type] = item.querySelector('[data-st]').value.split(':');
       e.target.disabled = true;
       try {
-        const body = choice === 'new'
-          ? { day: { type: item.querySelector('[data-type]').value, location: item.querySelector('[data-loc]').value } }
-          : { dayId: Number(choice) };
+        const body = c.startsWith('a') ? { activityId: Number(c.slice(1)) }
+          : c.startsWith('d') ? { dayId: Number(c.slice(1)), activity: { sport, type } }
+            : { day: { location: item.querySelector('[data-loc]').value }, activity: { sport, type } };
         const day = await Api.post(`/api/tracks/${tr.id}/attach`, body);
         const i = App.days.findIndex((x) => x.id === day.id);
         if (i >= 0) App.days[i] = day; else App.days.push(day);
-        item.querySelector('.chosen').innerHTML = `<p class="ok" style="margin:8px 0 4px">✓ ${t('Gespeichert bei „{name}“', { name: esc(day.location || typeLabel(day.type)) })}</p><div><a class="btn sm" href="#/day/${day.id}">${icon('map')}${t('Skitag öffnen')}</a></div>`;
+        item.querySelector('.chosen').innerHTML = `<p class="ok" style="margin:8px 0 4px">✓ ${t('Gespeichert bei „{name}“', { name: esc(dayName({ ...day, acts: day.activities })) })}</p><div><a class="btn sm" href="#/day/${day.id}">${icon('map')}${t('Tag öffnen')}</a></div>`;
       } catch (ex) { toast(ex.message, true); e.target.disabled = false; }
     });
   }
@@ -1078,7 +1415,7 @@ function viewSettings(main) {
         </div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Deine Daten')}</h2><div class="card-sub">${tn(App.days.length, '{n} Eintrag', '{n} Einträge')} · ${tn(App.days.reduce((a, d) => a + d.tracks.length, 0), '{n} Track', '{n} Tracks')}</div></div></div>
+        <div class="card-head"><div><h2>${t('Deine Daten')}</h2><div class="card-sub">${tn(App.days.length, '{n} Tag', '{n} Tage')} · ${tn(App.days.reduce((a, d) => a + d.activities.length, 0), '{n} Aktivität', '{n} Aktivitäten')} · ${tn(App.days.reduce((a, d) => a + d.activities.reduce((s, x) => s + x.tracks.length, 0), 0), '{n} Track', '{n} Tracks')}</div></div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" id="exp-csv">${icon('download')}${t('Tabelle (CSV für Excel)')}</button>
           <button class="btn" id="exp-json">${icon('download')}${t('Komplett-Export (JSON, mit Tracks)')}</button>
@@ -1091,7 +1428,7 @@ function viewSettings(main) {
         <div class="suggest" id="crew-from-days" style="margin-top:10px"></div>
       </section>
       ${isAdmin ? `<section class="card">
-        <div class="card-head"><div><h2>${t('Benutzer')}</h2><div class="card-sub">${t('Jedes Konto führt sein eigenes Ski-Tagebuch')}</div></div></div>
+        <div class="card-head"><div><h2>${t('Benutzer')}</h2><div class="card-sub">${t('Jedes Konto führt sein eigenes Tagebuch')}</div></div></div>
         <div id="users"></div>
         <form id="user-form" class="form" style="margin-top:14px">
           <label class="field"><span>${t('Benutzername')}</span><input name="username" required></label>
@@ -1101,7 +1438,7 @@ function viewSettings(main) {
         </form>
       </section>` : ''}
       ${isAdmin ? `<section class="card">
-        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Skitage und Tracks auf einen eigenen Speicher')}</div></div></div>
+        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Tage und Tracks auf einen eigenen Speicher')}</div></div></div>
         <div id="backups"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
       </section>` : ''}
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
@@ -1133,9 +1470,9 @@ function viewSettings(main) {
       ? crew.map((c) => `<span class="crewchip">${icon('users')}${esc(c.name)}<button type="button" data-crew-del="${c.id}" aria-label="${esc(t('{name} entfernen', { name: c.name }))}" title="${t('Entfernen')}">${icon('x')}</button></span>`).join('')
       : `<p class="muted small" style="margin:0">${t('Noch niemand gespeichert.')}</p>`;
     const have = new Set(crew.map((c) => c.name.toLowerCase()));
-    const fromDays = computeStats(App.days).crew.map((c) => c.name).filter((n) => !have.has(n.toLowerCase()) && !/[,&/+]/.test(n)).slice(0, 12);
+    const fromDays = computeStats(sportDays('all'), catsFor('all')).crew.map((c) => c.name).filter((n) => !have.has(n.toLowerCase()) && !/[,&/+]/.test(n)).slice(0, 12);
     main.querySelector('#crew-from-days').innerHTML = fromDays.length
-      ? `<span class="small muted" style="align-self:center">${t('Aus deinen Skitagen:')}</span>${fromDays.map((n) => `<button type="button" data-crew-add="${esc(n)}">+ ${esc(n)}</button>`).join('')}`
+      ? `<span class="small muted" style="align-self:center">${t('Aus deinen Tagen:')}</span>${fromDays.map((n) => `<button type="button" data-crew-add="${esc(n)}">+ ${esc(n)}</button>`).join('')}`
       : '';
   };
   const addCrew = async (name) => {
@@ -1159,18 +1496,18 @@ function viewSettings(main) {
   main.querySelector('#exp-json').addEventListener('click', async () => {
     try {
       const res = await Api.req('GET', '/api/import/export', undefined, { raw: true });
-      saveBlob(await res.blob(), `ski-season-stats-${ymd(new Date())}.json`);
+      saveBlob(await res.blob(), `outdoor-days-diary-${ymd(new Date())}.json`);
     } catch (e) { toast(e.message, true); }
   });
   if (isAdmin) mountBackups(main.querySelector('#backups'));
   if (isAdmin) {
     const drawUsers = async () => {
       const users = await Api.get('/api/users');
-      main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${u.role === 'admin' ? `${t('Admin')} · ` : ''}${tn(u.days, '{n} Eintrag', '{n} Einträge')}</span></span>
+      main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${u.role === 'admin' ? `${t('Admin')} · ` : ''}${tn(u.days, '{n} Tag', '{n} Tage')}</span></span>
         <button class="btn sm" data-reset="${u.id}" data-name="${esc(u.username)}">${t('Passwort setzen')}</button>
         ${u.id === App.user.id ? '' : `<button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">${icon('trash')}</button>`}</div>`).join('');
       main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-        if (!(await confirmDialog(t('Konto löschen?'), t('{name} und alle Skitage und Tracks dieses Kontos werden gelöscht.', { name: b.dataset.name }), t('Löschen')))) return;
+        if (!(await confirmDialog(t('Konto löschen?'), t('{name} und alle Tage und Tracks dieses Kontos werden gelöscht.', { name: b.dataset.name }), t('Löschen')))) return;
         try { await Api.del(`/api/users/${b.dataset.del}`); drawUsers(); } catch (e) { toast(e.message, true); }
       }));
       main.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
@@ -1194,26 +1531,36 @@ function viewSettings(main) {
   }
 }
 
-/** CSV for Excel: German uses ";" and a decimal comma (Excel's default in German
-    locales), English "," and a decimal point. Both start with a BOM. */
+/** CSV for Excel, one row per activity: German uses ";" and a decimal comma
+    (Excel's default in German locales), English "," and a decimal point.
+    Both start with a BOM. Every sport's own fields get a column. */
 function exportCsv() {
   const sep = LANG === 'de' ? ';' : ',';
-  const dec = (s) => (LANG === 'de' ? s.replace('.', ',') : s);
+  const dec = (s) => (LANG === 'de' ? String(s).replace('.', ',') : String(s));
+  const detailCols = [];
+  for (const s of SPORTS) for (const f of s.fields) if (!detailCols.some((c) => c.key === f.key)) detailCols.push(f);
   const cols = [
-    [t('Saison'), 'season'], [t('Datum'), 'date'], [t('Typ'), (d) => typeLabel(d.type)], [t('Ort'), 'location'], [t('Bedingungen'), 'conditions'],
-    [t('Wetter'), 'weather'], [t('Crew'), 'squad'], [t('Lawinenwarnstufe'), 'avy'], [t('Höhenmeter'), 'vertical_m'], [t('Tage'), 'day_count'],
-    [t('Pass'), 'pass'], [t('Preis'), 'ticket_price'], [t('Bewertung'), 'rating'], [t('Notizen'), 'notes'], [t('Breite'), 'lat'], [t('Länge'), 'lon'],
-    [t('Track-Distanz km'), (d) => (d.tracks.length ? dec((d.tracks.reduce((a, tr) => a + (tr.distance_m || 0), 0) / 1000).toFixed(1)) : '')],
-    [t('Track-Aufstieg hm'), (d) => (d.tracks.length ? d.tracks.reduce((a, tr) => a + (tr.ascent_m || 0), 0) : '')],
+    [t('Datum'), (d) => d.date], [t('Jahr'), (d) => d.year], [t('Saison'), (d) => d.season],
+    [t('Sportart'), (d, a) => sportLabel(a.sport)], [t('Art'), (d, a) => typeLabel(a.sport, a.type)],
+    [t('Ort'), (d) => d.location], [t('Bedingungen'), (d, a) => a.conditions], [t('Wetter'), (d) => d.weather], [t('Crew'), (d) => d.squad],
+    [t('Höhenmeter'), (d, a) => a.vertical_m], [t('Distanz km'), (d, a) => (a.distance_m ? dec((a.distance_m / 1000).toFixed(1)) : '')],
+    [t('Dauer'), (d, a) => fmtHm(a.duration_s)],
+    ...detailCols.map((f) => [L10N(f.label), (d, a) => { const v = a.details?.[f.key]; return v == null ? '' : f.kind === 'num' ? dec(v) : v; }]),
+    [t('Tage'), (d) => d.day_count], [t('Bewertung'), (d) => d.rating], [t('Notizen'), (d) => d.notes],
+    [t('Breite'), (d) => d.lat], [t('Länge'), (d) => d.lon],
+    [t('Track-Distanz km'), (d, a) => (a.tracks.length ? dec((a.tracks.reduce((s, tr) => s + (tr.distance_m || 0), 0) / 1000).toFixed(1)) : '')],
+    [t('Track-Aufstieg hm'), (d, a) => (a.tracks.length ? a.tracks.reduce((s, tr) => s + (tr.ascent_m || 0), 0) : '')],
+    [t('Strava-ID'), (d, a) => (a.external_id?.startsWith('strava:') ? a.external_id.slice(7) : '')],
   ];
   const quote = new RegExp(`[${sep}"\n]`);
   const cell = (v) => {
     const s = v === null || v === undefined ? '' : String(v);
     return quote.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const rows = [...App.days].sort(byDateDesc).reverse().map((d) => cols.map(([, k]) => cell(typeof k === 'function' ? k(d) : d[k])).join(sep));
+  const rows = [...App.days].sort(byDateDesc).reverse()
+    .flatMap((d) => d.activities.map((a) => cols.map(([, f]) => cell(f(d, a))).join(sep)));
   const csv = `\ufeff${cols.map((c) => cell(c[0])).join(sep)}\n${rows.join('\n')}\n`;
-  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `ski-season-stats-${ymd(new Date())}.csv`);
+  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `outdoor-days-diary-${ymd(new Date())}.csv`);
 }
 
 boot();

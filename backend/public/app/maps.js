@@ -89,7 +89,7 @@ const BigMap = {
     const catColor = new Map(cats.map((c) => [c.key, c.color]));
     const colorOf = (d) => catColor.get(d.cat) || 'var(--accent)';
     this.destroy();
-    const map = makeMap(el, { zoomPosition: 'topright', layerKey: 'ssv_layer_overview', defaultLayer: 'Standard' });
+    const map = makeMap(el, { zoomPosition: 'topright', layerKey: 'odd_layer_overview', defaultLayer: 'Standard' });
     this.map = map;
     map.setView([47.26, 11.39], 9); // a view must exist before polylines are added
     const bounds = [];
