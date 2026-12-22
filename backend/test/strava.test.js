@@ -1,0 +1,130 @@
+// Strava export import through the real routes (own temp DATA_DIR).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-strava-'));
+const express = require('express');
+const { db } = require('../src/db');
+const { createSession } = require('../src/auth');
+const { makeZip } = require('../src/xlsx-template');
+const { parseStravaDate, parseCsv, mapStravaType } = require('../src/parsers/strava');
+const store = require('../src/days-store');
+
+function gpx(startIso, n, { lat = 47.2, lon = 11.3, ele = 1000, climb = 5 } = {}) {
+  const t0 = Date.parse(startIso);
+  const pts = Array.from({ length: n }, (_, i) => `<trkpt lat="${lat + i * 0.0003}" lon="${lon + i * 0.0002}"><ele>${ele + i * climb}</ele><time>${new Date(t0 + i * 30000).toISOString()}</time></trkpt>`).join('');
+  return `<?xml version="1.0"?><gpx version="1.1"><trk><name>x</name><trkseg>${pts}</trkseg></trk></gpx>`;
+}
+
+// English header with Strava's doubled columns (display km first, metres later).
+const HEADER = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Max Speed,Average Speed,Elevation Gain';
+const row = (id, date, name, type, desc, km, file, elev) => [id, `"${date}"`, `"${name}"`, type, `"${desc}"`, 3600, km, '', '', 'false', '', '', file, '', '', 3600, 3000, km * 1000, '', '', elev].join(',');
+const CSV = [
+  HEADER,
+  row(101, 'Jan 10, 2026, 8:00:00 AM', 'Skitour Rosskogel', 'Backcountry Ski', 'Pulver, "super"\nzweite Zeile', 7.5, 'activities/101.gpx.gz', 1100),
+  row(102, 'Jan 10, 2026, 1:30:00 PM', 'Gleitschirm Flug Rangger', 'Workout', '', 0, '', 0),
+  row(103, 'Jul 4, 2026, 6:00:00 AM', 'Morning Ride', 'Mountain Bike Ride', '', 42.3, 'activities/103.tcx.gz', 1250),
+  row(104, 'Jul 5, 2026, 6:00:00 PM', 'Yoga', 'Yoga', '', 0, '', 0),
+  row(105, 'Feb 1, 2026, 9:00:00 AM', 'Broken', 'Hike', '', 5, 'activities/105.fit.gz', 300),
+].join('\n');
+
+const tcx = (startIso, n) => {
+  const t0 = Date.parse(startIso);
+  const pts = Array.from({ length: n }, (_, i) => `<Trackpoint><Time>${new Date(t0 + i * 30000).toISOString()}</Time><Position><LatitudeDegrees>${47.3 + i * 0.001}</LatitudeDegrees><LongitudeDegrees>11.4</LongitudeDegrees></Position><AltitudeMeters>${600 + i * 3}</AltitudeMeters></Trackpoint>`).join('');
+  return `  <?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="Biking"><Lap><Track>${pts}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+};
+
+const ZIP = makeZip([
+  { name: 'export_123/activities.csv', data: CSV },
+  { name: 'export_123/activities/101.gpx.gz', data: zlib.gzipSync(gpx('2026-01-10T08:00:00Z', 80)) },
+  { name: 'export_123/activities/103.tcx.gz', data: zlib.gzipSync(tcx('2026-07-04T06:00:00Z', 60)) },
+  { name: 'export_123/activities/105.fit.gz', data: zlib.gzipSync(Buffer.from('not a fit file at all')) },
+  { name: 'export_123/profile.csv', data: 'x' },
+]);
+
+let base; let token; let server; let userId;
+test.before(async () => {
+  userId = db.prepare("INSERT INTO users (username, password_hash) VALUES ('s', 'x')").run().lastInsertRowid;
+  token = createSession(userId);
+  const app = express();
+  app.use(express.json());
+  app.use('/api/import/strava', require('../src/routes/strava'));
+  app.use((err, req, res, next) => res.status(err instanceof store.InputError ? 400 : 500).json({ error: err.message }));
+  await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server.close());
+
+const post = (p, body, json = true) => fetch(base + p, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${token}`, 'Content-Type': json ? 'application/json' : 'application/octet-stream' },
+  body: json ? JSON.stringify(body) : body,
+}).then(async (r) => ({ status: r.status, body: await r.json() }));
+
+test('dates, CSV and type mapping', () => {
+  assert.strictEqual(parseStravaDate('Oct 22, 2026, 7:20:37 AM'), '2026-10-22T07:20:37.000Z');
+  assert.strictEqual(parseStravaDate('Oct 22, 2026, 12:05:00 PM'), '2026-10-22T12:05:00.000Z');
+  assert.strictEqual(parseStravaDate('22.10.2026, 19:20:37'), '2026-10-22T19:20:37.000Z');
+  assert.strictEqual(parseStravaDate('22. Okt. 2026, 07:20:37'), '2026-10-22T07:20:37.000Z');
+  assert.deepStrictEqual(parseCsv('a,"b,c","d ""e""\nf"\n1,2,3\n'), [['a', 'b,c', 'd "e"\nf'], ['1', '2', '3']]);
+  assert.strictEqual(mapStravaType('Yoga', 'Yoga'), null);
+  assert.deepStrictEqual(mapStravaType('Workout', 'Hike & Fly Hoher Burgstall'), { sport: 'paragliding', type: 'hikefly' });
+  assert.deepStrictEqual(mapStravaType('Alpine Ski', 'Stubai'), { sport: 'ski', type: 'resort' });
+});
+
+test('preview, import, and a second run that adds nothing', async () => {
+  const up = await post('/api/import/strava?tz=-60', ZIP, false);
+  assert.strictEqual(up.status, 200, JSON.stringify(up.body));
+  assert.strictEqual(up.body.total, 5);
+  assert.strictEqual(up.body.withFile, 3);
+  assert.strictEqual(up.body.flightsByName, 1);
+  const yoga = up.body.types.find((x) => x.type === 'Yoga');
+  assert.strictEqual(yoga.mapped, null);
+
+  const run = await post(`/api/import/strava/${up.body.token}`, { skip: ['Yoga', 'Workout'], tz: -60 });
+  assert.strictEqual(run.status, 200, JSON.stringify(run.body));
+  // tour + flight (by name, though "Workout" is skipped) + ride + hike without its broken file
+  assert.strictEqual(run.body.imported, 4);
+  assert.strictEqual(run.body.skipped, 1);
+  assert.strictEqual(run.body.tracks, 2);
+  assert.strictEqual(run.body.errors.length, 1);
+
+  const days = store.listDays(userId).sort((a, b) => a.date.localeCompare(b.date));
+  assert.deepStrictEqual(days.map((d) => d.date), ['2026-01-10', '2026-02-01', '2026-07-04']);
+  // the morning tour and the afternoon flight share one day
+  assert.deepStrictEqual(days[0].activities.map((a) => `${a.sport}:${a.type}`), ['ski:tour', 'paragliding:flight']);
+  const tour = days[0].activities[0];
+  assert.strictEqual(tour.vertical_m, 1100);
+  assert.strictEqual(tour.distance_m, 7500);
+  assert.strictEqual(tour.tracks.length, 1);
+  assert.strictEqual(tour.tracks[0].format, 'gpx');
+  assert.match(days[0].notes, /Skitour Rosskogel/);
+  assert.match(days[0].notes, /Gleitschirm Flug Rangger/);
+  assert.strictEqual(days[0].source, 'strava');
+  assert.strictEqual(days[0].coord_source, 'track');
+  const ride = days[2].activities[0];
+  assert.strictEqual(`${ride.sport}:${ride.type}`, 'bike:mtb');
+  assert.strictEqual(ride.distance_m, 42300);
+
+  // the stored original is unpacked
+  const file = path.join(process.env.DATA_DIR, 'tracks', `${tour.tracks[0].id}.gpx`);
+  assert.match(fs.readFileSync(file, 'utf8'), /<gpx/);
+
+  const again = await post('/api/import/strava?tz=-60', ZIP, false);
+  assert.strictEqual(again.body.imported, 4);
+  const run2 = await post(`/api/import/strava/${again.body.token}`, { skip: ['Yoga'], tz: -60 });
+  assert.strictEqual(run2.body.imported, 0);
+  assert.strictEqual(run2.body.alreadyImported, 4);
+  assert.strictEqual(store.listDays(userId).length, 3);
+});
+
+test('a token is single use and bound to the user', async () => {
+  const up = await post('/api/import/strava', ZIP, false);
+  await post(`/api/import/strava/${up.body.token}`, { skip: [] });
+  const r = await post(`/api/import/strava/${up.body.token}`, { skip: [] });
+  assert.strictEqual(r.status, 404);
+});

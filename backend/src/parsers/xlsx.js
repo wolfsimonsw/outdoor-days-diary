@@ -15,6 +15,10 @@ function readZip(buf) {
   if (eocd < 0) throw new Error('Not a zip file (no end of central directory)');
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
+  // ZIP64 (archives over 4 GB or 65535 entries) is not read: say so clearly.
+  if (count === 0xffff || p === 0xffffffff || (eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50)) {
+    throw new Error('ZIP64-Archiv wird nicht unterstützt – entpack es und pack nur activities.csv und den Ordner activities neu');
+  }
   const files = new Map();
   for (let n = 0; n < count; n++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Broken zip central directory');
@@ -28,8 +32,22 @@ function readZip(buf) {
     files.set(name, { method, compSize, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
+  const raw = (name) => {
+    const f = files.get(name);
+    if (!f) return null;
+    const lo = f.localOffset;
+    if (buf.readUInt32LE(lo) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
+    const start = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
+    const data = buf.subarray(start, start + f.compSize);
+    if (f.method === 0) return data;
+    if (f.method === 8) return zlib.inflateRawSync(data);
+    throw new Error(`Unsupported zip compression ${f.method}`);
+  };
   return {
     has: (name) => files.has(name),
+    names: () => [...files.keys()],
+    /** The entry's bytes (Buffer), or null. */
+    readBuffer: raw,
     read(name) {
       const f = files.get(name);
       if (!f) return null;

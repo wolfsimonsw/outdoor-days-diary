@@ -1,15 +1,19 @@
-/* The sports an outdoor day can be, their types and their own fields.
+/* The sports an activity can be, their types and their own fields.
    One list for the browser (form, labels, colours) and the server
    (validation: require('../public/app/sports')). Keys are stored in the
    database: never rename one, only add.
 
-   A day has a sport and a type within it (ski: resort | tour). Shared fields
-   (place, date, crew, conditions, weather, vertical, distance, duration,
-   rating, notes, pin) are columns; a sport's own fields live in the day's
-   `details` JSON. A field with `types` only applies to those types.
+   A day holds one or more activities; each has a sport and a type within
+   it (ski: resort | tour). The activity's shared fields (conditions,
+   vertical, distance, duration) are columns; a sport's own fields live in
+   its `details` JSON. A field with `types` only applies to those types.
    Field kinds: text (max length), int (min..max), num (min..max, one
-   decimal), select (options). Labels are { de, en }; colours are CSS
-   variables (checked with the dataviz palette validator, see app.css). */
+   decimal), select (options). Labels are { de, en }.
+   Type flags: assisted = its ascent is not climbed on your own (lifts,
+   thermals), so it does not count as vertical; summit = the day's pin goes
+   on the track's highest point.
+   Colours are CSS variables (checked with the dataviz palette validator,
+   see app.css). */
 (function (root, factory) {
   const SPORTS = factory();
   if (typeof module === 'object' && module.exports) module.exports = SPORTS;
@@ -22,8 +26,8 @@
     icon: 'skier',
     seasons: true, // statistics also by ski season (Aug 1 – Jul 31)
     types: [
-      { key: 'resort', label: { de: 'Pistentag', en: 'Resort day' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift' },
-      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak' },
+      { key: 'resort', label: { de: 'Pistentag', en: 'Resort day' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true },
+      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true },
     ],
     fields: [
       { key: 'avy', kind: 'select', options: ['1', '2', '3', '4', '5'], types: ['tour'], label: { de: 'Lawinenwarnstufe', en: 'Avalanche danger level' } },
@@ -38,8 +42,8 @@
     color: '--sport-paragliding',
     icon: 'glider',
     types: [
-      { key: 'flight', label: { de: 'Flugtag', en: 'Flying day' }, short: { de: 'Flug', en: 'Flight' }, hint: { de: 'Mit Bahn oder Auto zum Start', en: 'Lift or car to launch' }, color: '--cat-violet', icon: 'glider' },
-      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak' },
+      { key: 'flight', label: { de: 'Flugtag', en: 'Flying day' }, short: { de: 'Flug', en: 'Flight' }, hint: { de: 'Mit Bahn oder Auto zum Start', en: 'Lift or car to launch' }, color: '--cat-violet', icon: 'glider', assisted: true },
+      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak', summit: true },
     ],
     fields: [
       { key: 'launch', kind: 'text', max: 200, label: { de: 'Startplatz', en: 'Launch' } },
@@ -59,10 +63,10 @@
     color: '--sport-hiking',
     icon: 'boot',
     types: [
-      { key: 'hike', label: { de: 'Wanderung', en: 'Hike' }, color: '--cat-aqua', icon: 'boot' },
-      { key: 'mountaineering', label: { de: 'Hochtour', en: 'Alpine tour' }, color: '--cat-blue', icon: 'peak' },
-      { key: 'via_ferrata', label: { de: 'Klettersteig', en: 'Via ferrata' }, color: '--cat-violet', icon: 'climb' },
-      { key: 'snowshoe', label: { de: 'Schneeschuh', en: 'Snowshoe' }, color: '--cat-yellow', icon: 'snow' },
+      { key: 'hike', label: { de: 'Wanderung', en: 'Hike' }, color: '--cat-aqua', icon: 'boot', summit: true },
+      { key: 'mountaineering', label: { de: 'Hochtour', en: 'Alpine tour' }, color: '--cat-blue', icon: 'peak', summit: true },
+      { key: 'via_ferrata', label: { de: 'Klettersteig', en: 'Via ferrata' }, color: '--cat-violet', icon: 'climb', summit: true },
+      { key: 'snowshoe', label: { de: 'Schneeschuh', en: 'Snowshoe' }, color: '--cat-yellow', icon: 'snow', summit: true },
       { key: 'trail_run', label: { de: 'Trailrun', en: 'Trail run' }, color: '--cat-magenta', icon: 'speed' },
     ],
     fields: [
@@ -90,7 +94,7 @@
     icon: 'climb',
     types: [
       { key: 'sport', label: { de: 'Sportklettern', en: 'Sport climbing' }, color: '--cat-magenta', icon: 'climb' },
-      { key: 'alpine', label: { de: 'Alpinklettern', en: 'Alpine climbing' }, color: '--cat-blue', icon: 'peak' },
+      { key: 'alpine', label: { de: 'Alpinklettern', en: 'Alpine climbing' }, color: '--cat-blue', icon: 'peak', summit: true },
       { key: 'boulder', label: { de: 'Bouldern', en: 'Bouldering' }, color: '--cat-yellow', icon: 'climb' },
       { key: 'ice', label: { de: 'Eisklettern', en: 'Ice climbing' }, color: '--cat-aqua', icon: 'snow' },
     ],

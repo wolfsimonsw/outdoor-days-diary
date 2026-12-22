@@ -135,16 +135,17 @@ function columnChart(container, { categories, series, height = 230, unit = '', f
 }
 
 /**
- * Cumulative ski days through the season, one line per season.
- * The highlighted season is drawn in the accent colour, the rest in grey.
+ * Cumulative days through a period (calendar year, or ski season from
+ * Oct 1), one line per period. The highlighted one is drawn in the accent
+ * colour, the rest in grey. periods: [{ key, days }]
  */
-function progressChart(container, { seasons, highlight, height = 250 }) {
-  // x: days since Oct 1 of the season's start year, up to Jun 15 (~257)
-  const XMAX = 257;
-  const lines = seasons.map((s) => {
-    const start = new Date(seasonStart(s.season), 9, 1);
+function progressChart(container, { periods, kind, highlight, height = 250 }) {
+  const win0 = periodWindow(periods[0]?.key || currentPeriod(kind), kind);
+  const XMAX = win0.days;
+  const lines = periods.map((p) => {
+    const start = periodWindow(p.key, kind).from;
     const pts = [];
-    const evs = s.days
+    const evs = p.days
       .filter((d) => d.date)
       .map((d) => {
         const dt = d.date_precision === 'month' ? parseYMD(`${d.date}-15`) : parseYMD(d.date);
@@ -156,24 +157,33 @@ function progressChart(container, { seasons, highlight, height = 250 }) {
     pts.push([0, 0]);
     for (const e of evs) { acc += e.n; pts.push([e.x, acc]); }
     const today = new Date();
-    const lastX = s.season === currentSeason() ? Math.min(XMAX, Math.round((today - start) / 86400000)) : XMAX;
+    const lastX = p.key === currentPeriod(kind) ? Math.min(XMAX, Math.round((today - start) / 86400000)) : XMAX;
     if (lastX > 0) pts.push([Math.max(lastX, pts[pts.length - 1][0]), acc]);
-    return { season: s.season, pts, total: acc, approx: s.days.some((d) => d.date_precision === 'month') };
+    return { key: p.key, pts, total: acc };
   });
   const valueAt = (line, x) => {
     let v = 0;
     for (const [px, py] of line.pts) { if (px <= x) v = py; else break; }
     return v;
   };
+  // month starts inside the window: [x, month index]
+  const monthStarts = [];
+  for (let i = 0; i < 13; i++) {
+    const d = new Date(win0.from.getFullYear(), win0.from.getMonth() + i, 1);
+    const x = Math.round((d - win0.from) / 86400000);
+    if (x > XMAX) break;
+    monthStarts.push([x, d.getMonth()]);
+  }
   const legend = [
     { label: highlight, color: 'var(--accent)', line: true },
-    { label: t('andere Saisons'), color: 'var(--axis)', line: true },
+    { label: kind === 'season' ? t('andere Saisons') : t('andere Jahre'), color: 'var(--axis)', line: true },
   ];
+  const short = (k) => shortPeriod(k, kind);
   return chartBlock(container, {
-    legend: seasons.length > 1 ? legend : [],
+    legend: periods.length > 1 ? legend : [],
     table: () => {
-      const marks = [[dayMonth(1, 11), 61], [dayMonth(1, 0), 92], [dayMonth(1, 1), 123], [dayMonth(1, 2), 151], [dayMonth(1, 3), 182], [dayMonth(1, 4), 212], [t('Ende'), XMAX]];
-      return { head: [t('Saison'), ...marks.map((m) => m[0])], rows: lines.map((l) => [l.season, ...marks.map((m) => fmtInt(valueAt(l, m[1])))]) };
+      const marks = [...monthStarts.filter((m, i) => i > 0 && i % 2 === 0).map(([x, mi]) => [dayMonth(1, mi), x]), [t('Ende'), XMAX]];
+      return { head: [kind === 'season' ? t('Saison') : t('Jahr'), ...marks.map((m) => m[0])], rows: lines.map((l) => [l.key, ...marks.map((m) => fmtInt(valueAt(l, m[1])))]) };
     },
     render(el, width) {
       const m = { l: 36, r: 64, t: 12, b: 26 };
@@ -191,8 +201,8 @@ function progressChart(container, { seasons, highlight, height = 250 }) {
         const yy = Math.round(y(v)) + 0.5;
         s += `<g class="tick"><line class="${v === 0 ? 'baseline' : 'grid-line'}" x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}"/><text x="${m.l - 8}" y="${yy + 4}" text-anchor="end">${fmtInt(v)}</text></g>`;
       }
-      const monthTicks = [[0, 9], [31, 10], [61, 11], [92, 0], [123, 1], [151, 2], [182, 3], [212, 4], [243, 5]].map(([dx, mi]) => [dx, MONTHS_SHORT[mi]]);
-      for (const [mx, ml] of monthTicks) s += `<text x="${x(mx) + 2}" y="${H - 8}">${ml}</text>`;
+      const every = pw < 420 && monthStarts.length > 9 ? 2 : 1;
+      monthStarts.forEach(([mx, mi], i) => { if (mx < XMAX - 10 && i % every === 0) s += `<text x="${x(mx) + 2}" y="${H - 8}">${MONTHS_SHORT[mi]}</text>`; });
       const path = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
       // step lines: each new day is a step up
       const stepPts = (pts) => {
@@ -200,22 +210,22 @@ function progressChart(container, { seasons, highlight, height = 250 }) {
         pts.forEach((p, i) => { if (i) out.push([p[0], pts[i - 1][1]]); out.push(p); });
         return out;
       };
-      const ordered = [...lines].sort((a, b) => (a.season === highlight) - (b.season === highlight));
+      const ordered = [...lines].sort((a, b) => (a.key === highlight) - (b.key === highlight));
       for (const l of ordered) {
-        const hi = l.season === highlight;
+        const hi = l.key === highlight;
         s += `<path d="${path(stepPts(l.pts))}" fill="none" stroke="${hi ? 'var(--accent)' : 'var(--axis)'}" stroke-width="${hi ? 2.5 : 1.5}" stroke-linejoin="round" stroke-linecap="round" opacity="${hi ? 1 : 0.9}"/>`;
       }
-      // end labels: highlighted season + the overall best, spaced apart
+      // end labels: highlighted period + the overall best, spaced apart
       const labelled = [];
-      for (const l of [...lines].sort((a, b) => (b.season === highlight) - (a.season === highlight) || b.total - a.total)) {
+      for (const l of [...lines].sort((a, b) => (b.key === highlight) - (a.key === highlight) || b.total - a.total)) {
         const last = l.pts[l.pts.length - 1];
         const ly = y(last[1]);
         if (labelled.some((v) => Math.abs(v - ly) < 14)) continue;
-        if (l.season !== highlight && labelled.length >= 3) continue;
+        if (l.key !== highlight && labelled.length >= 3) continue;
         labelled.push(ly);
-        const hi = l.season === highlight;
+        const hi = l.key === highlight;
         s += `<circle cx="${x(last[0])}" cy="${ly}" r="4" fill="${hi ? 'var(--accent)' : 'var(--axis)'}" stroke="var(--surface)" stroke-width="2"/>`;
-        s += `<text x="${x(last[0]) + 8}" y="${ly + 4}" class="${hi ? 'label-strong' : ''}">${shortSeason(l.season)} · ${l.total}</text>`;
+        s += `<text x="${x(last[0]) + 8}" y="${ly + 4}" class="${hi ? 'label-strong' : ''}">${short(l.key)} · ${l.total}</text>`;
       }
       s += `<line class="xhair" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" stroke="var(--text-3)" stroke-width="1" opacity="0"/>`;
       s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" data-tip=""/>`;
@@ -228,10 +238,10 @@ function progressChart(container, { seasons, highlight, height = 250 }) {
         const r = svg.getBoundingClientRect();
         const px = ((e.clientX - r.left) / r.width) * W;
         const dx = Math.max(0, Math.min(XMAX, Math.round(((px - m.l) / pw) * XMAX)));
-        const date = new Date(2001, 9, 1 + dx);
+        const date = new Date(win0.from.getFullYear(), win0.from.getMonth(), win0.from.getDate() + dx);
         xh.setAttribute('x1', x(dx)); xh.setAttribute('x2', x(dx)); xh.setAttribute('opacity', 1);
         const rows = [...lines].sort((a, b) => valueAt(b, dx) - valueAt(a, dx))
-          .map((l) => `<div class="row"><i class="key-line" style="background:${l.season === highlight ? 'var(--accent)' : 'var(--axis)'};width:12px;height:2px;display:inline-block"></i>${l.season}: <b>${valueAt(l, dx)}</b></div>`).join('');
+          .map((l) => `<div class="row"><i class="key-line" style="background:${l.key === highlight ? 'var(--accent)' : 'var(--axis)'};width:12px;height:2px;display:inline-block"></i>${l.key}: <b>${valueAt(l, dx)}</b></div>`).join('');
         hit.setAttribute('data-tip', `<b>${t('bis {date}', { date: dayMonth(date.getDate(), date.getMonth()) })}</b>${rows}`);
       });
       hit.addEventListener('pointerleave', () => xh.setAttribute('opacity', 0));
@@ -264,17 +274,22 @@ function segBar(container, parts, { unit = t('Tage') } = {}) {
   <div class="seg-legend">${shown.map((p) => `<span><i class="swatch" style="background:${p.color}"></i>${esc(p.label)} <b class="num" style="color:var(--text)">${p.value}</b></span>`).join('')}</div>`;
 }
 
-/** Season calendar: weeks as columns (Mon–Sun rows), Oct–May. */
-function seasonCalendar(container, { season, days, onDay }) {
-  const y0 = seasonStart(season);
+/**
+ * Calendar of a period: weeks as columns (Mon–Sun rows); a ski season
+ * Oct–May, a calendar year Jan–Dec. Each day is coloured by its category;
+ * a day with two categories is split diagonally. days = projected days.
+ */
+function periodCalendar(container, { period, kind, days, cats, onDay }) {
+  const catBy = new Map(cats.map((c) => [c.key, c]));
+  const win = periodWindow(period, kind);
   const byDate = new Map();
   for (const d of days) {
     if (d.date_precision !== 'day') continue;
     if (!byDate.has(d.date)) byDate.set(d.date, []);
     byDate.get(d.date).push(d);
   }
-  let first = new Date(y0, 9, 1);
-  let last = new Date(y0 + 1, 4, 31);
+  let first = win.calFrom;
+  let last = win.calTo;
   const dated = [...byDate.keys()].sort();
   if (dated.length) {
     const f = parseYMD(dated[0]); const l = parseYMD(dated[dated.length - 1]);
@@ -287,10 +302,11 @@ function seasonCalendar(container, { season, days, onDay }) {
   const weeks = Math.ceil(((last - start) / 86400000 + 1) / 7);
   const W = left + weeks * (cell + gap);
   const H = topPad + 7 * (cell + gap);
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('Kalender der Saison {season}', { season }))}">`;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('Kalender: {period}', { period: periodLabel(period, kind) }))}">`;
   [WEEKDAYS[1], '', WEEKDAYS[3], '', WEEKDAYS[5], '', WEEKDAYS[0]].forEach((l, i) => { if (l) s += `<text x="0" y="${topPad + i * (cell + gap) + 10}" style="font-size:10px;fill:var(--text-3)">${l}</text>`; });
   const today = ymd(new Date());
   let lastMonth = -1;
+  const used = new Set();
   for (let wk = 0; wk < weeks; wk++) {
     for (let dow = 0; dow < 7; dow++) {
       const dt = new Date(start);
@@ -298,10 +314,7 @@ function seasonCalendar(container, { season, days, onDay }) {
       if (dt < first || dt > last) continue;
       const x = left + wk * (cell + gap);
       const yy = topPad + dow * (cell + gap);
-      if (dt.getDate() <= 7 && dow === 0 && dt.getMonth() !== lastMonth) {
-        lastMonth = dt.getMonth();
-        s += `<text x="${x}" y="11" style="font-size:10.5px">${MONTHS_SHORT[dt.getMonth()]}</text>`;
-      } else if (wk === 0 && dow === 0) {
+      if ((dt.getDate() <= 7 && dow === 0 && dt.getMonth() !== lastMonth) || (wk === 0 && dow === 0)) {
         lastMonth = dt.getMonth();
         s += `<text x="${x}" y="11" style="font-size:10.5px">${MONTHS_SHORT[dt.getMonth()]}</text>`;
       }
@@ -309,26 +322,28 @@ function seasonCalendar(container, { season, days, onDay }) {
       const list = byDate.get(key);
       const label = dt.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
       if (!list) {
-        s += `<rect class="empty" x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" ${key === today ? 'stroke="var(--text-2)" stroke-width="1.5"' : ''} data-tip="${esc(`${label}<div class='muted'>${t('kein Skitag')}</div>`)}"/>`;
+        s += `<rect class="empty" x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" ${key === today ? 'stroke="var(--text-2)" stroke-width="1.5"' : ''} data-tip="${esc(`${label}<div class='muted'>${t('kein Eintrag')}</div>`)}"/>`;
         continue;
       }
-      const types = new Set(list.map((d) => d.type));
-      const tip = `<b>${esc(label)}</b>${list.map((d) => `<div class="row"><i class="swatch ${d.type}"></i>${esc(d.location || typeLabel(d.type))}${d.vertical_m && d.type === 'tour' ? ` · ${fmtInt(d.vertical_m)} ${t('hm')}` : ''}</div>`).join('')}`;
-      if (types.size === 2) {
-        s += `<g data-date="${key}" style="cursor:pointer" data-tip="${esc(tip)}"><rect x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="var(--resort)"/><path d="M${x + cell},${yy}V${yy + cell}H${x}Z" fill="var(--tour)"/></g>`;
+      const keys = [...new Set(list.flatMap((d) => d.cats))];
+      keys.forEach((k) => used.add(k));
+      const color = (k) => catBy.get(k)?.color || 'var(--text-3)';
+      const tip = `<b>${esc(label)}</b>${list.map((d) => `<div class="row"><i class="swatch" style="background:${color(d.cat)}"></i>${esc(d.location || d.acts.map(actLabel).join(' + '))}${d.vertical ? ` · ${fmtInt(d.vertical)} ${t('hm')}` : ''}</div>`).join('')}`;
+      if (keys.length >= 2) {
+        s += `<g data-date="${key}" style="cursor:pointer" data-tip="${esc(tip)}"><rect x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="${color(keys[0])}"/><path d="M${x + cell},${yy}V${yy + cell}H${x}Z" fill="${color(keys[1])}"/></g>`;
       } else {
-        s += `<rect data-date="${key}" style="cursor:pointer" x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="var(--${[...types][0]})" data-tip="${esc(tip)}"/>`;
+        s += `<rect data-date="${key}" style="cursor:pointer" x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="${color(keys[0])}" data-tip="${esc(tip)}"/>`;
       }
     }
   }
   s += '</svg>';
   const vague = days.filter((d) => d.date_precision !== 'day').reduce((a, d) => a + (d.day_count || 1), 0);
   container.innerHTML = `<div class="cal">${s}</div>
-    <div class="legend" style="margin-top:8px"><span><i class="swatch resort"></i>${t('Piste')}</span><span><i class="swatch tour"></i>${t('Skitour')}</span><span><i class="swatch" style="background:var(--surface-2)"></i>${t('kein Skitag')}</span>${vague ? `<span class="muted">${tn(vague, '{n} Tag ohne genaues Datum nicht im Kalender', '{n} Tage ohne genaues Datum nicht im Kalender')}</span>` : ''}</div>`;
+    <div class="legend" style="margin-top:8px">${cats.filter((c) => used.has(c.key)).map((c) => `<span><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</span>`).join('')}<span><i class="swatch" style="background:var(--surface-2)"></i>${t('kein Eintrag')}</span>${vague ? `<span class="muted">${tn(vague, '{n} Tag ohne genaues Datum nicht im Kalender', '{n} Tage ohne genaues Datum nicht im Kalender')}</span>` : ''}</div>`;
   container.querySelectorAll('[data-date]').forEach((el) => el.addEventListener('click', () => onDay(byDate.get(el.dataset.date))));
-  // start scrolled to today in a running season
+  // start scrolled to today in a running period
   const cal = container.querySelector('.cal');
-  if (season === currentSeason()) {
+  if (period === currentPeriod(kind)) {
     const wk = Math.floor((new Date() - start) / 86400000 / 7);
     cal.scrollLeft = Math.max(0, left + wk * (cell + gap) - cal.clientWidth / 2);
   }

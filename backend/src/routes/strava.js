@@ -1,0 +1,157 @@
+// Bulk import of Strava's account export (see parsers/strava.js).
+//   POST /api/import/strava?tz=…   the ZIP as raw body: kept for two hours,
+//        answered with a preview per Strava activity type and a token
+//   POST /api/import/strava/:token  { skip: ['Workout', …], tz } -> imports
+// Every Strava activity becomes an activity of the day it happened on (in
+// the browser's time zone): an existing day of that date gets it added, else
+// a new day is made (source 'strava'). The original file becomes its track.
+// Activities already imported (external_id 'strava:<id>') or whose track
+// starts at the same time as one the user already has are skipped, so
+// running the import again only adds what is new.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const { db, DATA_DIR } = require('../db');
+const { requireAuth } = require('../auth');
+const store = require('../days-store');
+const { readStravaExport } = require('../parsers/strava');
+const { saveTrack, linkTrack } = require('./tracks');
+
+const router = express.Router();
+router.use(requireAuth);
+
+const TMP_DIR = path.join(DATA_DIR, 'tmp');
+const KEEP_MS = 2 * 3600 * 1000;
+const tmpFile = (userId, token) => path.join(TMP_DIR, `strava-${userId}-${token}.zip`);
+
+function cleanupUploads() {
+  if (!fs.existsSync(TMP_DIR)) return;
+  for (const f of fs.readdirSync(TMP_DIR)) {
+    const p = path.join(TMP_DIR, f);
+    try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.rmSync(p, { force: true }); } catch { /* gone already */ }
+  }
+}
+
+/** Local calendar date of an ISO time, given the browser's getTimezoneOffset(). */
+function localDate(iso, tz) {
+  if (!iso) return null;
+  return new Date(Date.parse(iso) - (tz || 0) * 60000).toISOString().slice(0, 10);
+}
+
+function preview(userId, activities) {
+  const done = new Set(db.prepare("SELECT external_id FROM activities WHERE user_id = ? AND external_id LIKE 'strava:%'").all(userId).map((r) => r.external_id));
+  const byType = new Map();
+  for (const a of activities) {
+    const e = byType.get(a.type) || { type: a.type, count: 0, withFile: 0, imported: 0, mapped: a.mapped };
+    e.count++;
+    if (a.file) e.withFile++;
+    if (done.has(`strava:${a.id}`)) e.imported++;
+    // a type maps by its name except for single named flights: show the type's own mapping
+    if (a.mapped && (!e.mapped || e.mapped.sport === 'paragliding')) e.mapped = a.mapped;
+    byType.set(a.type, e);
+  }
+  const starts = activities.map((a) => a.start).filter(Boolean).sort();
+  return {
+    total: activities.length,
+    withFile: activities.filter((a) => a.file).length,
+    imported: activities.filter((a) => done.has(`strava:${a.id}`)).length,
+    flightsByName: activities.filter((a) => a.mapped?.sport === 'paragliding').length,
+    from: starts[0] || null,
+    to: starts[starts.length - 1] || null,
+    types: [...byType.values()].sort((a, b) => b.count - a.count),
+  };
+}
+
+router.post('/', express.raw({ type: () => true, limit: '1gb' }), (req, res) => {
+  if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
+  let parsed;
+  try {
+    parsed = readStravaExport(req.body);
+  } catch (e) {
+    return res.status(400).json({ error: e.message, code: 'bad_file' });
+  }
+  cleanupUploads();
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const token = crypto.randomBytes(12).toString('hex');
+  fs.writeFileSync(tmpFile(req.user.id, token), req.body);
+  res.json({ token, ...preview(req.user.id, parsed.activities) });
+});
+
+router.post('/:token', express.json(), (req, res) => {
+  if (!/^[0-9a-f]{24}$/.test(req.params.token)) return res.status(404).json({ error: 'Not found' });
+  const file = tmpFile(req.user.id, req.params.token);
+  if (!fs.existsSync(file)) return res.status(404).json({ error: 'Upload expired', code: 'expired' });
+  const { activities, readFile } = readStravaExport(fs.readFileSync(file));
+  const skip = new Set(Array.isArray(req.body?.skip) ? req.body.skip.map(String) : []);
+  const tz = Number.isFinite(Number(req.body?.tz)) ? Number(req.body.tz) : 0;
+  const userId = req.user.id;
+  const done = new Set(db.prepare("SELECT external_id FROM activities WHERE user_id = ? AND external_id LIKE 'strava:%'").all(userId).map((r) => r.external_id));
+  const report = { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, alreadyImported: 0, duplicates: 0, skipped: 0, errors: [] };
+  const dayByDate = new Map();
+  const findDay = db.prepare("SELECT id FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1");
+  const sameTrack = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND start_time = ? AND activity_id IS NOT NULL LIMIT 1');
+
+  for (const a of [...activities].sort((x, y) => String(x.start).localeCompare(String(y.start)))) {
+    if (done.has(`strava:${a.id}`)) { report.alreadyImported++; continue; }
+    const mapped = a.mapped || { sport: 'other', type: 'other' };
+    if (skip.has(a.type) && !(a.mapped?.sport === 'paragliding' && !skip.has('__flights__'))) { report.skipped++; continue; }
+    let track = null;
+    if (a.file) {
+      try {
+        track = saveTrack(userId, path.basename(a.file), readFile(a.file), { tz, hint: `${a.type} ${a.name}` });
+      } catch (e) {
+        if (report.errors.length < 30) report.errors.push(`${a.name || a.id} (${path.basename(a.file)}): ${e.message}`);
+      }
+    }
+    if (track?.start_time && sameTrack.get(userId, track.start_time)) {
+      db.prepare('DELETE FROM tracks WHERE id = ?').run(track.id);
+      store.deleteTrackFiles([track]);
+      report.duplicates++;
+      continue;
+    }
+    const date = track?.local_date || localDate(a.start, tz);
+    if (!date) {
+      if (report.errors.length < 30) report.errors.push(`${a.name || a.id}: kein Datum`);
+      continue;
+    }
+    try {
+      db.transaction(() => {
+        let dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
+        const note = [a.name, a.description].filter(Boolean).join('\n');
+        if (!dayId) {
+          const day = store.normalizeDay({ date, notes: note });
+          day.source = 'strava';
+          dayId = store.insertDay(userId, day);
+          report.daysCreated++;
+        } else {
+          const day = store.getDay(userId, dayId);
+          if (note && !(day.notes || '').includes(a.name)) {
+            db.prepare('UPDATE days SET notes = ? WHERE id = ?').run([day.notes, note].filter(Boolean).join('\n\n').slice(0, 5000), dayId);
+          }
+          if (!dayByDate.has(date)) report.daysAdded++;
+        }
+        dayByDate.set(date, dayId);
+        const act = store.normalizeActivity({
+          sport: mapped.sport,
+          type: mapped.type,
+          distance_m: a.distance_m != null && a.distance_m <= 2000000 ? a.distance_m : null,
+          duration_s: a.moving_s || a.elapsed_s || null,
+          vertical_m: a.elevation_m != null && a.elevation_m <= 20000 && !store.isAssisted(mapped) ? Math.round(a.elevation_m) : null,
+        });
+        const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(dayId).p;
+        const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: `strava:${a.id}` });
+        if (track) { linkTrack(track.id, actId); report.tracks++; } else store.pinDayToTrack(dayId);
+      })();
+      report.imported++;
+    } catch (e) {
+      if (track) { db.prepare('DELETE FROM tracks WHERE id = ? AND activity_id IS NULL').run(track.id); }
+      if (report.errors.length < 30) report.errors.push(`${a.name || a.id}: ${e.message}`);
+    }
+  }
+  fs.rmSync(file, { force: true });
+  res.json(report);
+});
+
+module.exports = router;
+module.exports.cleanupUploads = cleanupUploads;

@@ -232,16 +232,10 @@ function processTrack(originalName, original, hint = '') {
   return { summary, points, preview, bbox, file: buf, filename };
 }
 
-/**
- * Which sport and type a track probably was. A label wins: Strava's activity
- * type (passed in), the FIT sport, the GPX <type>, the TCX Sport; an IGC file
- * is a flight. Without a usable label it is skiing: a ski tour climbs a
- * large share of what it descends, a resort day climbs fast (lifts climb
- * > ~1500 m/h, skinning ~400-900 m/h).
- */
-function suggestSport(label, format, summary) {
-  const l = ` ${label || ''} `.replace(/[\s_-]+/g, ' ');
-  if (format === 'igc' || /paraglid|hang ?glid|gleitschirm|flying|\bglider\b/.test(l)) return { sport: 'paragliding', type: 'flight' };
+/** Sport and type from a label such as "Backcountry Ski" or "cycling / mountain"; null if unknown. */
+function sportFromLabel(label) {
+  const l = ` ${String(label || '').toLowerCase()} `.replace(/[\s_-]+/g, ' ');
+  if (/paraglid|hang ?glid|gleitschirm|flying|\bglider\b/.test(l)) return { sport: 'paragliding', type: 'flight' };
   if (/backcountry|touring|skitour|skimo|randonn/.test(l)) return { sport: 'ski', type: 'tour' };
   if (/snowshoe|schneeschuh/.test(l)) return { sport: 'hiking', type: 'snowshoe' };
   if (/alpine ?ski|downhill|snowboard/.test(l)) return { sport: 'ski', type: 'resort' };
@@ -256,6 +250,20 @@ function suggestSport(label, format, summary) {
   if (/cycl|\bbik|\bride|\broad\b|\brad/.test(l)) return { sport: 'bike', type: 'road' };
   if (/boulder/.test(l)) return { sport: 'climbing', type: 'boulder' };
   if (/climb|kletter/.test(l)) return { sport: 'climbing', type: 'sport' };
+  return null;
+}
+
+/**
+ * Which sport and type a track probably was. A label wins: Strava's activity
+ * type (passed in), the FIT sport, the GPX <type>, the TCX Sport; an IGC file
+ * is a flight. Without a usable label it is skiing: a ski tour climbs a
+ * large share of what it descends, a resort day climbs fast (lifts climb
+ * > ~1500 m/h, skinning ~400-900 m/h).
+ */
+function suggestSport(label, format, summary) {
+  if (format === 'igc') return { sport: 'paragliding', type: 'flight' };
+  const known = sportFromLabel(label);
+  if (known) return known;
   if (summary.ascent_m !== null && summary.descent_m) {
     const type = summary.climb_rate !== null && summary.climb_rate > 1500 ? 'resort'
       : summary.ascent_m >= 250 && summary.ascent_m >= 0.6 * summary.descent_m ? 'tour' : 'resort';
@@ -264,4 +272,4 @@ function suggestSport(label, format, summary) {
   return { sport: 'ski', type: 'tour' };
 }
 
-module.exports = { processTrack, suggestSport, haversine, climbs, legs, unpack };
+module.exports = { processTrack, suggestSport, sportFromLabel, haversine, climbs, legs, unpack };

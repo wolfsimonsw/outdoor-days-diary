@@ -38,6 +38,11 @@ function sportOf(key) {
   return SPORTS.find((s) => s.key === key) || null;
 }
 
+/** Lifts or thermals do the climbing (sports.js: assisted): its ascent is no vertical. */
+function isAssisted({ sport, type }) {
+  return !!sportOf(sport)?.types.find((t) => t.key === type)?.assisted;
+}
+
 /**
  * Builds a full day row (without activities) from a request body, on top of
  * `existing` for an update. Throws InputError for invalid input.
@@ -238,8 +243,8 @@ function deleteTrackFiles(tracks) {
   for (const t of tracks) fs.rm(trackFile(t), { force: true }, () => {});
 }
 
-/** Sports whose pin goes on the track's highest point instead of its start. */
-const SUMMIT_TYPES = new Set(['ski:tour', 'hiking:hike', 'hiking:mountaineering', 'hiking:via_ferrata', 'hiking:snowshoe', 'paragliding:hikefly', 'climbing:alpine']);
+/** Types whose pin goes on the track's highest point instead of its start (sports.js: summit). */
+const SUMMIT_TYPES = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.summit).map((t) => `${s.key}:${t.key}`)));
 
 /**
  * Puts the day's pin on its first track (summit for tours and hikes, start
@@ -299,7 +304,7 @@ function fillActivityFromTracks(activityId) {
 }
 
 module.exports = {
-  InputError, SPORTS, sportOf, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
+  InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,
 };

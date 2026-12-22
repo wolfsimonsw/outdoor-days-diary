@@ -1,8 +1,9 @@
-/* Shared helpers: API client, formatting, icons, and the statistics the
-   dashboard shows. Everything is computed in the browser from the day list. */
+/* Shared helpers: API client, formatting, sports, icons, and the statistics
+   the dashboard shows. Everything is computed in the browser from the day
+   list (days with their activities, GET /api/days). */
 'use strict';
 
-const TOKEN_KEY = 'ssv_token';
+const TOKEN_KEY = 'odd_token';
 
 /* ---------------- API ---------------- */
 const Api = {
@@ -73,7 +74,10 @@ function apiMessage(path, status, data) {
   if (/^Name must be/.test(detail)) return t('Der Name braucht 1–60 Zeichen.');
   if (/^Name must not contain/.test(detail)) return t('Bitte einen Namen pro Eintrag – ohne , & / +.');
   if (/date must be/.test(detail)) return t('Das Datum ist ungültig.');
-  if (/date or a season/.test(detail)) return t('Gib ein Datum oder eine Saison an.');
+  if (/date, a year or a season/.test(detail)) return t('Gib ein Datum, ein Jahr oder eine Saison an.');
+  if (/at least one activity/.test(detail)) return t('Ein Tag braucht mindestens eine Aktivität.');
+  if (/^Unknown (sport|type)/.test(detail)) return t('Unbekannte Sportart oder Art.');
+  if (/ must be one of /.test(detail)) return t('Ein Wert passt nicht zur Auswahl.');
   if (/out of range/.test(detail)) return t('Ein Wert liegt außerhalb des erlaubten Bereichs.');
   if (status === 401) return t('Bitte melde dich neu an.');
   if (status === 404) return t('Nicht gefunden.');
@@ -120,7 +124,7 @@ function ymd(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 function fmtDayDate(day, { long = true, weekday = true } = {}) {
-  if (!day.date) return t('Saison {season}, ohne Datum', { season: day.season });
+  if (!day.date) return day.season ? t('Saison {season}, ohne Datum', { season: day.season }) : t('{year}, ohne Datum', { year: day.year ?? '?' });
   if (day.date_precision === 'month') {
     const d = parseYMD(day.date);
     return `${MONTHS[d.getMonth()]} ${d.getFullYear()}${day.day_count > 1 ? ` · ${tn(day.day_count, '{n} Tag', '{n} Tage')}` : ''}`;
@@ -143,13 +147,60 @@ const currentSeason = () => seasonOf(ymd(new Date()));
 const shortSeason = (label) => `${label.slice(2, 4)}/${label.slice(5)}`;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const typeLabel = (type) => (type === 'tour' ? t('Skitour') : t('Piste'));
 
-/** Sort key: dated days by date, month-only in the middle of their month, undated at the season's end in sheet order. */
+/* ---------------- sports (sports.js) ---------------- */
+const SPORT_BY_KEY = new Map(SPORTS.map((s) => [s.key, s]));
+/** Picks the UI language from a { de, en } label. */
+const L10N = (o) => (o ? o[LANG] || o.de : '');
+const sportDef = (key) => SPORT_BY_KEY.get(key) || SPORT_BY_KEY.get('other');
+const typeDef = (sport, type) => { const s = sportDef(sport); return s.types.find((x) => x.key === type) || s.types[0]; };
+const sportLabel = (key, short = false) => { const s = sportDef(key); return L10N(short && s.short ? s.short : s.label); };
+const typeLabel = (sport, type, short = false) => { const d = typeDef(sport, type); return L10N(short && d.short ? d.short : d.label); };
+const sportColor = (key) => `var(${sportDef(key).color})`;
+const typeColor = (sport, type) => `var(${typeDef(sport, type).color})`;
+/** "Skitour", "Wanderung" – or the sport's name when it has only one type. */
+const actLabel = (a) => (sportDef(a.sport).types.length > 1 ? typeLabel(a.sport, a.type) : sportLabel(a.sport));
+const actColor = (a) => (a.sport === 'other' ? sportColor('other') : typeColor(a.sport, a.type));
+const isAssisted = (a) => !!typeDef(a.sport, a.type).assisted;
+
+/**
+ * Categories the statistics split by: sports in the "all" view, the sport's
+ * types when one sport is picked. [{ key, label, color }]
+ */
+function catsFor(sport) {
+  if (sport === 'all') return SPORTS.map((s) => ({ key: s.key, label: sportLabel(s.key, true), color: sportColor(s.key), icon: s.icon }));
+  return sportDef(sport).types.map((x) => ({ key: x.key, label: typeLabel(sport, x.key, true), color: `var(${x.color})`, icon: x.icon }));
+}
+
+/**
+ * A day as one sport's view sees it (null if it has none of that sport):
+ * acts = the matching activities, cat = the first one's category (sport in
+ * the "all" view, else type), vertical = climbed metres (assisted ascents
+ * left out), tracks of those activities (each with .act).
+ */
+function project(d, sport) {
+  const acts = sport === 'all' ? d.activities : d.activities.filter((a) => a.sport === sport);
+  if (!acts.length) return null;
+  const catOf = (a) => (sport === 'all' ? a.sport : a.type);
+  return {
+    ...d,
+    acts,
+    cat: catOf(acts[0]),
+    cats: [...new Set(acts.map(catOf))],
+    tracks: acts.flatMap((a) => a.tracks.map((tr) => ({ ...tr, act: a }))),
+    vertical: acts.reduce((s, a) => s + (isAssisted(a) ? 0 : a.vertical_m || 0), 0),
+    distance: acts.reduce((s, a) => s + (a.distance_m || 0), 0),
+    duration: acts.reduce((s, a) => s + (a.duration_s || 0), 0),
+    conditions: acts.map((a) => a.conditions).filter(Boolean).join(' · '),
+  };
+}
+
+/** Sort key: dated days by date, month-only in the middle of their month, undated at their season's/year's end in sheet order. */
 function dayOrder(d) {
   if (d.date_precision === 'day') return `${d.date}~0`;
   if (d.date_precision === 'month') return `${d.date}-15~${String(d.sort_key).padStart(5, '0')}`;
-  return `${seasonStart(d.season) + 1}-07-31~${String(d.sort_key).padStart(5, '0')}`;
+  const end = d.season ? `${seasonStart(d.season) + 1}-07-31` : `${d.year || 0}-12-31`;
+  return `${end}~${String(d.sort_key).padStart(5, '0')}`;
 }
 const byDateDesc = (a, b) => (dayOrder(a) < dayOrder(b) ? 1 : dayOrder(a) > dayOrder(b) ? -1 : b.id - a.id);
 
@@ -192,6 +243,10 @@ const ICON_PATHS = {
   skier: '<circle cx="15" cy="4" r="2"/><path d="m4 20 16-4"/><path d="m8 18 2-5 3 1 2-4-4-2-3 2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  glider: '<path d="M2 9c3-4 7-6 10-6s7 2 10 6"/><path d="M2 9l9 9M22 9l-9 9M12 3v15"/><circle cx="12" cy="20" r="1.6"/>',
+  boot: '<path d="M7 3h5l1 6 6 3a2 2 0 0 1 1 1.7V18H4V6a3 3 0 0 1 3-3z"/><path d="M4 18v2h16v-2M9 9h4M9 12h5"/>',
+  bike: '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 12 17h-1M15 9l-1-3h-2"/>',
+  climb: '<circle cx="14" cy="4" r="2"/><path d="m9 21 2-6 3 2 1 4M11 15l-2-4 4-3 3 2 3-1M13 8l-1-1M19 3v18"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
 };
 function icon(name, cls = '') {
@@ -261,20 +316,48 @@ function priceEuro(text) {
   return m ? Number((m[1] || m[2]).replace(',', '.')) : null;
 }
 
+/* ---------------- periods: calendar years, or ski seasons for skiing ---------------- */
+/** 'year' for everything; 'season' (Aug 1 – Jul 31) when one sport with seasons is picked. */
+const periodKind = (sport) => (sport !== 'all' && sportDef(sport).seasons ? 'season' : 'year');
+const periodOf = (d, kind) => (kind === 'season' ? d.season || null : d.year != null ? String(d.year) : null);
+const currentPeriod = (kind) => (kind === 'season' ? currentSeason() : String(new Date().getFullYear()));
+const periodLabel = (p, kind) => (kind === 'season' ? t('Saison {season}', { season: p }) : p);
+const shortPeriod = (p, kind) => (kind === 'season' ? shortSeason(p) : `’${p.slice(2)}`);
+const prevPeriod = (p, kind) => (kind === 'season' ? seasonLabel(seasonStart(p) - 1) : String(Number(p) - 1));
+/** First day of a period, and the window its progress chart and calendar show. */
+function periodWindow(p, kind) {
+  if (kind === 'season') {
+    const y = seasonStart(p);
+    return { start: new Date(y, 7, 1), from: new Date(y, 9, 1), days: 257, calFrom: new Date(y, 9, 1), calTo: new Date(y + 1, 4, 31) };
+  }
+  const y = Number(p);
+  return { start: new Date(y, 0, 1), from: new Date(y, 0, 1), days: 365, calFrom: new Date(y, 0, 1), calTo: new Date(y, 11, 31) };
+}
+
 /* ---------------- statistics ---------------- */
-function computeStats(days) {
+/**
+ * Statistics of projected days (see project()). cats = catsFor(sport):
+ * every count is also split by category (d.cat). Days weigh by day_count.
+ */
+function computeStats(days, cats) {
   const w = (d) => d.day_count || 1;
   const sum = (arr, f) => arr.reduce((s, d) => s + (f(d) || 0), 0);
-  const resort = days.filter((d) => d.type === 'resort');
-  const tours = days.filter((d) => d.type === 'tour');
-  const tracks = days.flatMap((d) => d.tracks.map((t) => ({ ...t, day: d })));
+  const zero = () => Object.fromEntries(cats.map((c) => [c.key, 0]));
+  const byCat = zero();
+  const withCat = zero(); // days that have the category at all (a mixed day counts for each)
+  for (const d of days) {
+    byCat[d.cat] = (byCat[d.cat] || 0) + w(d);
+    for (const c of d.cats) withCat[c] = (withCat[c] || 0) + w(d);
+  }
+  const tracks = days.flatMap((d) => d.tracks.map((tr) => ({ ...tr, day: d })));
   const locations = new Map();
   for (const d of days) {
     const key = (d.location || '').trim();
     if (!key) continue;
-    const e = locations.get(key.toLowerCase()) || { name: key, resort: 0, tour: 0, vert: 0, days: [] };
-    e[d.type] += w(d);
-    e.vert += d.type === 'tour' ? d.vertical_m || 0 : 0;
+    const e = locations.get(key.toLowerCase()) || { name: key, total: 0, byCat: zero(), vert: 0, days: [] };
+    e.total += w(d);
+    e.byCat[d.cat] = (e.byCat[d.cat] || 0) + w(d);
+    e.vert += d.vertical;
     e.days.push(d);
     locations.set(key.toLowerCase(), e);
   }
@@ -282,9 +365,9 @@ function computeStats(days) {
   for (const d of days) {
     for (const n of squadNames(d.squad)) {
       const k = n.toLowerCase();
-      const e = crew.get(k) || { name: n, count: 0, resort: 0, tour: 0 };
+      const e = crew.get(k) || { name: n, count: 0, byCat: zero() };
       e.count += w(d);
-      e[d.type] += w(d);
+      e.byCat[d.cat] = (e.byCat[d.cat] || 0) + w(d);
       crew.set(k, e);
     }
   }
@@ -296,24 +379,29 @@ function computeStats(days) {
     const wc = weatherCategory(d.weather);
     if (wc) weather.set(wc.key, (weather.get(wc.key) || 0) + w(d));
   }
-  const solo = days.filter((d) => !squadNames(d.squad).length);
-  const spent = sum(days, (d) => priceEuro(d.ticket_price));
+  const acts = days.flatMap((d) => d.acts.map((a) => ({ ...a, day: d })));
+  const ski = acts.filter((a) => a.sport === 'ski');
+  const flying = acts.filter((a) => a.sport === 'paragliding');
+  const detail = (a, k) => (a.details && a.details[k] != null ? Number(a.details[k]) : null);
 
   // records
-  const best = (arr, f) => arr.reduce((b, x) => (f(x) != null && (b == null || f(x) > f(b)) ? x : b), null);
-  const recTourVert = best(tours.filter((d) => d.vertical_m), (d) => d.vertical_m);
-  const recDist = best(tracks, (t) => t.distance_m);
-  const recSpeed = best(tracks, (t) => t.max_speed);
-  const recHigh = best(tracks, (t) => t.max_ele);
-  const recRuns = best(tracks.filter((t) => t.day.type === 'resort'), (t) => t.runs);
-  const recClimb = best(tracks, (t) => t.ascent_m);
+  const best = (arr, f) => arr.reduce((b, x) => (f(x) != null && f(x) > 0 && (b == null || f(x) > f(b)) ? x : b), null);
+  const recVert = best(days.filter((d) => d.vertical), (d) => d.vertical);
+  const recDist = best(tracks, (tr) => tr.distance_m);
+  const recSpeed = best(tracks.filter((tr) => tr.act.sport !== 'paragliding'), (tr) => tr.max_speed);
+  const recHigh = best(tracks, (tr) => tr.max_ele);
+  const recRuns = best(tracks.filter((tr) => tr.act.sport === 'ski' && tr.act.type === 'resort'), (tr) => tr.runs);
+  const recClimb = best(tracks.filter((tr) => !isAssisted(tr.act)), (tr) => tr.ascent_m);
+  const recAirtime = best(flying, (a) => detail(a, 'airtime_min'));
+  const recXc = best(flying, (a) => detail(a, 'xc_km'));
+  const recLong = best(days.filter((d) => d.duration), (d) => d.duration);
 
   // longest streak of consecutive dated days
   const dates = [...new Set(days.filter((d) => d.date_precision === 'day').map((d) => d.date))].sort();
   let streak = 0; let cur = 0; let prev = null; let streakEnd = null;
   for (const ds of dates) {
     const dt = parseYMD(ds);
-    cur = prev && (dt - prev) / 86400000 === 1 ? cur + 1 : 1;
+    cur = prev && Math.round((dt - prev) / 86400000) === 1 ? cur + 1 : 1;
     if (cur > streak) { streak = cur; streakEnd = ds; }
     prev = dt;
   }
@@ -324,40 +412,49 @@ function computeStats(days) {
   return {
     total: sum(days, w),
     entries: days.length,
-    resort: sum(resort, w),
-    tours: sum(tours, w),
-    tourVert: sum(tours, (d) => d.vertical_m),
-    powder: sum(days.filter(isPowder), w),
+    byCat,
+    withCat,
+    activities: acts.length,
+    vert: sum(days, (d) => d.vertical),
+    vertDays: days.filter((d) => d.vertical).length,
+    distance: sum(days, (d) => d.distance),
+    duration: sum(days, (d) => d.duration),
+    powder: sum(days.filter((d) => d.acts.some((a) => a.sport === 'ski') && isPowder(d)), w),
     bluebird: sum(days.filter(isBluebird), w),
     night: sum(days.filter((d) => /night|nacht/i.test(d.weather || '') || /night/i.test(d.conditions || '')), w),
-    solo: sum(solo, w),
-    spent,
-    pass: sum(days.filter((d) => /^ftt$/i.test(d.pass || '')), w),
-    places: [...locations.values()].sort((a, b) => b.resort + b.tour - (a.resort + a.tour) || a.name.localeCompare(b.name)),
+    solo: sum(days.filter((d) => !squadNames(d.squad).length), w),
+    spent: sum(ski, (a) => priceEuro(a.details?.ticket_price)),
+    pass: ski.filter((a) => /^ftt$/i.test(a.details?.pass || '')).reduce((s, a) => s + w(a.day), 0),
+    airtime: sum(flying, (a) => detail(a, 'airtime_min')),
+    flights: sum(flying, (a) => detail(a, 'flights') || 1),
+    xc: sum(flying, (a) => detail(a, 'xc_km')),
+    places: [...locations.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
     crew: [...crew.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     cond, weather, weekdays,
     trackCount: tracks.length,
-    trackKm: sum(tracks, (t) => t.distance_m) / 1000,
-    trackAscent: sum(tracks, (t) => t.ascent_m),
-    trackDescent: sum(tracks, (t) => t.descent_m),
+    trackKm: sum(tracks, (tr) => tr.distance_m) / 1000,
     streak, streakEnd,
-    records: { recTourVert, recDist, recSpeed, recHigh, recRuns, recClimb },
+    records: { recVert, recDist, recSpeed, recHigh, recRuns, recClimb, recAirtime, recXc, recLong },
   };
 }
 
-/** Days per month of a season, Oct..Jun, split by type (month-only entries count in their month). */
-function monthBuckets(days) {
-  const order = [10, 11, 12, 1, 2, 3, 4, 5, 6];
-  const rows = order.map((m) => ({ month: m, label: MONTHS_SHORT[m - 1], resort: 0, tour: 0 }));
+/**
+ * Days per month and category: a season Oct..Jun, a calendar year Jan..Dec
+ * (month-only entries count in their month). Empty months at the edges of a
+ * season are trimmed (Nov..Apr stay).
+ */
+function monthBuckets(days, kind, cats) {
+  const order = kind === 'season' ? [10, 11, 12, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const rows = order.map((m) => ({ month: m, label: MONTHS_SHORT[m - 1], byCat: Object.fromEntries(cats.map((c) => [c.key, 0])), total: 0 }));
   for (const d of days) {
     if (!d.date) continue;
-    const m = Number(d.date.slice(5, 7));
-    const r = rows.find((x) => x.month === m);
-    if (r) r[d.type] += d.day_count || 1;
+    const r = rows.find((x) => x.month === Number(d.date.slice(5, 7)));
+    if (r) { r.byCat[d.cat] = (r.byCat[d.cat] || 0) + (d.day_count || 1); r.total += d.day_count || 1; }
   }
-  // Trim empty months at the edges (keep Nov..Apr at least).
-  while (rows.length > 6 && rows[0].resort + rows[0].tour === 0 && rows[0].month !== 11) rows.shift();
-  while (rows.length > 6 && rows[rows.length - 1].resort + rows[rows.length - 1].tour === 0 && rows[rows.length - 1].month !== 4) rows.pop();
+  if (kind === 'season') {
+    while (rows.length > 6 && rows[0].total === 0 && rows[0].month !== 11) rows.shift();
+    while (rows.length > 6 && rows[rows.length - 1].total === 0 && rows[rows.length - 1].month !== 4) rows.pop();
+  }
   return rows;
 }
 

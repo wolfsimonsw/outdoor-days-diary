@@ -25,6 +25,9 @@ app.get('/favicon.ico', (req, res) => res.redirect(301, '/brand/favicon.svg'));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/days', require('./routes/days'));
+const strava = require('./routes/strava');
+
+app.use('/api/import/strava', strava);
 app.use('/api/import', require('./routes/import'));
 app.use('/api/crew', require('./routes/crew').router);
 app.use('/api/backups', require('./routes/backups'));
@@ -41,7 +44,7 @@ app.use((err, req, res, next) => {
 
 tracks.cleanupUnattached();
 require('./backup').init();
-setInterval(tracks.cleanupUnattached, 3600 * 1000).unref();
+setInterval(() => { tracks.cleanupUnattached(); strava.cleanupUploads(); }, 3600 * 1000).unref();
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';

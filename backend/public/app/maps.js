@@ -3,8 +3,8 @@
    form. Tiles come straight from the providers to the browser. */
 'use strict';
 
-const LAYER_KEY = 'ssv_layer';
-const SNOW_KEY = 'ssv_pistes';
+const LAYER_KEY = 'odd_layer';
+const SNOW_KEY = 'odd_pistes';
 
 /* Base layers keyed by a fixed id (the German name, also what localStorage
    keeps); the layer switcher shows t(id). */
@@ -53,7 +53,8 @@ function makeMap(el, opts = {}) {
 }
 
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const typeColor = (t) => cssVar(t === 'tour' ? '--tour' : '--resort');
+/** Leaflet draws on canvas/SVG attributes: turn "var(--x)" into its value. */
+const resolveColor = (c) => (String(c).startsWith('var(') ? cssVar(c.slice(4, -1)) : c);
 
 function casedLine(points, color, weight = 3.5) {
   return L.featureGroup([
@@ -62,10 +63,14 @@ function casedLine(points, color, weight = 3.5) {
   ]);
 }
 
-function countPin(count, resortShare) {
+/** Round pin with the number of days; parts [{ value, color }] split it as a pie. */
+function countPin(count, parts) {
   const size = Math.round(Math.min(44, 18 + Math.sqrt(count) * 5));
-  const pct = Math.round(resortShare * 100);
-  const bg = pct >= 100 ? 'var(--resort)' : pct <= 0 ? 'var(--tour)' : `conic-gradient(var(--resort) 0 ${pct}%, var(--tour) ${pct}% 100%)`;
+  const shown = parts.filter((p) => p.value > 0);
+  const total = shown.reduce((a, p) => a + p.value, 0) || 1;
+  let acc = 0;
+  const bg = shown.length <= 1 ? (shown[0]?.color || 'var(--accent)')
+    : `conic-gradient(${shown.map((p) => { const a = acc; acc += (p.value / total) * 100; return `${p.color} ${a.toFixed(1)}% ${acc.toFixed(1)}%`; }).join(', ')})`;
   return L.divIcon({
     className: '',
     iconSize: [size, size],
@@ -73,14 +78,16 @@ function countPin(count, resortShare) {
   });
 }
 
-function dayLinkHtml(d) {
-  return `<a href="#/day/${d.id}"><i class="swatch ${d.type}"></i><span>${esc(fmtDayDate(d, { long: false, weekday: false }))}</span>${d.vertical_m && d.type === 'tour' ? `<span class="muted">${fmtInt(d.vertical_m)} ${t('hm')}</span>` : ''}</a>`;
+function dayLinkHtml(d, color) {
+  return `<a href="#/day/${d.id}"><i class="swatch" style="background:${color}"></i><span>${esc(fmtDayDate(d, { long: false, weekday: false }))} · ${esc(d.acts.map(actLabel).join(' + '))}</span>${d.vertical ? `<span class="muted">${fmtInt(d.vertical)} ${t('hm')}</span>` : ''}</a>`;
 }
 
 /* ---------------- overview map ---------------- */
 const BigMap = {
   map: null,
-  async mount(el, days, { previews }) {
+  async mount(el, days, { previews, cats, sport }) {
+    const catColor = new Map(cats.map((c) => [c.key, c.color]));
+    const colorOf = (d) => catColor.get(d.cat) || 'var(--accent)';
     this.destroy();
     const map = makeMap(el, { zoomPosition: 'topright', layerKey: 'ssv_layer_overview', defaultLayer: 'Standard' });
     this.map = map;
@@ -98,13 +105,13 @@ const BigMap = {
     const pinLayer = L.layerGroup().addTo(map);
     for (const g of groups.values()) {
       const n = g.days.reduce((a, d) => a + (d.day_count || 1), 0);
-      const resort = g.days.filter((d) => d.type === 'resort').reduce((a, d) => a + (d.day_count || 1), 0);
+      const parts = cats.map((c) => ({ value: g.days.filter((d) => d.cat === c.key).reduce((a, d) => a + (d.day_count || 1), 0), color: c.color, label: c.label }));
       const names = [...new Set(g.days.map((d) => d.location).filter(Boolean))];
       const approx = g.days.every((d) => d.coord_source === 'approx');
       const sorted = [...g.days].sort(byDateDesc);
-      const m = L.marker([g.lat, g.lon], { icon: countPin(n, resort / n), riseOnHover: true }).addTo(pinLayer);
+      const m = L.marker([g.lat, g.lon], { icon: countPin(n, parts), riseOnHover: true }).addTo(pinLayer);
       m.bindTooltip(`${esc(names.slice(0, 2).join(' · '))}${names.length > 2 ? ' …' : ''} · ${n}`, { direction: 'top', offset: [0, -14], className: 'pin-label' });
-      m.bindPopup(`<b>${esc(names.join(' · ') || t('Ohne Ortsname'))}</b><div class="muted">${tn(n, '{n} Tag', '{n} Tage')}${resort && n - resort ? ` · ${t('{n} Piste', { n: resort })} · ${tn(n - resort, '{n} Tour', '{n} Touren')}` : ''}${approx ? ` · ${t('ungefähre Position')}` : ''}</div><div class="popup-days">${sorted.map(dayLinkHtml).join('')}</div>`, { maxWidth: 300 });
+      m.bindPopup(`<b>${esc(names.join(' · ') || t('Ohne Ortsname'))}</b><div class="muted">${tn(n, '{n} Tag', '{n} Tage')}${parts.filter((p) => p.value).length > 1 ? ` · ${parts.filter((p) => p.value).map((p) => `${esc(p.label)} ${p.value}`).join(' · ')}` : ''}${approx ? ` · ${t('ungefähre Position')}` : ''}</div><div class="popup-days">${sorted.map((d) => dayLinkHtml(d, colorOf(d))).join('')}</div>`, { maxWidth: 300 });
       bounds.push([g.lat, g.lon]);
     }
 
@@ -114,8 +121,8 @@ const BigMap = {
     for (const p of previews) {
       const d = byId.get(p.day_id);
       if (!d) continue;
-      const line = casedLine(p.preview, typeColor(d.type), 3).addTo(trackLayer);
-      line.bindPopup(`<b>${esc(d.location || typeLabel(d.type))}</b><div class="muted">${esc(fmtDayDate(d))}</div><div class="popup-days">${dayLinkHtml(d)}</div>`);
+      const line = casedLine(p.preview, resolveColor(catColor.get(sport === 'all' ? p.sport : p.type) || 'var(--accent)'), 3).addTo(trackLayer);
+      line.bindPopup(`<b>${esc(d.location || actLabel(p))}</b><div class="muted">${esc(fmtDayDate(d))}</div><div class="popup-days">${dayLinkHtml(d, colorOf(d))}</div>`);
       line.on('mouseover', () => line.getLayers()[1].setStyle({ weight: 5 }));
       line.on('mouseout', () => line.getLayers()[1].setStyle({ weight: 3 }));
       p.preview.forEach((pt) => bounds.push(pt));
@@ -135,9 +142,11 @@ const BigMap = {
 };
 
 /* ---------------- day map + elevation profile ---------------- */
+/** tracks: full tracks (with points), each with .act = its activity. */
 function mountDayMap(el, day, tracks) {
   const map = makeMap(el, { scrollWheelZoom: false });
-  const color = typeColor(day.type);
+  const firstAct = tracks[0]?.act || day.activities[0];
+  const color = resolveColor(actColor(firstAct));
   const bounds = [];
   // Leaflet needs a view before polylines are added.
   for (const tr of tracks) for (const p of tr.points) bounds.push([p[0], p[1]]);
@@ -148,15 +157,16 @@ function mountDayMap(el, day, tracks) {
   const allPts = [];
   for (const tr of tracks) {
     const pts = tr.points.map((p) => [p[0], p[1]]);
-    casedLine(pts, color, 4).addTo(map);
+    const trColor = resolveColor(actColor(tr.act || firstAct));
+    casedLine(pts, trColor, 4).addTo(map);
     allPts.push(...tr.points);
     const s = tr.points[0];
     L.circleMarker([s[0], s[1]], { radius: 7, color: '#fff', weight: 2.5, fillColor: cssVar('--good'), fillOpacity: 1 }).addTo(map).bindTooltip(t('Start'));
     const e = tr.points[tr.points.length - 1];
     L.circleMarker([e[0], e[1]], { radius: 6, color: '#fff', weight: 2.5, fillColor: cssVar('--danger'), fillOpacity: 1 }).addTo(map).bindTooltip(t('Ende'));
-    if (tr.summit_lat != null && day.type === 'tour') {
+    if (tr.summit_lat != null && typeDef((tr.act || firstAct).sport, (tr.act || firstAct).type).summit) {
       L.marker([tr.summit_lat, tr.summit_lon], {
-        icon: L.divIcon({ className: 'summit-icon', iconSize: [30, 30], html: `<div style="width:30px;height:30px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff">${icon('peak').replace('<svg', '<svg width="16" height="16"')}</div>` }),
+        icon: L.divIcon({ className: 'summit-icon', iconSize: [30, 30], html: `<div style="width:30px;height:30px;border-radius:50%;background:${trColor};border:2.5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff">${icon('peak').replace('<svg', '<svg width="16" height="16"')}</div>` }),
       }).addTo(map).bindTooltip(`${t('Höchster Punkt')} · ${fmtInt(tr.max_ele)} m`, { direction: 'top', offset: [0, -14] });
     }
   }
@@ -164,7 +174,7 @@ function mountDayMap(el, day, tracks) {
     if (day.coord_source === 'approx') {
       L.circle([day.lat, day.lon], { radius: 1500, color, weight: 1.5, dashArray: '5 5', fillOpacity: 0.08 }).addTo(map);
     }
-    L.marker([day.lat, day.lon], { icon: countPin(1, day.type === "resort" ? 1 : 0) }).addTo(map);
+    L.marker([day.lat, day.lon], { icon: countPin(1, [{ value: 1, color: actColor(firstAct) }]) }).addTo(map);
   }
   setTimeout(() => map.invalidateSize(), 60);
   return {
@@ -180,10 +190,9 @@ function mountDayMap(el, day, tracks) {
 }
 
 /** Elevation over distance; hovering moves a marker on the map; play replays the track. */
-function mountProfile(el, track, mapCtl, type) {
+function mountProfile(el, track, mapCtl, color = 'var(--accent)') {
   const pts = track.points.filter((p) => p[2] !== null);
   if (pts.length < 2) { el.innerHTML = `<p class="muted small">${t('Dieser Track hat keine Höhendaten.')}</p>`; return { destroy() {} }; }
-  const color = type === 'tour' ? 'var(--tour)' : 'var(--resort)';
   el.innerHTML = `<div class="profile-tools">
       <button class="btn sm" type="button" data-play>${icon('play')}<span>${t('Abspielen')}</span></button>
       <span class="profile-readout" data-readout>${t('Fahr mit der Maus über das Profil')}</span>
@@ -269,13 +278,13 @@ function mountProfile(el, track, mapCtl, type) {
 }
 
 /* ---------------- pin picker (form) ---------------- */
-function mountPinPicker(el, { lat, lon, approx, type, onChange }) {
+function mountPinPicker(el, { lat, lon, approx, color, onChange }) {
   const map = makeMap(el, { scrollWheelZoom: false });
   let marker = null;
   const set = (ll, notify = true) => {
     if (!ll) { if (marker) { marker.remove(); marker = null; } if (notify) onChange(null); return; }
     if (!marker) {
-      marker = L.marker(ll, { draggable: true, icon: countPin(1, type() === 'resort' ? 1 : 0) }).addTo(map);
+      marker = L.marker(ll, { draggable: true, icon: countPin(1, [{ value: 1, color: color() }]) }).addTo(map);
       marker.on('dragend', () => onChange(marker.getLatLng()));
     } else marker.setLatLng(ll);
     if (notify) onChange(L.latLng(ll));
@@ -286,7 +295,7 @@ function mountPinPicker(el, { lat, lon, approx, type, onChange }) {
   setTimeout(() => map.invalidateSize(), 60);
   return {
     clear() { set(null); },
-    refreshIcon() { if (marker) marker.setIcon(countPin(1, type() === 'resort' ? 1 : 0)); },
+    refreshIcon() { if (marker) marker.setIcon(countPin(1, [{ value: 1, color: color() }])); },
     destroy() { map.remove(); },
   };
 }
