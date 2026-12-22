@@ -59,6 +59,17 @@ an existing Ski Season Stats data folder is converted on first start.
   crew, longest streak, a comparison with the same date last year, charts
   per year/season, month and weekday, cumulative progress next to earlier
   years, a calendar, and records. Every chart has a tooltip and a table view.
+- **Training, like Garmin and Strava do it:** a training load per
+  activity (from heart rate where a track has it, else from duration,
+  the sport's intensity and self-powered vertical), fitness, fatigue and
+  form over time with form zones, training status (productive, peaking,
+  maintaining, recovery, overreaching, detraining), load ratio, recovery
+  time, a suggested weekly load, load focus (low/high aerobic,
+  anaerobic), heart-rate zones, a VO2max estimate with fitness age and
+  race-time predictions, the last 4 weeks against the 4 before, and
+  **goals** (days, activities, hours, km, vertical, load or airtime per
+  week, month, year, ski season or own dates; per sport or type) with
+  forecast, "behind plan", what's needed per week and streaks.
 - **Strava bulk import.** Drop the ZIP from Strava's "Download your
   account" request: a preview lists each Strava type and how many there
   are, and you choose what each becomes (any sport and type, or "don't
@@ -80,6 +91,9 @@ an existing Ski Season Stats data folder is converted on first start.
 - **Accounts** (each with its own diary), CSV export (one row per
   activity) and JSON export, and **built-in nightly backups**.
 - **English and German**, dark and light mode, works on phones.
+- **Installable web app** on Android and iPhone (home-screen icon, full
+  screen, last data readable offline). Android needs HTTPS for that –
+  `tailscale serve` gives you that in one command (docs/DEPLOYMENT.md).
 - One small Docker image (Node + SQLite, no build step, no external
   services), for amd64 and arm64.
 

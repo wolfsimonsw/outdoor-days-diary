@@ -36,10 +36,19 @@ backend/src/parsers/track.js  format detection (+ .gz), totals, climbs/runs, spo
 backend/src/sport-map.js      ordered rules: FIT sport/sub_sport names, Strava types (API
                               and export spelling, EN/DE), free text -> sport/type;
                               test/sport-map.test.js checks every FIT and Strava sport
-backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, tracks
+backend/src/training.js       training model (pure functions): load per activity (HR TRIMP or
+                              duration × intensity²), fitness/fatigue/form (42/7-day EWMA),
+                              status, ACWR, focus, zones, VO2max (ACSM + HR reserve), race
+                              times (Daniels), goals; routes/training.js (GET /, profile, goals)
+backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, tracks, training
 backend/public/app/sports.js  THE list of sports, their types, colours and detail fields;
                               used by the browser and (require) the server's validation
-backend/public/app/           index.html, app.css, i18n.js, lib.js, charts.js, maps.js, app.js
+backend/public/app/           index.html, app.css, i18n.js, lib.js, charts.js, maps.js,
+                              training.js (the #/training page, loaded before app.js), app.js
+backend/public/app/sw.js      service worker + manifest.webmanifest: installable app;
+                              network first for app files and the read-only API GETs (offline
+                              copy, cleared on logout); icons in public/brand (PNG rendered
+                              from branding/*.svg)
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
                               and the template dropdown (require on the server)
 backend/public/vendor/leaflet Leaflet 1.9.4, vendored unmodified (BSD-2, LICENSE.txt)
@@ -92,6 +101,17 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   duplicating anything. `normalizeDay` / `normalizeActivity` are the only
   places that turn input into rows; PUT /api/days/:id syncs the whole
   activities list (with id = update, without = insert, missing = delete).
+- `training_profile` (one row per user: birth year, sex, max/rest/threshold
+  heart rate, weekly load target – all optional, missing ones come from the
+  tracks or the age) and `training_goals` (metric, period, target, optional
+  sport/type, dates for 'custom'). Nothing derived is stored: GET
+  /api/training computes everything from the days (and the points of
+  tracks with heart rate) on every call. Only exact dates count for load;
+  multi-day entries spread their load over their days. Assisted types and
+  flights add no vertical; `TYPE_DEFAULTS` (training.js) holds intensity
+  and typical duration per type – add a line for every new type.
+- Tables added after 0.1 are created by running SCHEMA again on start (all
+  `IF NOT EXISTS`).
 - `tracks`: parsed track (summary JSON, downsampled points
   `[lat, lon, ele, sec, hr, metres]` ≤ 3000, preview ≤ ~160 points, bbox),
   belonging to an activity (`activity_id`, and `day_id` for queries);

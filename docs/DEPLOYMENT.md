@@ -91,6 +91,26 @@ The app has no HTTPS or rate limiting of its own: keep it on the tailnet or
 LAN. For HTTPS, put it behind `tailscale serve` or the reverse proxy you
 already use.
 
+### HTTPS and the app on the phone's home screen
+
+Android installs the web app (own icon, full screen, offline copy of the
+data) only from an HTTPS address; over plain HTTP it adds a bookmark
+shortcut at most. iPhone's "Add to Home Screen" works either way, but the
+offline copy needs HTTPS there too. On the Docker host, with MagicDNS and
+HTTPS certificates switched on for the tailnet (admin console → DNS):
+
+```sh
+sudo tailscale serve --bg 3010
+```
+
+The app is then at `https://<host>.<tailnet>.ts.net/` for every device on
+the tailnet (with a real certificate). `tailscale serve status` shows it,
+`tailscale serve --https=443 off` removes it. Then on the phone:
+
+- **Android (Chrome):** open the address, log in, menu ⋮ → *Install app*
+  (or the "Install" button under More).
+- **iPhone/iPad (Safari):** Share → *Add to Home Screen* → Add.
+
 ## Everyday use
 
 **Ship a change:** commit and push to `main` (with the version bumped).

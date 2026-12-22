@@ -114,6 +114,36 @@ const SCHEMA = `
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, name)
   );
+
+  -- Training (see training.js): the user's heart-rate profile, all
+  -- optional (missing values come from the tracks or the age) ...
+  CREATE TABLE IF NOT EXISTS training_profile (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    birth_year INTEGER,
+    sex TEXT,                  -- 'm' | 'f' | NULL
+    hr_max INTEGER,
+    hr_rest INTEGER,
+    lthr INTEGER,              -- lactate threshold heart rate
+    weekly_load_target INTEGER,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- ... and goals: a metric over a period, optionally for one sport/type.
+  CREATE TABLE IF NOT EXISTS training_goals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT,
+    metric TEXT NOT NULL,      -- days | activities | hours | km | vertical | load | airtime
+    period TEXT NOT NULL,      -- week | month | year | season | custom
+    target REAL NOT NULL,
+    sport TEXT,
+    type TEXT,
+    start_date TEXT,           -- custom periods only
+    end_date TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS training_goals_user ON training_goals(user_id);
 `;
 
 /**
@@ -155,6 +185,7 @@ function migrateFromSkiSeasonStats() {
 }
 
 if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
+db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
 
 // Types that moved to another sport (sports.js keys are stored). Each line
 // runs on every start and changes nothing once done.

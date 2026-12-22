@@ -1,5 +1,5 @@
 /* Outdoor Days Diary — the app. One page, hash routes:
-   #/overview  #/days  #/day/<id>  #/map  #/import  #/settings
+   #/overview  #/days  #/day/<id>  #/training  #/map  #/import  #/settings
    UI German ("du") or English via t() (i18n.js), API English.
    Data: GET /api/days once, kept in App.days: days, each with activities[]
    (sport, type, details, tracks[]). Every view looks at one sport or all
@@ -24,6 +24,40 @@ const APP_NAME = 'Outdoor Days Diary';
 
 /* ---------------- boot & auth ---------------- */
 window.addEventListener('odd:logout', () => { App.user = null; showLogin(); });
+
+/* Installable web app: the service worker needs HTTPS (or localhost). */
+const Install = { prompt: null };
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch((e) => console.warn('service worker', e)));
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); Install.prompt = e; document.querySelectorAll('[data-install]').forEach((b) => { b.hidden = false; }); });
+window.addEventListener('appinstalled', () => { Install.prompt = null; toast(t('App installiert')); });
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function installCard() {
+  let body;
+  if (isStandalone()) body = `<p class="small muted" style="margin:0">${t('Läuft bereits als App vom Homescreen.')}</p>`;
+  else if (isIOS()) body = `<ol class="small install-steps"><li>${t('In Safari unten auf <b>Teilen</b> tippen')} <span class="kbd">⬆︎</span></li><li>${t('<b>Zum Home-Bildschirm</b> wählen')}</li><li>${t('<b>Hinzufügen</b> – die App startet dann im Vollbild ohne Browserleiste')}</li></ol>`;
+  else {
+    body = `<button class="btn primary" data-install ${Install.prompt ? '' : 'hidden'}>${icon('download')}${t('App installieren')}</button>
+      <ol class="small install-steps"><li>${t('Android (Chrome): Menü <b>⋮</b> → <b>App installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b>')}</li><li>${t('iPhone/iPad: in Safari <b>Teilen</b> → <b>Zum Home-Bildschirm</b>')}</li></ol>`;
+  }
+  const warn = window.isSecureContext ? '' : `<p class="small install-warn">${icon('alert')}${t('Diese Adresse ist kein HTTPS: Android legt dann nur eine Verknüpfung an, ohne Offline-Modus. Abhilfe: <b>tailscale serve</b> (siehe docs/DEPLOYMENT.md).')}</p>`;
+  return `<section class="card">
+    <div class="card-head"><div><h2>${t('Als App installieren')}</h2><div class="card-sub">${t('Auf den Homescreen von Android oder iPhone – mit eigenem Icon, im Vollbild und offline lesbar')}</div></div></div>
+    ${body}${warn}
+  </section>`;
+}
+function wireInstall(el) {
+  el.querySelectorAll('[data-install]').forEach((b) => b.addEventListener('click', async () => {
+    if (!Install.prompt) return;
+    Install.prompt.prompt();
+    await Install.prompt.userChoice.catch(() => {});
+    Install.prompt = null;
+    b.hidden = true;
+  }));
+}
 
 async function boot() {
   Api.get('/health').then((h) => { App.version = h; }).catch(() => {});
@@ -126,6 +160,7 @@ function startApp() {
       <nav class="nav">
         <a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
         <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
+        <a href="#/training" data-nav="training">${icon('pulse')}<span>${t('Training')}</span></a>
         <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
         <a href="#/import" data-nav="import">${icon('upload')}<span>${t('Import')}</span></a>
         <a href="#/settings" data-nav="settings">${icon('settings')}<span>${t('Mehr')}</span></a>
@@ -163,7 +198,7 @@ function renderView(view) {
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, days: viewDays, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
+  ({ overview: viewOverview, days: viewDays, training: viewTraining, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -1427,6 +1462,7 @@ function viewSettings(main) {
           <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn" type="submit">${t('Passwort ändern')}</button><span class="error-text" id="pw-error" hidden></span></div>
         </form>
       </section>
+      ${installCard()}
       <section class="card">
         <div class="card-head"><div><h2>Sprache / Language</h2><div class="card-sub">${t('Gilt für diesen Browser')}</div></div></div>
         <div class="seg" id="lang-seg" role="group" aria-label="Sprache / Language">
@@ -1465,6 +1501,7 @@ function viewSettings(main) {
         <p class="small muted" style="margin:0">${versionText()}. ${t('Karten: OpenTopoMap, basemap.at, Esri, OpenStreetMap, OpenSnowMap – die Kacheln lädt dein Browser direkt bei den Anbietern. Positionen aus Ortsnamen sind ungefähr.')}</p>
       </section>
     </div>`;
+  wireInstall(main);
   main.querySelectorAll('#lang-seg [data-lang]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
   main.querySelector('#logout').addEventListener('click', async () => {
     try { await Api.post('/api/auth/logout'); } catch { /* token may be gone already */ }

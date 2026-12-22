@@ -11,7 +11,10 @@ const Api = {
   setToken(t) {
     this.token = t;
     if (t) localStorage.setItem(TOKEN_KEY, t);
-    else localStorage.removeItem(TOKEN_KEY);
+    else {
+      localStorage.removeItem(TOKEN_KEY);
+      navigator.serviceWorker?.controller?.postMessage('logout'); // drop the offline copy of the data
+    }
   },
   async req(method, path, body, { raw = false, headers = {} } = {}) {
     const h = { ...headers };
@@ -250,6 +253,7 @@ const ICON_PATHS = {
   run: '<circle cx="15" cy="4" r="2"/><path d="m6 21 3-6 3 2v5M9 15l1.5-5 3.5 1 2 3 3 1M10.5 10 7 12"/>',
   wave: '<path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
   dumbbell: '<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
+  pulse: '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
 };
 function icon(name, cls = '') {

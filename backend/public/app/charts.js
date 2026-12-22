@@ -68,7 +68,7 @@ function chartBlock(container, { legend = [], render, table }) {
  * categories: [{ key, label, strong, onClick }]
  * series: [{ key, label, color, values: [] }]
  */
-function columnChart(container, { categories, series, height = 230, unit = '', fmt = fmtInt, tipTitle = (c) => c.label }) {
+function columnChart(container, { categories, series, height = 230, unit = '', fmt = fmtInt, tipTitle = (c) => c.label, totals = 'all' }) {
   const legend = series.length > 1 ? series.map((s) => ({ label: s.label, color: s.color })) : [];
   return chartBlock(container, {
     legend,
@@ -119,7 +119,7 @@ function columnChart(container, { categories, series, height = 230, unit = '', f
         s += `<g class="col-group"${c.onClick ? ' style="cursor:pointer"' : ''} data-i="${i}">`;
         s += `<rect class="hover-wash" x="${m.l + band * i + 2}" y="${m.t - 4}" width="${band - 4}" height="${ph + 4}" rx="6"/>`;
         s += segs;
-        if (total > 0) s += `<text x="${cx}" y="${y(total) - 6}" text-anchor="middle" class="${c.strong ? 'label-strong' : ''}" style="font-variant-numeric:tabular-nums">${fmtCompact(total)}</text>`;
+        if (total > 0 && (totals === 'all' || c.strong || total === max)) s += `<text x="${cx}" y="${y(total) - 6}" text-anchor="middle" class="${c.strong ? 'label-strong' : ''}" style="font-variant-numeric:tabular-nums">${fmtCompact(total)}</text>`;
         s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="${c.strong ? 'label-strong' : ''}">${esc(c.label)}</text>`;
         s += `<rect class="hit" x="${m.l + band * i}" y="${m.t - 4}" width="${band}" height="${ph + m.b}" data-tip="${esc(tip)}"/>`;
         s += '</g>';
@@ -366,4 +366,106 @@ function trackPreviewSvg(preview, color = 'var(--tour)') {
   const oy = pad + ((size - 2 * pad) - (maxY - minY) * sc) / 2;
   const pts = preview.map((p, i) => `${(ox + (xs[i] - minX) * sc).toFixed(1)},${(oy + (maxY - p[0]) * sc).toFixed(1)}`);
   return `<svg class="pv" viewBox="0 0 ${size} ${size}"><polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${pts[0].split(',')[0]}" cy="${pts[0].split(',')[1]}" r="4" fill="var(--good)" stroke="var(--surface)" stroke-width="2"/></svg>`;
+}
+
+/**
+ * Line chart over days on one y-axis (may go below 0), crosshair tooltip,
+ * names at the line ends. dates: ['YYYY-MM-DD'], series: [{ key, label,
+ * color, values, width }], bands: [{ from, to, label }] (horizontal value
+ * ranges, drawn as faint washes, named in the right margin – the line end
+ * then only gets its dot).
+ */
+function lineChart(container, { dates, series, bands = [], height = 260, fmt = fmtInt, unit = '', tableEvery = 7 }) {
+  return chartBlock(container, {
+    legend: series.length > 1 ? series.map((s) => ({ label: s.label, color: s.color, line: true })) : [],
+    table: () => {
+      const rows = [];
+      for (let i = dates.length - 1; i >= 0; i -= tableEvery) rows.push([parseYMD(dates[i]).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: '2-digit' }), ...series.map((s) => fmt(s.values[i]))]);
+      return { head: [t('Datum'), ...series.map((s) => s.label)], rows };
+    },
+    render(el, width) {
+      const m = { l: 40, r: 84, t: 12, b: 26 };
+      const W = Math.max(width, 260);
+      const H = height;
+      const pw = W - m.l - m.r;
+      const ph = H - m.t - m.b;
+      const all = series.flatMap((s) => s.values).filter((v) => v != null);
+      let lo = Math.min(0, ...all); let hi = Math.max(10, ...all);
+      for (const b of bands) { if (b.to !== Infinity && b.to <= hi * 1.4) hi = Math.max(hi, Math.min(b.to, hi * 1.2)); }
+      const step = niceStep(hi - lo);
+      lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+      const n = Math.max(1, dates.length - 1);
+      const x = (i) => m.l + (i / n) * pw;
+      const y = (v) => m.t + ph - ((v - lo) / (hi - lo)) * ph;
+      let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+      bands.forEach((b, bi) => {
+        const y0 = y(Math.min(hi, b.to)); const y1 = y(Math.max(lo, b.from));
+        if (y1 - y0 < 2) return;
+        s += `<rect x="${m.l}" y="${y0}" width="${pw}" height="${y1 - y0}" fill="var(--text)" opacity="${bi % 2 ? 0.025 : 0.05}"/>`;
+        if (y1 - y0 >= 11) s += `<text x="${m.l + pw + 8}" y="${(y0 + y1) / 2 + 4}" style="font-size:10.5px;fill:var(--text-3)">${esc(b.label)}</text>`;
+      });
+      for (let v = lo; v <= hi + 1e-9; v += step) {
+        const yy = Math.round(y(v)) + 0.5;
+        s += `<g class="tick"><line class="${v === 0 ? 'baseline' : 'grid-line'}" x1="${m.l}" x2="${m.l + pw}" y1="${yy}" y2="${yy}"/><text x="${m.l - 8}" y="${yy + 4}" text-anchor="end">${fmtCompact(v)}</text></g>`;
+      }
+      // x labels: month starts, thinned to fit
+      const marks = [];
+      dates.forEach((d, i) => { if (d.slice(8) === '01') marks.push(i); });
+      const every = Math.max(1, Math.ceil(marks.length / Math.max(2, Math.floor(pw / 56))));
+      marks.forEach((i, k) => {
+        if (k % every) return;
+        const d = parseYMD(dates[i]);
+        s += `<text x="${x(i) + 2}" y="${H - 8}">${MONTHS_SHORT[d.getMonth()]}${d.getMonth() === 0 || k === 0 ? ` ’${String(d.getFullYear()).slice(2)}` : ''}</text>`;
+      });
+      const ends = [];
+      for (const sr of series) {
+        let p = '';
+        sr.values.forEach((v, i) => { if (v == null) return; p += `${p ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; });
+        s += `<path d="${p}" fill="none" stroke="${sr.color}" stroke-width="${sr.width || 2}" stroke-linejoin="round" stroke-linecap="round"${sr.dash ? ` stroke-dasharray="${sr.dash}"` : ''}/>`;
+        const last = sr.values[sr.values.length - 1];
+        if (last != null) ends.push({ sr, v: last, yy: y(last) });
+      }
+      // end labels, pushed apart
+      ends.sort((a, b) => a.yy - b.yy);
+      for (let i = 1; i < ends.length; i++) if (ends[i].yy - ends[i - 1].yy < 14) ends[i].yy = ends[i - 1].yy + 14;
+      for (const e of ends) {
+        s += `<circle cx="${x(n)}" cy="${y(e.v)}" r="4" fill="${e.sr.color}" stroke="var(--surface)" stroke-width="2"/>`;
+        if (!bands.length) s += `<text x="${x(n) + 8}" y="${e.yy + 4}" class="label-strong">${esc(e.sr.short || e.sr.label)} ${fmt(e.v)}</text>`;
+      }
+      s += `<line class="xhair" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" stroke="var(--text-3)" stroke-width="1" opacity="0"/>`;
+      s += series.map((sr, k) => `<circle class="xdot" data-k="${k}" r="4" fill="${sr.color}" stroke="var(--surface)" stroke-width="2" opacity="0"/>`).join('');
+      s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" data-tip=""/>`;
+      s += '</svg>';
+      el.innerHTML = s;
+      const svg = el.querySelector('svg');
+      const hit = svg.querySelector('.hit');
+      const xh = svg.querySelector('.xhair');
+      const dots = [...svg.querySelectorAll('.xdot')];
+      hit.addEventListener('pointermove', (ev) => {
+        const r = svg.getBoundingClientRect();
+        const px = ((ev.clientX - r.left) / r.width) * W;
+        const i = Math.max(0, Math.min(n, Math.round(((px - m.l) / pw) * n)));
+        xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('opacity', 1);
+        dots.forEach((d, k) => { const v = series[k].values[i]; d.setAttribute('cx', x(i)); d.setAttribute('cy', y(v ?? 0)); d.setAttribute('opacity', v == null ? 0 : 1); });
+        const d = parseYMD(dates[i]);
+        hit.setAttribute('data-tip', `<b>${d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b>${series.map((sr) => `<div class="row"><i class="key-line" style="background:${sr.color};width:12px;height:2px;display:inline-block"></i>${esc(sr.label)}: <b>${sr.values[i] == null ? '–' : fmt(sr.values[i]) + unit}</b></div>`).join('')}`);
+      });
+      hit.addEventListener('pointerleave', () => { xh.setAttribute('opacity', 0); dots.forEach((d) => d.setAttribute('opacity', 0)); });
+    },
+  });
+}
+
+/**
+ * A value on a scale of ranges (Garmin-style gauge), in HTML.
+ * ranges: [{ to, label, tone }] ascending; tone: '' | 'good' | 'warn' | 'danger'.
+ */
+function rangeMeter(value, { min, max, ranges, fmt = fmt1 }) {
+  const pos = (v) => Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
+  let from = min;
+  const segs = ranges.map((r) => { const h = `<i class="rm-seg ${r.tone || ''}" style="flex:${Math.min(r.to, max) - from}" title="${esc(r.label)}"></i>`; from = Math.min(r.to, max); return h; }).join('');
+  const cur = ranges.find((r) => value < r.to) || ranges[ranges.length - 1];
+  return `<div class="rmeter" data-tip="${esc(`<b>${esc(cur.label)}</b><div>${ranges.map((r, i) => `${i ? fmt(ranges[i - 1].to) : '&lt;'}${i ? '–' : ' '}${r.to === Infinity ? '' : fmt(r.to)} ${esc(r.label)}`).join('<br>')}</div>`)}">
+    <div class="rm-track">${segs}</div>
+    ${value == null ? '' : `<span class="rm-mark" style="left:${pos(value)}%"></span>`}
+  </div>`;
 }

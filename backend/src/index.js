@@ -32,6 +32,7 @@ app.use('/api/import', require('./routes/import'));
 app.use('/api/crew', require('./routes/crew').router);
 app.use('/api/backups', require('./routes/backups'));
 app.use('/api/tracks', tracks);
+app.use('/api/training', require('./routes/training'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, req, res, next) => {
