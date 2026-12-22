@@ -1,0 +1,19 @@
+# Local development from source: builds ./backend instead of pulling the CI image.
+#   docker compose up -d --build   ->  http://localhost:3000
+services:
+  backend:
+    build: ./backend
+    container_name: ski-season-statistics
+    restart: unless-stopped
+    environment:
+      BACKUP_DIR: /app/backups
+      TZ: ${TZ:-Europe/Vienna}
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/app/data
+      - backups:/app/backups
+
+volumes:
+  data:
+  backups:

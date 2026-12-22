@@ -1,0 +1,19 @@
+{
+  "name": "ski-season-statistics-backend",
+  "version": "1.0.6",
+  "license": "MIT",
+  "private": true,
+  "description": "Ski Season Stats: keeps track of ski days and tours, imports the Excel log and .fit/.gpx tracks, backed by SQLite.",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.3.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0"
+  }
+}

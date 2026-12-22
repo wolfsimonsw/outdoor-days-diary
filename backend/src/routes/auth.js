@@ -1,0 +1,63 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const { db } = require('../db');
+const { createSession, requireAuth } = require('../auth');
+
+const router = express.Router();
+
+const userCount = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+
+// Lets the login page decide between "create the first account" and "log in".
+router.get('/status', (req, res) => res.json({ needsBootstrap: userCount() === 0 }));
+
+// Only works while there is no account yet: creates the first (admin) account.
+router.post('/bootstrap', (req, res) => {
+  const { username, password } = req.body || {};
+  if (userCount() > 0) return res.status(409).json({ error: 'Already set up' });
+  const err = validate(username, password);
+  if (err) return res.status(400).json({ error: err });
+  const info = db
+    .prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')")
+    .run(username.trim(), bcrypt.hashSync(password, 10));
+  res.json({ token: createSession(info.lastInsertRowid), user: { id: info.lastInsertRowid, username: username.trim(), role: 'admin' } });
+});
+
+router.post('/login', (req, res) => {
+  const { username, password } = req.body || {};
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username || '').trim());
+  if (!user || !bcrypt.compareSync(String(password || ''), user.password_hash)) {
+    return res.status(401).json({ error: 'Wrong username or password', code: 'bad_credentials' });
+  }
+  res.json({ token: createSession(user.id), user: { id: user.id, username: user.username, role: user.role } });
+});
+
+router.post('/logout', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
+  res.json({ ok: true });
+});
+
+router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
+
+router.put('/password', requireAuth, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!bcrypt.compareSync(String(currentPassword || ''), user.password_hash)) {
+    return res.status(400).json({ error: 'Current password is wrong', code: 'bad_password' });
+  }
+  const err = validate(user.username, newPassword);
+  if (err) return res.status(400).json({ error: err });
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(newPassword, 10), user.id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(user.id, req.token);
+  res.json({ ok: true });
+});
+
+function validate(username, password) {
+  if (typeof username !== 'string' || !/^[\p{L}\p{N}._-]{2,40}$/u.test(username.trim())) {
+    return 'Username: 2–40 letters, digits, . _ -';
+  }
+  if (typeof password !== 'string' || password.length < 8) return 'Password: at least 8 characters';
+  return null;
+}
+
+module.exports = router;
+module.exports.validate = validate;

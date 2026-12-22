@@ -1,0 +1,138 @@
+// Minimal .xlsx reader, no dependency: walks the zip's central directory,
+// inflates the parts we need with zlib, and pulls cells out of the sheet XML.
+// It reads what Excel/Numbers write for plain tables: shared strings, inline
+// strings, numbers, booleans, cached formula results and merged ranges.
+// Styles (and so number formats) are not interpreted: a date is returned as
+// its serial number and the caller decides what a column means.
+const zlib = require('zlib');
+
+function readZip(buf) {
+  // End of central directory: signature 0x06054b50, within the last 64 KiB + 22.
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a zip file (no end of central directory)');
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const files = new Map();
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Broken zip central directory');
+    const method = buf.readUInt16LE(p + 10);
+    const compSize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const localOffset = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    files.set(name, { method, compSize, localOffset });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return {
+    has: (name) => files.has(name),
+    read(name) {
+      const f = files.get(name);
+      if (!f) return null;
+      const lo = f.localOffset;
+      if (buf.readUInt32LE(lo) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
+      const start = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
+      const data = buf.subarray(start, start + f.compSize);
+      if (f.method === 0) return data.toString('utf8');
+      if (f.method === 8) return zlib.inflateRawSync(data).toString('utf8');
+      throw new Error(`Unsupported zip compression ${f.method}`);
+    },
+  };
+}
+
+function unescapeXml(s) {
+  return s
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&amp;/g, '&');
+}
+
+function attr(tag, name) {
+  const m = tag.match(new RegExp(`\\s${name}="([^"]*)"`));
+  return m ? unescapeXml(m[1]) : undefined;
+}
+
+function textOf(xml) {
+  let out = '';
+  const re = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
+  let m;
+  while ((m = re.exec(xml))) out += m[1];
+  return unescapeXml(out);
+}
+
+// "AB12" -> { col: 27, row: 11 } (both 0-based)
+function cellRef(ref) {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref);
+  let col = 0;
+  for (const ch of m[1]) col = col * 26 + (ch.charCodeAt(0) - 64);
+  return { col: col - 1, row: Number(m[2]) - 1 };
+}
+
+function resolvePath(target) {
+  const t = target.replace(/^\/+/, '');
+  return t.startsWith('xl/') ? t : `xl/${t}`;
+}
+
+/** Returns [{ name, rows: [[value|null, ...]], merges: [{r1,c1,r2,c2}] }] */
+function readWorkbook(buf) {
+  const zip = readZip(buf);
+  const shared = [];
+  const ssXml = zip.read('xl/sharedStrings.xml');
+  if (ssXml) {
+    const re = /<si>([\s\S]*?)<\/si>/g;
+    let m;
+    while ((m = re.exec(ssXml))) shared.push(textOf(m[1]));
+  }
+  const rels = new Map();
+  const relXml = zip.read('xl/_rels/workbook.xml.rels') || '';
+  for (const m of relXml.matchAll(/<Relationship\b[^>]*>/g)) {
+    rels.set(attr(m[0], 'Id'), attr(m[0], 'Target'));
+  }
+  const wbXml = zip.read('xl/workbook.xml');
+  if (!wbXml) throw new Error('Not an .xlsx workbook');
+  const sheets = [];
+  for (const m of wbXml.matchAll(/<sheet\b[^>]*>/g)) {
+    const name = attr(m[0], 'name');
+    const target = rels.get(attr(m[0], 'r:id'));
+    if (!target) continue;
+    const xml = zip.read(resolvePath(target));
+    if (!xml) continue;
+    const rows = [];
+    for (const c of xml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const attrs = ` ${c[1]}`;
+      const body = c[2] || '';
+      const ref = attr(attrs, 'r');
+      if (!ref) continue;
+      const type = attr(attrs, 't');
+      const v = /<v>([\s\S]*?)<\/v>/.exec(body);
+      let value = null;
+      if (type === 's' && v) value = shared[Number(v[1])] ?? null;
+      else if (type === 'inlineStr') value = textOf(body);
+      else if (type === 'str' && v) value = unescapeXml(v[1]);
+      else if (type === 'b' && v) value = v[1] === '1';
+      else if (type === 'e') value = null;
+      else if (v) {
+        const num = Number(v[1]);
+        value = Number.isFinite(num) ? num : unescapeXml(v[1]);
+      }
+      if (value === null || value === '') continue;
+      const { row, col } = cellRef(ref);
+      (rows[row] ||= [])[col] = value;
+    }
+    const merges = [];
+    for (const mm of xml.matchAll(/<mergeCell\b[^>]*ref="([A-Z]+\d+):([A-Z]+\d+)"/g)) {
+      const a = cellRef(mm[1]);
+      const b = cellRef(mm[2]);
+      merges.push({ r1: a.row, c1: a.col, r2: b.row, c2: b.col });
+    }
+    sheets.push({ name, rows, merges });
+  }
+  return sheets;
+}
+
+module.exports = { readWorkbook, readZip };
