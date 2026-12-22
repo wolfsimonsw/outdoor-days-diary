@@ -1108,6 +1108,7 @@ function viewMap(main) {
 }
 
 /* ---------------- import ---------------- */
+const STRAVA_MAP_KEY = 'odd_strava_map';
 async function uploadTrack(file) {
   const buf = await file.arrayBuffer();
   return Api.post(`/api/tracks?filename=${encodeURIComponent(file.name)}&tz=${new Date().getTimezoneOffset()}`, buf, { headers: { 'Content-Type': 'application/octet-stream' } });
@@ -1127,8 +1128,8 @@ function nearestPlace(lat, lon, maxKm = 4) {
 }
 
 /** <select> of every sport:type, grouped by sport. */
-function sportTypeSelect(sel, attrs = '') {
-  return `<select ${attrs}>${SPORTS.map((s) => `<optgroup label="${esc(sportLabel(s.key))}">${s.types.map((x) => {
+function sportTypeSelect(sel, attrs = '', first = '') {
+  return `<select ${attrs}>${first}${SPORTS.map((s) => `<optgroup label="${esc(sportLabel(s.key))}">${s.types.map((x) => {
     const v = `${s.key}:${x.key}`;
     return `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(s.types.length > 1 ? L10N(x.label) : sportLabel(s.key))}</option>`;
   }).join('')}</optgroup>`).join('')}</select>`;
@@ -1194,23 +1195,42 @@ function viewImport(main) {
       r = await Api.post(`/api/import/strava?tz=${new Date().getTimezoneOffset()}`, await file.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream' } });
     } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; return; }
     const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : '–');
-    const target = (m) => (m ? `<span class="badge cat" style="--c:${actColor(m)}">${esc(actLabel(m))}</span>` : `<span class="muted small">${t('keine Outdoor-Sportart')}</span>`);
+    // the last choices per Strava type win over the built-in suggestion
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STRAVA_MAP_KEY) || '{}'); } catch { /* ignore */ }
+    const choiceOf = (x) => (x.type in saved ? saved[x.type] : x.mapped ? `${x.mapped.sport}:${x.mapped.type}` : '');
+    const typeSelect = (x, i) => sportTypeSelect(choiceOf(x), `data-map-i="${i}" aria-label="${esc(x.type || '–')}"`, `<option value="">${t('– nicht importieren –')}</option>`);
     out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit Track.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withFile })}${r.imported ? ` ${t('{n} davon sind schon importiert.', { n: r.imported })}` : ''}</p>
       <div style="overflow-x:auto"><table class="data">
-        <thead><tr><th></th><th>${t('Strava-Typ')}</th><th>${t('Anzahl')}</th><th>${t('wird zu')}</th></tr></thead>
-        <tbody>${r.types.map((x, i) => `<tr><td><input type="checkbox" data-type-i="${i}" ${x.mapped ? 'checked' : ''} aria-label="${esc(x.type)}"></td><td>${esc(x.type || '–')}</td><td class="num">${x.count}${x.imported ? ` <span class="muted small">(${t('{n} schon da', { n: x.imported })})</span>` : ''}</td><td>${target(x.mapped)}</td></tr>`).join('')}</tbody></table></div>
-      ${r.flightsByName ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="strava-flights" checked>${tn(r.flightsByName, '{n} Gleitschirmflug am Namen erkannt – immer importieren', '{n} Gleitschirmflüge am Namen erkannt – immer importieren')}</label>` : ''}
-      <p class="small muted" style="margin:10px 0">${t('Typen ohne Outdoor-Sportart (Workout, Yoga, Virtual Ride …) sind abgewählt; angehakt landen sie unter „Sonstiges“.')}</p>
+        <thead><tr><th>${t('Strava-Typ')}</th><th>${t('Anzahl')}</th><th>${t('wird zu')}</th></tr></thead>
+        <tbody>${r.types.map((x, i) => `<tr><td>${esc(x.type || '–')}</td><td class="num">${x.count}${x.imported ? ` <span class="muted small">(${t('{n} schon da', { n: x.imported })})</span>` : ''}</td><td class="map-cell"><i class="swatch" data-sw="${i}"></i>${typeSelect(x, i)}</td></tr>`).join('')}</tbody></table></div>
+      ${r.flightsByName ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="strava-flights" checked>${tn(r.flightsByName, '{n} Gleitschirmflug am Namen erkannt – als Flug importieren, egal welcher Strava-Typ', '{n} Gleitschirmflüge am Namen erkannt – als Flug importieren, egal welcher Strava-Typ')}</label>` : ''}
+      ${r.imported ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="strava-remap">${tn(r.imported, 'Auch die {n} schon importierte Aktivität auf diese Zuordnung umstellen', 'Auch die {n} schon importierten Aktivitäten auf diese Zuordnung umstellen')}</label>` : ''}
+      <p class="small muted" style="margin:10px 0">${t('Wähl für jeden Strava-Typ, was daraus wird – z. B. „Workout“ als Klettern oder „Hike“ als Hochtour. Typen ohne Outdoor-Sportart (Workout, Yoga, Virtual Ride …) werden anfangs nicht importiert. Deine Auswahl wird fürs nächste Mal gemerkt.')}</p>
       <button class="btn primary" id="strava-go">${icon('upload')}${t('Jetzt importieren')}</button>`;
+    const paintSwatches = () => out.querySelectorAll('[data-map-i]').forEach((sel) => {
+      const [sport, type] = sel.value.split(':');
+      out.querySelector(`[data-sw="${sel.dataset.mapI}"]`).style.background = sel.value ? typeColor(sport, type) : 'transparent';
+    });
+    out.addEventListener('change', (e) => { if (e.target.matches('[data-map-i]')) paintSwatches(); });
+    paintSwatches();
     out.querySelector('#strava-go').addEventListener('click', async (e) => {
       e.target.disabled = true;
       e.target.textContent = t('Importiere … das kann bei vielen Aktivitäten ein paar Minuten dauern');
-      const skip = r.types.filter((x, i) => !out.querySelector(`[data-type-i="${i}"]`).checked).map((x) => x.type);
+      const skip = [];
+      const map = {};
+      r.types.forEach((x, i) => {
+        const v = out.querySelector(`[data-map-i="${i}"]`).value;
+        saved[x.type] = v;
+        if (v) map[x.type] = v; else skip.push(x.type);
+      });
+      localStorage.setItem(STRAVA_MAP_KEY, JSON.stringify(saved));
       if (out.querySelector('#strava-flights') && !out.querySelector('#strava-flights').checked) skip.push('__flights__');
+      const remap = !!out.querySelector('#strava-remap')?.checked;
       try {
-        const res = await Api.post(`/api/import/strava/${r.token}`, { skip, tz: new Date().getTimezoneOffset() });
+        const res = await Api.post(`/api/import/strava/${r.token}`, { skip, map, remap, tz: new Date().getTimezoneOffset() });
         await loadDays();
-        out.innerHTML = `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}</p>
+        out.innerHTML = `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}${res.remapped ? ` · ${tn(res.remapped, '{n} Aktivität umgestellt', '{n} Aktivitäten umgestellt')}` : ''}</p>
           ${res.alreadyImported || res.duplicates || res.skipped ? `<p class="small muted">${[res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : ''].filter(Boolean).join(' · ')}</p>` : ''}
           ${res.errors.length ? `<div style="margin-top:8px"><b class="small">${tn(res.errors.length, '{n} Datei ließ sich nicht lesen (Aktivität ohne Track importiert):', '{n} Dateien ließen sich nicht lesen (Aktivitäten ohne Track importiert):')}</b><ul class="warnlist">${res.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
           <a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;

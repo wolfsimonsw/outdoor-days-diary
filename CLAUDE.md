@@ -91,6 +91,12 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   both NULL until the user picks one (leftovers deleted after 24 h). The
   original file is `DATA_DIR/tracks/<id>.<format>`; deleting an activity,
   day, track or user must delete these files too (`deleteTrackFiles`).
+- Strava import: the preview suggests a sport/type per Strava type
+  (`mapStravaType`); the import takes `map` ({Strava type: "sport:type"}),
+  `skip` (Strava types, plus "__flights__") and `remap` (also switch
+  activities imported earlier, found by `external_id`, to the new mapping).
+  Flights spotted by name win over their type's mapping. The browser keeps
+  the user's choices in `localStorage.odd_strava_map`.
 - Strava uploads wait in `DATA_DIR/tmp/` between preview and import
   (token, 2 h). Dates in activities.csv are UTC; the browser sends its
   offset (`tz`), so a day can be off by one around DST changes at most.

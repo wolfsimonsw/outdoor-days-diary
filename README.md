@@ -43,8 +43,11 @@ an existing Ski Season Stats data folder is converted on first start.
   per year/season, month and weekday, cumulative progress next to earlier
   years, a calendar, and records. Every chart has a tooltip and a table view.
 - **Strava bulk import.** Drop the ZIP from Strava's "Download your
-  account" request: a preview lists each Strava type, what it becomes and
-  how many there are; untick what you don't want. Activities land on their
+  account" request: a preview lists each Strava type and how many there
+  are, and you choose what each becomes (any sport and type, or "don't
+  import") – e.g. "Workout" as climbing or "Hike" as an alpine tour. The
+  choices are remembered, and can be applied to activities imported
+  earlier too, which re-maps them in bulk. Activities land on their
   day (added to an existing day if there is one), with their GPS tracks.
   Flights are recognised by name, since Strava has no paragliding type.
   Re-importing a newer export adds only what's new.

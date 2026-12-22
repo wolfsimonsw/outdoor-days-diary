@@ -122,6 +122,37 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.strictEqual(store.listDays(userId).length, 3);
 });
 
+test('own type mapping, and switching what was imported before', async () => {
+  const bad = await post('/api/import/strava', ZIP, false);
+  const r0 = await post(`/api/import/strava/${bad.body.token}`, { map: { Hike: 'hiking:nope' } });
+  assert.strictEqual(r0.status, 400);
+
+  const up = await post('/api/import/strava?tz=-60', ZIP, false);
+  const run = await post(`/api/import/strava/${up.body.token}`, {
+    skip: ['Yoga'], tz: -60, remap: true,
+    map: { 'Mountain Bike Ride': 'bike:ebike', Hike: 'hiking:mountaineering', 'Backcountry Ski': 'ski:resort' },
+  });
+  assert.strictEqual(run.status, 200, JSON.stringify(run.body));
+  assert.strictEqual(run.body.imported, 0);
+  assert.strictEqual(run.body.remapped, 3);
+  const acts = store.listDays(userId).flatMap((d) => d.activities);
+  const byExt = (id) => acts.find((x) => x.external_id === `strava:${id}`);
+  assert.strictEqual(`${byExt(103).sport}:${byExt(103).type}`, 'bike:ebike');
+  assert.strictEqual(byExt(103).distance_m, 42300);
+  assert.strictEqual(`${byExt(105).sport}:${byExt(105).type}`, 'hiking:mountaineering');
+  // a resort day: the lift did the climbing, so no self-powered vertical
+  assert.strictEqual(`${byExt(101).sport}:${byExt(101).type}`, 'ski:resort');
+  assert.strictEqual(byExt(101).vertical_m, null);
+  // the flight found by name stays a flight
+  assert.strictEqual(byExt(102).sport, 'paragliding');
+
+  // without remap, a new mapping leaves earlier imports alone
+  const up2 = await post('/api/import/strava?tz=-60', ZIP, false);
+  const run2 = await post(`/api/import/strava/${up2.body.token}`, { skip: ['Yoga'], map: { Hike: 'hiking:hike' } });
+  assert.strictEqual(run2.body.remapped, 0);
+  assert.strictEqual(store.listDays(userId).flatMap((d) => d.activities).find((x) => x.external_id === 'strava:105').type, 'mountaineering');
+});
+
 test('a token is single use and bound to the user', async () => {
   const up = await post('/api/import/strava', ZIP, false);
   await post(`/api/import/strava/${up.body.token}`, { skip: [] });

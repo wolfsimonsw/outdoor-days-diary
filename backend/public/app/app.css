@@ -577,3 +577,6 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
 .howto summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--text-2); }
 .howto ol { padding-left: 20px; color: var(--text-2); }
 .howto li { margin: 4px 0; }
+.map-cell { display: flex; align-items: center; gap: 8px; }
+.map-cell select { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px; color: var(--text); max-width: 220px; }
+.map-cell .swatch { border: 1px solid var(--border); }

@@ -84,18 +84,57 @@ router.post('/:token', express.json(), (req, res) => {
   if (!fs.existsSync(file)) return res.status(404).json({ error: 'Upload expired', code: 'expired' });
   const { activities, readFile } = readStravaExport(fs.readFileSync(file));
   const skip = new Set(Array.isArray(req.body?.skip) ? req.body.skip.map(String) : []);
+  // map: { "<Strava type>": "sport:type" } overrides the built-in mapping
+  const map = new Map();
+  for (const [k, v] of Object.entries(req.body?.map && typeof req.body.map === 'object' ? req.body.map : {})) {
+    const [sport, type] = String(v).split(':');
+    const def = store.SPORTS.find((x) => x.key === sport);
+    if (!def || !def.types.some((x) => x.key === type)) return res.status(400).json({ error: `Unknown sport/type in map: ${v}` });
+    map.set(k, { sport, type });
+  }
+  const remap = req.body?.remap === true;
+  /** Where an activity goes, or null to leave it out. Flights spotted by
+      name win over their type unless "__flights__" is skipped. */
+  const target = (a) => {
+    if (a.mapped?.sport === 'paragliding' && !skip.has('__flights__')) return a.mapped;
+    if (skip.has(a.type)) return null;
+    return map.get(a.type) || mapStravaType(a.type, '') || { sport: 'other', type: 'other' };
+  };
   const tz = Number.isFinite(Number(req.body?.tz)) ? Number(req.body.tz) : 0;
   const userId = req.user.id;
   const done = new Set(db.prepare("SELECT external_id FROM activities WHERE user_id = ? AND external_id LIKE 'strava:%'").all(userId).map((r) => r.external_id));
-  const report = { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, alreadyImported: 0, duplicates: 0, skipped: 0, errors: [] };
+  const report = { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, alreadyImported: 0, remapped: 0, duplicates: 0, skipped: 0, errors: [] };
+  const existingByExt = db.prepare("SELECT * FROM activities WHERE user_id = ? AND external_id = ?");
   const dayByDate = new Map();
   const findDay = db.prepare("SELECT id FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1");
   const sameTrack = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND start_time = ? AND activity_id IS NOT NULL LIMIT 1');
 
   for (const a of [...activities].sort((x, y) => String(x.start).localeCompare(String(y.start)))) {
-    if (done.has(`strava:${a.id}`)) { report.alreadyImported++; continue; }
-    const mapped = a.mapped || { sport: 'other', type: 'other' };
-    if (skip.has(a.type) && !(a.mapped?.sport === 'paragliding' && !skip.has('__flights__'))) { report.skipped++; continue; }
+    const mapped = target(a);
+    if (done.has(`strava:${a.id}`)) {
+      report.alreadyImported++;
+      if (remap && mapped) {
+        const ex = existingByExt.get(userId, `strava:${a.id}`);
+        if (ex && (ex.sport !== mapped.sport || ex.type !== mapped.type)) {
+          try {
+            db.transaction(() => {
+              const act = store.normalizeActivity({ sport: mapped.sport, type: mapped.type }, ex);
+              if (store.isAssisted(mapped)) act.vertical_m = null;
+              else if (act.vertical_m == null && a.elevation_m != null && a.elevation_m <= 20000) act.vertical_m = Math.round(a.elevation_m);
+              store.updateActivity(ex.id, act);
+              store.fillActivityFromTracks(ex.id);
+              store.pinDayToTrack(ex.day_id);
+              store.touchDay(ex.day_id);
+            })();
+            report.remapped++;
+          } catch (e) {
+            if (report.errors.length < 30) report.errors.push(`${a.name || a.id}: ${e.message}`);
+          }
+        }
+      }
+      continue;
+    }
+    if (!mapped) { report.skipped++; continue; }
     let track = null;
     if (a.file) {
       try {

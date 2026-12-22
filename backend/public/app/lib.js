@@ -252,13 +252,23 @@ const ICON_PATHS = {
 function icon(name, cls = '') {
   return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
 }
+/** The app icon (branding/icon.svg), inline for the header and the login card. */
 const LOGO = `<svg viewBox="0 0 48 48" aria-hidden="true">
-  <defs><linearGradient id="lg-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a8ff0"/><stop offset="1" stop-color="#1a5fc0"/></linearGradient></defs>
+  <defs>
+    <linearGradient id="lg-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23a98f"/><stop offset="1" stop-color="#0e5360"/></linearGradient>
+    <clipPath id="lg-clip"><rect x="2" y="2" width="44" height="44" rx="13"/></clipPath>
+  </defs>
   <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#lg-sky)"/>
-  <path d="M6 38 19 16l6 10 5-7 12 19z" fill="#fff" opacity=".95"/>
-  <path d="M19 16l-3.2 5.4 2.4-1 1.6 1.6 1.8-1.8z" fill="#cfe3fb"/>
-  <path d="M30 19l-2.6 3.6 2-.6 1.4 1.3z" fill="#cfe3fb"/>
-  <path d="M8 41c8-3 14-2 20-6s10-4 14-4" stroke="#f47230" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <g clip-path="url(#lg-clip)">
+    <circle cx="34.5" cy="14.5" r="5.5" fill="#ffc857"/>
+    <path d="M22 48 36 28l14 20z" fill="#86d6c3" opacity=".5"/>
+    <path d="M-2 48 19 17l8 11 4-5 13 25z" fill="#fff"/>
+    <path d="M19 17l8 11 4-5 13 25H26z" fill="#d3eee7"/>
+    <path d="M10 46 22 41 15 36 21 31 18.5 26" fill="none" stroke="#1b8f7b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.01 3.1"/>
+    <path d="M7.6 12.8 13 19M18.4 12.8 13 19" stroke="#fff" stroke-width=".9" opacity=".85"/>
+    <path d="M7 12.8Q13 7 19 12.8" fill="none" stroke="#f47230" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="13" cy="19.6" r="1.4" fill="#fff"/>
+  </g>
 </svg>`;
 
 /* ---------------- classification of free-text cells ---------------- */
