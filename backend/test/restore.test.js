@@ -89,6 +89,8 @@ test('a backup restores on a fresh start, and only then', async () => {
   const r = await send('/api/auth/restore', fs.readFileSync(ARCHIVE));
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.deepStrictEqual(r.body, { users: 1, days: 1, tracks: 1, missingTrackFiles: 0 });
+  // nothing left behind (the snapshot is in WAL mode: checking it makes -wal/-shm files)
+  assert.deepStrictEqual(fs.readdirSync(path.join(process.env.DATA_DIR, 'tmp')), []);
   // the live connection sees it at once
   const day = db.prepare('SELECT * FROM days').get();
   assert.strictEqual(day.location, 'Kühtai');

@@ -203,7 +203,7 @@ async function restoreUpload(req) {
     return { users: staged.users, days, tracks: staged.tracks, missingTrackFiles: missing };
   } finally {
     busy = false;
-    for (const p of [tarFile, `${stage}.db`, `${stage}.db-journal`, `${stage}-tracks`]) fs.rmSync(p, { force: true, recursive: true });
+    for (const p of [tarFile, `${stage}.db`, `${stage}.db-journal`, `${stage}.db-wal`, `${stage}.db-shm`, `${stage}-tracks`]) fs.rmSync(p, { force: true, recursive: true });
   }
 }
 
