@@ -50,9 +50,9 @@ function readValue(buf, pos, base, little) {
 const SPORTS = {
   0: 'generic', 1: 'running', 2: 'cycling', 11: 'walking', 12: 'cross_country_skiing',
   13: 'alpine_skiing', 14: 'snowboarding', 15: 'rowing', 16: 'mountaineering', 17: 'hiking',
-  35: 'snowshoeing',
+  18: 'multisport', 20: 'flying', 21: 'e_biking', 26: 'hang_gliding', 31: 'rock_climbing', 35: 'snowshoeing',
 };
-const SUB_SPORTS = { 37: 'backcountry', 42: 'backcountry', 0: null };
+const SUB_SPORTS = { 0: null, 3: 'trail', 7: 'road', 8: 'mountain', 37: 'backcountry', 42: 'backcountry' };
 
 function parseFit(buf) {
   if (buf.length < 12) throw new Error('Datei zu kurz für FIT');

@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/ski-season-statistics
+  IMAGE: ghcr.io/${{ github.repository_owner }}/outdoor-days-diary
 
 jobs:
   test:

@@ -1,10 +1,13 @@
-// GPS tracks from the watch (.fit / .gpx).
+// GPS tracks from the watch or vario (.fit / .gpx / .igc / .tcx, also gzipped).
 //   POST /api/tracks?filename=…&tz=…   raw file body -> parsed, stored unattached,
 //        answered with its summary and the user's days on the same date
-//   POST /api/tracks/:id/attach         { dayId } or { day: {...} } (new day)
+//   POST /api/tracks/:id/attach   one of
+//        { activityId }                          to an existing activity
+//        { dayId, activity: { sport, type } }    as a new activity of an existing day
+//        { day: {...}, activity: {...} }         as a new day with one activity
 //   GET  /api/tracks/previews           light lines of all tracks, for the map
 //   GET  /api/tracks/:id                full points, for the day map/profile
-//   GET  /api/tracks/:id/file           the original file
+//   GET  /api/tracks/:id/file           the original file (unpacked)
 //   DELETE /api/tracks/:id
 const fs = require('fs');
 const express = require('express');
@@ -29,83 +32,90 @@ function localDate(iso, tzOffsetMin) {
   return d.toISOString().slice(0, 10);
 }
 
-router.post('/', express.raw({ type: () => true, limit: '60mb' }), (req, res) => {
-  if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
-  const filename = String(req.query.filename || 'track').slice(0, 200);
-  let parsed;
-  try {
-    parsed = processTrack(filename, req.body);
-  } catch (e) {
-    return res.status(400).json({ error: e.message, code: 'bad_file' });
-  }
+/**
+ * Parses a track file and stores it unattached. Throws (German parser
+ * message) for files that are not tracks. `hint` helps the sport guess.
+ */
+function saveTrack(userId, filename, buf, { tz = 0, hint = '' } = {}) {
+  const parsed = processTrack(String(filename || 'track').slice(0, 200), buf, hint);
   const { summary, points, preview, bbox } = parsed;
-  const tz = Number(req.query.tz);
-  const date = localDate(summary.start_time, Number.isFinite(tz) ? tz : 0);
-  summary.local_date = date;
-
-  // Same file uploaded again? Hand back the existing track instead.
-  const dup = db.prepare(
-    'SELECT * FROM tracks WHERE user_id = ? AND start_time IS ? AND filename = ? AND day_id IS NOT NULL',
-  ).get(req.user.id, summary.start_time, filename);
-
+  summary.local_date = localDate(summary.start_time, tz);
   const info = db.prepare(
     `INSERT INTO tracks (user_id, filename, format, summary, points, preview, bbox, start_time)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(req.user.id, filename, summary.format, JSON.stringify(summary), JSON.stringify(points),
+  ).run(userId, parsed.filename, summary.format, JSON.stringify(summary), JSON.stringify(points),
     JSON.stringify(preview), JSON.stringify(bbox), summary.start_time);
   const id = info.lastInsertRowid;
-  fs.writeFileSync(store.trackFile({ id, format: summary.format }), req.body);
+  fs.writeFileSync(store.trackFile({ id, format: summary.format }), parsed.file);
+  return { id, filename: parsed.filename, format: summary.format, bbox, preview, ...summary };
+}
 
+/** Links a stored track to an activity, fills the activity's totals and the day's pin. */
+function linkTrack(trackId, activityId) {
+  const a = db.prepare('SELECT id, day_id FROM activities WHERE id = ?').get(activityId);
+  db.prepare('UPDATE tracks SET activity_id = ?, day_id = ? WHERE id = ?').run(a.id, a.day_id, trackId);
+  store.fillActivityFromTracks(a.id);
+  store.pinDayToTrack(a.day_id);
+  store.touchDay(a.day_id);
+}
+
+router.post('/', express.raw({ type: () => true, limit: '60mb' }), (req, res) => {
+  if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
+  const tz = Number(req.query.tz);
+  let track;
+  try {
+    track = saveTrack(req.user.id, req.query.filename, req.body, { tz: Number.isFinite(tz) ? tz : 0 });
+  } catch (e) {
+    return res.status(400).json({ error: e.message, code: 'bad_file' });
+  }
+  // Same file uploaded before? Point at that day.
+  const dup = db.prepare(
+    'SELECT day_id FROM tracks WHERE user_id = ? AND start_time IS ? AND filename = ? AND day_id IS NOT NULL AND id != ?',
+  ).get(req.user.id, track.start_time, track.filename, track.id);
+  const date = track.local_date;
   const matches = date
-    ? db.prepare(
-      `SELECT d.*, (SELECT COUNT(*) FROM tracks t WHERE t.day_id = d.id) AS track_count
-       FROM days d WHERE d.user_id = ? AND (d.date = ? OR d.date = ?) ORDER BY d.date DESC`,
-    ).all(req.user.id, date, date.slice(0, 7))
+    ? db.prepare('SELECT * FROM days WHERE user_id = ? AND (date = ? OR date = ?) ORDER BY date DESC').all(req.user.id, date, date.slice(0, 7))
+      .map((d) => store.dayWithActivities(d))
     : [];
-  res.status(201).json({
-    track: { id, filename, format: summary.format, bbox, preview, ...summary },
-    matches,
-    duplicateOfDay: dup ? dup.day_id : null,
-  });
+  res.status(201).json({ track, matches, duplicateOfDay: dup ? dup.day_id : null });
 });
 
 router.post('/:id/attach', express.json(), (req, res) => {
   const t = ownTrack(req, res);
   if (!t) return;
   const summary = JSON.parse(t.summary);
-  let dayId;
-  if (req.body?.dayId) {
-    const day = store.getDay(req.user.id, req.body.dayId);
+  const b = req.body || {};
+  let activityId;
+  if (b.activityId) {
+    const a = store.getActivity(req.user.id, b.activityId);
+    if (!a) return res.status(404).json({ error: 'Activity not found' });
+    activityId = a.id;
+    // An undated or month-only day gets the track's exact date.
+    const day = store.getDay(req.user.id, a.day_id);
+    if (day.date_precision !== 'day' && summary.local_date) store.updateDay(day.id, store.normalizeDay({ date: summary.local_date }, day));
+  } else if (b.dayId) {
+    const day = store.getDay(req.user.id, b.dayId);
     if (!day) return res.status(404).json({ error: 'Day not found' });
-    dayId = day.id;
-    // An undated or month-only entry gets the track's exact date; an empty
-    // tour vertical the track's ascent.
-    const patch = {};
-    if (day.date_precision !== 'day' && summary.local_date) patch.date = summary.local_date;
-    if (day.type === 'tour' && !day.vertical_m && summary.ascent_m) patch.vertical_m = summary.ascent_m;
-    if (Object.keys(patch).length) store.updateDay(day.id, store.normalizeDay(patch, day));
+    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, ...(b.activity || {}) });
+    const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(day.id).p;
+    activityId = store.insertActivity(req.user.id, day.id, { ...act, position: pos });
+    if (day.date_precision !== 'day' && summary.local_date) store.updateDay(day.id, store.normalizeDay({ date: summary.local_date }, day));
   } else {
-    const b = req.body?.day || {};
-    const type = b.type || summary.suggested_type || 'tour';
-    const day = store.normalizeDay({
-      date: summary.local_date,
-      vertical_m: type === 'tour' ? summary.ascent_m : null,
-      location: summary.name || '',
-      ...b,
-      type,
-    });
+    const day = store.normalizeDay({ date: summary.local_date, location: summary.name || '', ...(b.day || {}) });
     day.source = 'track';
-    dayId = store.insertDay(req.user.id, day);
+    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, ...(b.activity || {}) });
+    const dayId = store.createDay(req.user.id, day, [act]);
+    activityId = db.prepare('SELECT id FROM activities WHERE day_id = ?').get(dayId).id;
   }
-  db.prepare('UPDATE tracks SET day_id = ? WHERE id = ?').run(dayId, t.id);
-  store.pinDayToTrack(dayId);
-  res.json(store.dayWithTracks(store.getDay(req.user.id, dayId)));
+  linkTrack(t.id, activityId);
+  const dayId = db.prepare('SELECT day_id FROM activities WHERE id = ?').get(activityId).day_id;
+  res.json(store.dayWithActivities(store.getDay(req.user.id, dayId)));
 });
 
 router.get('/previews', (req, res) => {
   const rows = db.prepare(
-    `SELECT t.id, t.day_id, t.preview, d.type, d.season, d.date, d.location
-     FROM tracks t JOIN days d ON d.id = t.day_id WHERE t.user_id = ?`,
+    `SELECT t.id, t.day_id, t.activity_id, t.preview, a.sport, a.type, d.season, d.year, d.date, d.location
+     FROM tracks t JOIN activities a ON a.id = t.activity_id JOIN days d ON d.id = t.day_id WHERE t.user_id = ?`,
   ).all(req.user.id);
   res.json(rows.map((r) => ({ ...r, preview: JSON.parse(r.preview) })));
 });
@@ -136,11 +146,13 @@ router.delete('/:id', (req, res) => {
 
 /** Uploads never attached to a day are dropped after a day. */
 function cleanupUnattached() {
-  const old = db.prepare("SELECT id, format FROM tracks WHERE day_id IS NULL AND created_at < datetime('now', '-1 day')").all();
+  const old = db.prepare("SELECT id, format FROM tracks WHERE activity_id IS NULL AND created_at < datetime('now', '-1 day')").all();
   if (!old.length) return;
-  db.prepare("DELETE FROM tracks WHERE day_id IS NULL AND created_at < datetime('now', '-1 day')").run();
+  db.prepare("DELETE FROM tracks WHERE activity_id IS NULL AND created_at < datetime('now', '-1 day')").run();
   store.deleteTrackFiles(old);
 }
 
 module.exports = router;
 module.exports.cleanupUnattached = cleanupUnattached;
+module.exports.saveTrack = saveTrack;
+module.exports.linkTrack = linkTrack;

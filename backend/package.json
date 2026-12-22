@@ -1,9 +1,9 @@
 {
-  "name": "ski-season-statistics-backend",
-  "version": "1.0.6",
+  "name": "outdoor-days-diary-backend",
+  "version": "0.1.0",
   "license": "MIT",
   "private": true,
-  "description": "Ski Season Stats: keeps track of ski days and tours, imports the Excel log and .fit/.gpx tracks, backed by SQLite.",
+  "description": "Outdoor Days Diary: a self-hosted log book for outdoor days (skiing, paragliding, hiking, cycling, climbing) with GPS tracks, Excel and Strava import, backed by SQLite.",
   "type": "commonjs",
   "main": "src/index.js",
   "scripts": {

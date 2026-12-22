@@ -1,3 +1,12 @@
+// Days and their activities.
+//   GET    /api/days          all of the user's days, each with activities[] (each with tracks[])
+//   GET    /api/days/:id
+//   POST   /api/days          { ...day fields, activities: [{ sport, type, conditions, vertical_m,
+//                              distance_m, duration_s, details }], applyPinToSameLocation }
+//   PUT    /api/days/:id      same; activities given = the day's new list: an entry with the id
+//                              of an existing activity updates it, one without id is added,
+//                              existing ones left out are deleted (with their tracks)
+//   DELETE /api/days/:id
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
@@ -11,15 +20,24 @@ router.get('/', (req, res) => res.json(store.listDays(req.user.id)));
 router.get('/:id', (req, res) => {
   const day = store.getDay(req.user.id, req.params.id);
   if (!day) return res.status(404).json({ error: 'Not found' });
-  res.json(store.dayWithTracks(day));
+  res.json(store.dayWithActivities(day));
 });
+
+function activitiesFrom(body) {
+  const list = Array.isArray(body?.activities) ? body.activities : null;
+  if (list && list.length > 20) throw new store.InputError('A day holds at most 20 activities');
+  return list;
+}
 
 router.post('/', (req, res) => {
   const day = store.normalizeDay({ ...req.body, source: undefined });
   day.source = 'manual';
-  const id = store.insertDay(req.user.id, day);
+  const list = activitiesFrom(req.body);
+  if (!list || !list.length) throw new store.InputError('A day needs at least one activity');
+  const acts = list.map((a) => store.normalizeActivity(a));
+  const id = store.createDay(req.user.id, day, acts);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, id);
-  res.status(201).json(store.dayWithTracks(store.getDay(req.user.id, id)));
+  res.status(201).json(store.dayWithActivities(store.getDay(req.user.id, id)));
 });
 
 router.put('/:id', (req, res) => {
@@ -28,11 +46,32 @@ router.put('/:id', (req, res) => {
   const body = { ...req.body };
   delete body.source;
   const day = store.normalizeDay(body, existing);
-  store.updateDay(existing.id, day);
-  // Removing a manual pin falls back to the track's position.
+  const list = activitiesFrom(req.body);
+  const removedTracks = [];
+  db.transaction(() => {
+    store.updateDay(existing.id, day);
+    if (!list) return;
+    if (!list.length) throw new store.InputError('A day needs at least one activity');
+    const current = db.prepare('SELECT * FROM activities WHERE day_id = ?').all(existing.id);
+    const byId = new Map(current.map((a) => [a.id, a]));
+    const keep = new Set();
+    list.forEach((a, i) => {
+      const old = a.id != null ? byId.get(Number(a.id)) : null;
+      if (a.id != null && !old) throw new store.InputError('Activity does not belong to this day');
+      const row = { ...store.normalizeActivity(a, old), position: i };
+      if (old) { store.updateActivity(old.id, row); keep.add(old.id); } else store.insertActivity(req.user.id, existing.id, row);
+    });
+    for (const a of current) {
+      if (keep.has(a.id)) continue;
+      removedTracks.push(...db.prepare('SELECT id, format FROM tracks WHERE activity_id = ?').all(a.id));
+      db.prepare('DELETE FROM activities WHERE id = ?').run(a.id);
+    }
+  })();
+  store.deleteTrackFiles(removedTracks);
+  // Removing a manual pin (or a track) falls back to the track's position.
   if (day.coord_source !== 'manual') store.pinDayToTrack(existing.id);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, existing.id);
-  res.json(store.dayWithTracks(store.getDay(req.user.id, existing.id)));
+  res.json(store.dayWithActivities(store.getDay(req.user.id, existing.id)));
 });
 
 router.delete('/:id', (req, res) => {

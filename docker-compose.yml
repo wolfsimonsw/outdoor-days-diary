@@ -3,7 +3,7 @@
 services:
   backend:
     build: ./backend
-    container_name: ski-season-statistics
+    container_name: outdoor-days-diary
     restart: unless-stopped
     environment:
       BACKUP_DIR: /app/backups

@@ -198,7 +198,61 @@ test('English Excel template reads back too', () => {
   const buf = buildTemplate(2026, { resorts: ['Kühtai'], crew: ['Anna'], lang: 'en' });
   const sheets = readWorkbook(buf);
   assert.deepStrictEqual(sheets.map((s) => s.name), ['2026-2027 Ski Season', 'Lists']);
-  assert.match(String(sheets[0].rows[0][0]), /^Ski Season Stats – template/);
+  assert.match(String(sheets[0].rows[0][0]), /^Ski log – template/);
   const [season] = parseExcel(buf);
   assert.strictEqual(season.days.length, 0);
+});
+
+test('IGC: a flight with GNSS altitude, glider and site', () => {
+  const { processTrack: pt } = require('../src/parsers/track');
+  const lines = ['AXCT7b1e2f', 'HFDTEDATE:140326,01', 'HFGTYGLIDERTYPE:Ozone Swift 6', 'HFSITSITE:Pfaffenbichl'];
+  for (let i = 0; i < 120; i++) {
+    const sec = 11 * 3600 + i * 10;
+    const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    const latMin = String(17000 + i * 20).padStart(5, '0');
+    lines.push(`B${hh}${mm}${ss}47${latMin}N011${'52000'}EA${String(1800 - i).padStart(5, '0')}${String(1850 - i * 5).padStart(5, '0')}`);
+  }
+  const { summary } = pt('flight.igc', Buffer.from(lines.join('\r\n')));
+  assert.strictEqual(summary.format, 'igc');
+  assert.strictEqual(summary.suggested_sport, 'paragliding');
+  assert.strictEqual(summary.glider, 'Ozone Swift 6');
+  assert.strictEqual(summary.start_time, '2026-03-14T11:00:00.000Z');
+  assert.strictEqual(summary.max_ele, 1850);
+  assert.strictEqual(summary.duration_s, 1190);
+});
+
+test('TCX (gzipped, with leading whitespace) is read', () => {
+  const zlib = require('zlib');
+  const { processTrack: pt } = require('../src/parsers/track');
+  const pts = Array.from({ length: 30 }, (_, i) => `<Trackpoint><Time>2026-07-01T08:${String(i).padStart(2, '0')}:00Z</Time><Position><LatitudeDegrees>${47.1 + i * 0.001}</LatitudeDegrees><LongitudeDegrees>11.3</LongitudeDegrees></Position><AltitudeMeters>${900 + i * 20}</AltitudeMeters><DistanceMeters>${i * 110}</DistanceMeters><HeartRateBpm><Value>${120 + i}</Value></HeartRateBpm></Trackpoint>`).join('');
+  const xml = `\n   <?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="Biking"><Lap><Track>${pts}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+  const r = pt('123.tcx.gz', zlib.gzipSync(Buffer.from(xml)), 'Mountain Bike Ride');
+  assert.strictEqual(r.summary.format, 'tcx');
+  assert.strictEqual(r.filename, '123.tcx');
+  assert.strictEqual(r.summary.suggested_sport, 'bike');
+  assert.strictEqual(r.summary.suggested_type, 'mtb');
+  assert.strictEqual(r.summary.distance_m, 3190);
+  assert.strictEqual(r.summary.max_hr, 149);
+  assert.ok(r.file.toString().includes('TrainingCenterDatabase'));
+});
+
+test('sport guess from labels', () => {
+  const { suggestSport } = require('../src/parsers/track');
+  const s = { ascent_m: null, descent_m: null };
+  const g = (l) => { const r = suggestSport(l.toLowerCase(), 'fit', s); return `${r.sport}:${r.type}`; };
+  assert.strictEqual(g('Backcountry Ski'), 'ski:tour');
+  assert.strictEqual(g('Alpine Ski'), 'ski:resort');
+  assert.strictEqual(g('alpine_skiing / backcountry'), 'ski:tour');
+  assert.strictEqual(g('Hike'), 'hiking:hike');
+  assert.strictEqual(g('Snowshoe'), 'hiking:snowshoe');
+  assert.strictEqual(g('Trail Run'), 'hiking:trail_run');
+  assert.strictEqual(g('cycling / mountain'), 'bike:mtb');
+  assert.strictEqual(g('E-Bike Ride'), 'bike:ebike');
+  assert.strictEqual(g('Gravel Ride'), 'bike:gravel');
+  assert.strictEqual(g('Ride'), 'bike:road');
+  assert.strictEqual(g('Rock Climb'), 'climbing:sport');
+  assert.strictEqual(g('hang_gliding'), 'paragliding:flight');
+  assert.strictEqual(g('Workout Gleitschirm Flug'), 'paragliding:flight');
 });

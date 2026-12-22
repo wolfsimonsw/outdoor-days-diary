@@ -1,9 +1,11 @@
 // Excel import. POST the .xlsx file as the raw request body.
 //   ?mode=preview  parse only, report what would happen
 //   ?mode=import   replace earlier Excel imports with this file
-// Re-importing is safe: earlier Excel rows are replaced, except rows that
-// were edited in the app or got a GPS track — those are kept, and the
-// matching row from the file is skipped (same season, type, date, place).
+// The workbook is the "Ski Season Stats" log: every row becomes a day with
+// one ski activity. Re-importing is safe: earlier Excel rows are replaced,
+// except days that were edited in the app or got a GPS track — those are
+// kept, and the matching row from the file is skipped (same season, type,
+// date, place).
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
@@ -18,6 +20,19 @@ router.use(requireAuth);
 
 const keyOf = (d) => [d.season, d.type, d.date || '', (d.location || '').trim().toLowerCase()].join('|');
 
+/** A row of the ski workbook -> [day body, activity body]. */
+function splitSkiRow(d) {
+  const day = {
+    season: d.season, date: d.date, location: d.location, squad: d.squad, weather: d.weather, notes: d.notes,
+    rating: d.rating ?? null,
+  };
+  const activity = {
+    sport: 'ski', type: d.type, conditions: d.conditions, vertical_m: d.vertical_m,
+    details: { avy: d.avy, pass: d.pass, ticket_price: d.ticket_price },
+  };
+  return [day, activity];
+}
+
 router.post('/xlsx', express.raw({ type: () => true, limit: '25mb' }), (req, res) => {
   if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
   let seasons;
@@ -28,7 +43,8 @@ router.post('/xlsx', express.raw({ type: () => true, limit: '25mb' }), (req, res
   }
 
   const existing = db.prepare(
-    `SELECT d.*, (SELECT COUNT(*) FROM tracks t WHERE t.day_id = d.id) AS track_count
+    `SELECT d.*, (SELECT type FROM activities a WHERE a.day_id = d.id ORDER BY position LIMIT 1) AS type,
+            (SELECT COUNT(*) FROM tracks t WHERE t.day_id = d.id) AS track_count
      FROM days d WHERE d.user_id = ? AND d.source = 'xlsx'`,
   ).all(req.user.id);
   const kept = existing.filter((d) => d.track_count > 0 || d.updated_at !== d.created_at);
@@ -60,23 +76,22 @@ router.post('/xlsx', express.raw({ type: () => true, limit: '25mb' }), (req, res
   };
   if (req.query.mode !== 'import') return res.json({ preview: true, ...report });
 
-  const run = db.transaction(() => {
+  db.transaction(() => {
     const keptIds = new Set(kept.map((d) => d.id));
     const del = db.prepare('DELETE FROM days WHERE id = ?');
     for (const d of existing) if (!keptIds.has(d.id)) del.run(d.id);
     for (const d of toInsert) {
-      const day = store.normalizeDay({ ...d });
+      const [dayBody, actBody] = splitSkiRow(d);
+      const day = store.normalizeDay(dayBody);
       day.source = 'xlsx';
       day.day_count = d.day_count;
       day.sort_key = d.sort_key;
-      store.insertDay(req.user.id, day);
+      store.createDay(req.user.id, day, [store.normalizeActivity(actBody)]);
     }
-  });
-  run();
+  })();
   res.json({ preview: false, ...report });
 });
 
-// Everything of the user's, for a backup or a move: days with their tracks.
 // Empty workbook in the import format, with the FTT resorts and the user's
 // saved crew as dropdowns. ?season=2026 -> sheet "2026-2027 Ski Season";
 // default: the current season. ?lang=en for English texts (default German).
@@ -91,17 +106,19 @@ router.get('/template', (req, res) => {
     lang: req.query.lang === 'en' ? 'en' : 'de',
   });
   res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  const prefix = req.query.lang === 'en' ? 'Ski-Season-Stats-Template' : 'Ski-Season-Stats-Vorlage';
+  const prefix = req.query.lang === 'en' ? 'Ski-Log-Template' : 'Ski-Log-Vorlage';
   res.set('Content-Disposition', `attachment; filename="${prefix}-${start}-${start + 1}.xlsx"`);
   res.send(buf);
 });
 
+// Everything of the user's, for a backup or a move: days with activities and tracks.
 router.get('/export', (req, res) => {
   const days = store.listDays(req.user.id);
-  const tracks = db.prepare('SELECT id, day_id, filename, format, summary, points, start_time FROM tracks WHERE user_id = ? AND day_id IS NOT NULL').all(req.user.id)
+  const tracks = db.prepare('SELECT id, activity_id, day_id, filename, format, summary, points, start_time FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL').all(req.user.id)
     .map((t) => ({ ...t, summary: JSON.parse(t.summary), points: JSON.parse(t.points) }));
-  res.set('Content-Disposition', `attachment; filename="ski-season-stats-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.set('Content-Disposition', `attachment; filename="outdoor-days-diary-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json({ exportedAt: new Date().toISOString(), user: req.user.username, days, tracks });
 });
 
 module.exports = router;
+module.exports.splitSkiRow = splitSkiRow;

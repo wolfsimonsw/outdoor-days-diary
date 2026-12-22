@@ -1,9 +1,12 @@
-// Turns parsed FIT/GPX points into what the app stores and shows: totals,
-// climbs/descents, a downsampled point list for the map and elevation
-// profile, a tiny preview line for the overview map, and a guess whether the
-// activity was a ski tour or a resort day.
+// Turns parsed FIT/GPX/IGC/TCX points into what the app stores and shows:
+// totals, climbs/descents, a downsampled point list for the map and
+// elevation profile, a tiny preview line for the overview map, and a guess
+// which sport and type the activity was (suggestSport).
+const zlib = require('zlib');
 const { parseFit } = require('./fit');
 const { parseGpx } = require('./gpx');
+const { parseIgc } = require('./igc');
+const { parseTcx } = require('./tcx');
 
 const R = 6371008.8;
 const rad = (d) => (d * Math.PI) / 180;
@@ -14,14 +17,32 @@ function haversine(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+const FORMATS = ['fit', 'gpx', 'igc', 'tcx'];
+
 function detectFormat(filename, buf) {
   if (buf.length >= 12 && buf.toString('ascii', 8, 12) === '.FIT') return 'fit';
   const head = buf.subarray(0, 2048).toString('utf8');
   if (/<gpx\b/i.test(head)) return 'gpx';
-  const ext = (filename || '').toLowerCase().split('.').pop();
-  if (ext === 'fit' || ext === 'gpx') return ext;
+  if (/<TrainingCenterDatabase\b/i.test(head)) return 'tcx';
+  if (/^\s*A[A-Z0-9]{3}/.test(head) && /\nH[FOP]/.test(head)) return 'igc';
+  const ext = (filename || '').toLowerCase().replace(/\.gz$/, '').split('.').pop();
+  if (FORMATS.includes(ext)) return ext;
   return null;
 }
+
+/** A gzipped track (Strava's export: 123.fit.gz) is unpacked first. */
+function unpack(filename, buf) {
+  if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+    try {
+      return { filename: String(filename || '').replace(/\.gz$/i, ''), buf: zlib.gunzipSync(buf, { maxOutputLength: 200 * 1024 * 1024 }) };
+    } catch {
+      throw new Error('Die gz-Datei lässt sich nicht entpacken');
+    }
+  }
+  return { filename, buf };
+}
+
+const PARSERS = { fit: parseFit, gpx: parseGpx, igc: parseIgc, tcx: parseTcx };
 
 /** Elevation changes with hysteresis, so GPS/barometer noise doesn't add up. */
 function climbs(eles, threshold) {
@@ -66,10 +87,15 @@ function legs(eles, turn = 25, min = 80) {
   return { ups, downs };
 }
 
-function processTrack(filename, buf) {
+/**
+ * Parses a track file (optionally gzipped). `hint` is an outside label for
+ * the sport guess, e.g. Strava's activity type.
+ */
+function processTrack(originalName, original, hint = '') {
+  const { filename, buf } = unpack(originalName, original);
   const format = detectFormat(filename, buf);
-  if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit oder .gpx');
-  const parsed = format === 'fit' ? parseFit(buf) : parseGpx(buf);
+  if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit, .gpx, .igc oder .tcx');
+  const parsed = PARSERS[format](buf);
   const raw = parsed.points.filter((p) => p.lat !== null && p.lon !== null);
   if (raw.length < 2) throw new Error('Die Datei enthält keine GPS-Punkte');
   raw.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
@@ -165,15 +191,10 @@ function processTrack(filename, buf) {
   }
   summary.climb_rate = climbS > 300 ? Math.round((climbM / climbS) * 3600) : null; // m/h
 
-  const label = `${s.sport || ''} ${s.subSport || ''}`.toLowerCase();
-  let suggestedType;
-  if (/backcountry|cross_country|hiking|mountaineering|snowshoe|touring/.test(label)) suggestedType = 'tour';
-  else if (/alpine|snowboard/.test(label) && lg.downs >= 3) suggestedType = 'resort';
-  else if (summary.ascent_m !== null && summary.descent_m) {
-    suggestedType = summary.climb_rate !== null && summary.climb_rate > 1500 ? 'resort'
-      : summary.ascent_m >= 250 && summary.ascent_m >= 0.6 * summary.descent_m ? 'tour' : 'resort';
-  } else suggestedType = 'tour';
-  summary.suggested_type = suggestedType;
+  const guess = suggestSport(`${hint || ''} ${s.sport || ''} ${s.subSport || ''}`.toLowerCase(), format, summary);
+  summary.suggested_sport = guess.sport;
+  summary.suggested_type = guess.type;
+  if (s.glider) summary.glider = s.glider;
 
   // Downsample for storage: drop points closer than 4 m to the last kept one,
   // then thin evenly to at most 3000 points. Format per point:
@@ -208,7 +229,39 @@ function processTrack(filename, buf) {
   const lons = points.map((p) => p[1]);
   const bbox = [Math.min(...lats), Math.min(...lons), Math.max(...lats), Math.max(...lons)];
 
-  return { summary, points, preview, bbox };
+  return { summary, points, preview, bbox, file: buf, filename };
 }
 
-module.exports = { processTrack, haversine, climbs, legs };
+/**
+ * Which sport and type a track probably was. A label wins: Strava's activity
+ * type (passed in), the FIT sport, the GPX <type>, the TCX Sport; an IGC file
+ * is a flight. Without a usable label it is skiing: a ski tour climbs a
+ * large share of what it descends, a resort day climbs fast (lifts climb
+ * > ~1500 m/h, skinning ~400-900 m/h).
+ */
+function suggestSport(label, format, summary) {
+  const l = ` ${label || ''} `.replace(/[\s_-]+/g, ' ');
+  if (format === 'igc' || /paraglid|hang ?glid|gleitschirm|flying|\bglider\b/.test(l)) return { sport: 'paragliding', type: 'flight' };
+  if (/backcountry|touring|skitour|skimo|randonn/.test(l)) return { sport: 'ski', type: 'tour' };
+  if (/snowshoe|schneeschuh/.test(l)) return { sport: 'hiking', type: 'snowshoe' };
+  if (/alpine ?ski|downhill|snowboard/.test(l)) return { sport: 'ski', type: 'resort' };
+  if (/nordic|cross ?country ?ski|langlauf/.test(l)) return { sport: 'ski', type: 'tour' };
+  if (/via ?ferrata|klettersteig/.test(l)) return { sport: 'hiking', type: 'via_ferrata' };
+  if (/mountaineer|alpinism|hochtour/.test(l)) return { sport: 'hiking', type: 'mountaineering' };
+  if (/\btrail ?run|\brun|running|\blauf/.test(l)) return { sport: 'hiking', type: 'trail_run' };
+  if (/\bhik|\bwalk|wander/.test(l)) return { sport: 'hiking', type: 'hike' };
+  if (/\be ?(bike|mountain)|ebik/.test(l)) return { sport: 'bike', type: 'ebike' };
+  if (/mountain ?bik|\bmtb\b/.test(l) || (/mountain/.test(l) && /cycl|\bbik|\bride/.test(l))) return { sport: 'bike', type: 'mtb' };
+  if (/gravel/.test(l)) return { sport: 'bike', type: 'gravel' };
+  if (/cycl|\bbik|\bride|\broad\b|\brad/.test(l)) return { sport: 'bike', type: 'road' };
+  if (/boulder/.test(l)) return { sport: 'climbing', type: 'boulder' };
+  if (/climb|kletter/.test(l)) return { sport: 'climbing', type: 'sport' };
+  if (summary.ascent_m !== null && summary.descent_m) {
+    const type = summary.climb_rate !== null && summary.climb_rate > 1500 ? 'resort'
+      : summary.ascent_m >= 250 && summary.ascent_m >= 0.6 * summary.descent_m ? 'tour' : 'resort';
+    return { sport: 'ski', type };
+  }
+  return { sport: 'ski', type: 'tour' };
+}
+
+module.exports = { processTrack, suggestSport, haversine, climbs, legs, unpack };

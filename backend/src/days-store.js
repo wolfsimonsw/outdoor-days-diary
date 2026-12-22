@@ -1,14 +1,15 @@
-// Validation and shared queries for days, used by the days, import and
-// track routes.
+// Validation and shared queries for days and their activities, used by the
+// days, import and track routes.
 const fs = require('fs');
 const path = require('path');
 const { db, TRACK_DIR } = require('./db');
 const { seasonOf } = require('./season');
 const { lookupPlace } = require('./places');
+const SPORTS = require('../public/app/sports');
 
 class InputError extends Error {}
 
-const TEXT_FIELDS = { location: 200, conditions: 300, squad: 300, weather: 200, avy: 20, pass: 200, ticket_price: 100, notes: 5000 };
+const DAY_TEXT = { location: 200, squad: 300, weather: 200, notes: 5000 };
 
 function text(v, max) {
   if (v === null || v === undefined) return null;
@@ -24,51 +25,66 @@ function intOrNull(v, min, max) {
   return n;
 }
 
+function numOrNull(v, min, max) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.round(Number(String(v).replace(',', '.')) * 10) / 10;
+  if (!Number.isFinite(n) || n < min || n > max) throw new InputError(`Value out of range: ${v}`);
+  return n;
+}
+
+const has = (b, k) => Object.prototype.hasOwnProperty.call(b, k);
+
+function sportOf(key) {
+  return SPORTS.find((s) => s.key === key) || null;
+}
+
 /**
- * Builds a full day row from a request body, on top of `existing` for an
- * update. Throws InputError for invalid input.
+ * Builds a full day row (without activities) from a request body, on top of
+ * `existing` for an update. Throws InputError for invalid input.
  */
 function normalizeDay(body, existing = null) {
   const b = body || {};
   const out = existing ? { ...existing } : {
-    type: 'resort', date: null, date_precision: 'none', season: null, location: '', conditions: null, squad: null,
-    weather: null, avy: null, vertical_m: null, day_count: 1, pass: null, ticket_price: null, notes: null,
-    rating: null, lat: null, lon: null, coord_source: null, source: 'manual', sort_key: 0,
+    date: null, date_precision: 'none', year: null, season: null, location: '', squad: null, weather: null,
+    day_count: 1, notes: null, rating: null, lat: null, lon: null, coord_source: null, source: 'manual', sort_key: 0,
   };
-  const has = (k) => Object.prototype.hasOwnProperty.call(b, k);
+  delete out.activities; delete out.tracks;
 
-  if (has('type')) {
-    if (b.type !== 'resort' && b.type !== 'tour') throw new InputError('type must be resort or tour');
-    out.type = b.type;
-  }
-  if (has('date')) {
+  if (has(b, 'date')) {
     const d = b.date ? String(b.date).trim() : '';
     if (!d) { out.date = null; out.date_precision = 'none'; }
     else if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))) { out.date = d; out.date_precision = 'day'; }
     else if (/^\d{4}-(0[1-9]|1[0-2])$/.test(d)) { out.date = d; out.date_precision = 'month'; }
     else throw new InputError('date must be YYYY-MM-DD or YYYY-MM');
   }
-  if (out.date) out.season = seasonOf(out.date);
-  else if (has('season')) {
-    if (!/^\d{4}\/\d{2}$/.test(String(b.season || ''))) throw new InputError('season must look like 2025/26');
-    out.season = b.season;
+  if (out.date) {
+    out.year = Number(out.date.slice(0, 4));
+    out.season = seasonOf(out.date);
+  } else {
+    if (has(b, 'season')) {
+      if (b.season && !/^\d{4}\/\d{2}$/.test(String(b.season))) throw new InputError('season must look like 2025/26');
+      out.season = b.season || null;
+    }
+    if (has(b, 'year')) out.year = intOrNull(b.year, 1900, 2200);
+    // an undated day keeps only what it was given
+    if (has(b, 'season') && !has(b, 'year')) out.year = null;
+    if (has(b, 'year') && !has(b, 'season')) out.season = null;
   }
-  if (!out.season) throw new InputError('A date or a season is required');
+  if (!out.season && !out.year) throw new InputError('A date, a year or a season is required');
 
   const locationBefore = out.location;
-  for (const [k, max] of Object.entries(TEXT_FIELDS)) {
-    if (has(k)) out[k] = text(b[k], max);
+  for (const [k, max] of Object.entries(DAY_TEXT)) {
+    if (has(b, k)) out[k] = text(b[k], max);
   }
   out.location = out.location || '';
-  if (has('vertical_m')) out.vertical_m = intOrNull(b.vertical_m, 0, 20000);
-  if (has('day_count')) out.day_count = intOrNull(b.day_count, 1, 60) || 1;
-  if (has('rating')) out.rating = intOrNull(b.rating, 1, 5);
+  if (has(b, 'day_count')) out.day_count = intOrNull(b.day_count, 1, 60) || 1;
+  if (has(b, 'rating')) out.rating = intOrNull(b.rating, 1, 5);
 
   // Coordinates: a pin the user set wins over the gazetteer; a track's
   // position is set by the track routes and kept unless the user moves it.
-  if (has('lat') || has('lon')) {
-    const lat = b.lat === null || b.lat === '' ? null : Number(b.lat);
-    const lon = b.lon === null || b.lon === '' ? null : Number(b.lon);
+  if (has(b, 'lat') || has(b, 'lon')) {
+    const lat = b.lat === null || b.lat === '' || b.lat === undefined ? null : Number(b.lat);
+    const lon = b.lon === null || b.lon === '' || b.lon === undefined ? null : Number(b.lon);
     if (lat === null || lon === null) {
       out.lat = null; out.lon = null; out.coord_source = null;
     } else {
@@ -84,44 +100,134 @@ function normalizeDay(body, existing = null) {
   return out;
 }
 
-const COLUMNS = ['season', 'date', 'date_precision', 'type', 'location', 'conditions', 'squad', 'weather', 'avy',
-  'vertical_m', 'day_count', 'pass', 'ticket_price', 'notes', 'rating', 'lat', 'lon', 'coord_source', 'source', 'sort_key'];
+/**
+ * Builds an activity row from a request body ({ sport, type, conditions,
+ * vertical_m, distance_m, duration_s, details }), on top of `existing`.
+ * Details are checked against the sport's fields in sports.js; fields that
+ * don't apply to the sport or type are dropped.
+ */
+function normalizeActivity(body, existing = null) {
+  const b = body || {};
+  const out = existing
+    ? { ...existing, details: typeof existing.details === 'string' ? JSON.parse(existing.details) : { ...(existing.details || {}) } }
+    : { sport: 'ski', type: 'resort', conditions: null, vertical_m: null, distance_m: null, duration_s: null, details: {} };
+  delete out.tracks;
+  if (has(b, 'sport')) out.sport = String(b.sport || '');
+  const sport = sportOf(out.sport);
+  if (!sport) throw new InputError(`Unknown sport: ${out.sport}`);
+  if (has(b, 'type')) out.type = String(b.type || '');
+  if (!sport.types.some((t) => t.key === out.type)) {
+    if (has(b, 'type') && b.type) throw new InputError(`Unknown type for ${sport.key}: ${out.type}`);
+    out.type = sport.types[0].key;
+  }
+  if (has(b, 'conditions')) out.conditions = text(b.conditions, 300);
+  if (has(b, 'vertical_m')) out.vertical_m = intOrNull(b.vertical_m, 0, 20000);
+  if (has(b, 'distance_m')) out.distance_m = intOrNull(b.distance_m, 0, 2000000);
+  if (has(b, 'duration_s')) out.duration_s = intOrNull(b.duration_s, 0, 7 * 86400);
+
+  const given = b.details && typeof b.details === 'object' ? b.details : {};
+  const details = {};
+  for (const f of sport.fields) {
+    if (f.types && !f.types.includes(out.type)) continue;
+    const v = has(given, f.key) ? given[f.key] : out.details[f.key];
+    let val;
+    if (f.kind === 'int') val = intOrNull(v, f.min, f.max);
+    else if (f.kind === 'num') val = numOrNull(v, f.min, f.max);
+    else if (f.kind === 'select') {
+      val = text(v, 20);
+      // older logs hold e.g. "2/3" for the avalanche level: kept when it came that way
+      if (val !== null && !f.options.includes(val) && !/^[1-5]\/[1-5]$/.test(val)) throw new InputError(`${f.key} must be one of ${f.options.join(', ')}`);
+    } else val = text(v, f.max || 200);
+    if (val !== null) details[f.key] = val;
+  }
+  out.details = details;
+  return out;
+}
+
+const DAY_COLUMNS = ['date', 'date_precision', 'year', 'season', 'location', 'squad', 'weather', 'day_count', 'notes',
+  'rating', 'lat', 'lon', 'coord_source', 'source', 'sort_key'];
+const ACT_COLUMNS = ['sport', 'type', 'position', 'conditions', 'vertical_m', 'distance_m', 'duration_s', 'details', 'external_id'];
+
+const actValues = (a) => ACT_COLUMNS.map((c) => (c === 'details' ? JSON.stringify(a.details || {}) : a[c] ?? null));
 
 function insertDay(userId, day) {
   const info = db.prepare(
-    `INSERT INTO days (user_id, ${COLUMNS.join(', ')}) VALUES (?, ${COLUMNS.map(() => '?').join(', ')})`,
-  ).run(userId, ...COLUMNS.map((c) => day[c] ?? null));
+    `INSERT INTO days (user_id, ${DAY_COLUMNS.join(', ')}) VALUES (?, ${DAY_COLUMNS.map(() => '?').join(', ')})`,
+  ).run(userId, ...DAY_COLUMNS.map((c) => day[c] ?? null));
   return info.lastInsertRowid;
 }
 
 function updateDay(id, day) {
   db.prepare(
-    `UPDATE days SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
-  ).run(...COLUMNS.map((c) => day[c] ?? null), id);
+    `UPDATE days SET ${DAY_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+  ).run(...DAY_COLUMNS.map((c) => day[c] ?? null), id);
 }
+
+function insertActivity(userId, dayId, act) {
+  return db.prepare(
+    `INSERT INTO activities (user_id, day_id, ${ACT_COLUMNS.join(', ')}) VALUES (?, ?, ${ACT_COLUMNS.map(() => '?').join(', ')})`,
+  ).run(userId, dayId, ...actValues(act)).lastInsertRowid;
+}
+
+function updateActivity(id, act) {
+  db.prepare(`UPDATE activities SET ${ACT_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...actValues(act), id);
+}
+
+function touchDay(id) {
+  db.prepare("UPDATE days SET updated_at = datetime('now') WHERE id = ?").run(id);
+}
+
+/** Inserts a day with its activities (rows already normalised) in one go. */
+const createDay = db.transaction((userId, day, activities) => {
+  const id = insertDay(userId, day);
+  activities.forEach((a, i) => insertActivity(userId, id, { ...a, position: i }));
+  return id;
+});
 
 function getDay(userId, id) {
   return db.prepare('SELECT * FROM days WHERE id = ? AND user_id = ?').get(id, userId) || null;
 }
 
-function trackSummaryRow(t) {
-  return { id: t.id, day_id: t.day_id, filename: t.filename, format: t.format, start_time: t.start_time, bbox: JSON.parse(t.bbox), ...JSON.parse(t.summary) };
+function getActivity(userId, id) {
+  return db.prepare('SELECT * FROM activities WHERE id = ? AND user_id = ?').get(id, userId) || null;
 }
 
-function dayWithTracks(day) {
-  const tracks = db.prepare('SELECT id, day_id, filename, format, summary, bbox, start_time FROM tracks WHERE day_id = ? ORDER BY start_time').all(day.id);
-  return { ...day, tracks: tracks.map(trackSummaryRow) };
+function trackSummaryRow(t) {
+  return {
+    id: t.id, activity_id: t.activity_id, day_id: t.day_id, filename: t.filename, format: t.format, start_time: t.start_time,
+    bbox: JSON.parse(t.bbox), ...JSON.parse(t.summary),
+  };
+}
+
+const activityRow = (a, tracks) => ({ ...a, details: JSON.parse(a.details || '{}'), tracks });
+
+function assemble(days, activities, tracks) {
+  const tracksBy = new Map();
+  for (const t of tracks) {
+    if (!tracksBy.has(t.activity_id)) tracksBy.set(t.activity_id, []);
+    tracksBy.get(t.activity_id).push(trackSummaryRow(t));
+  }
+  const actsBy = new Map();
+  for (const a of activities) {
+    if (!actsBy.has(a.day_id)) actsBy.set(a.day_id, []);
+    actsBy.get(a.day_id).push(activityRow(a, tracksBy.get(a.id) || []));
+  }
+  return days.map((d) => ({ ...d, activities: actsBy.get(d.id) || [] }));
+}
+
+const TRACK_COLS = 'id, activity_id, day_id, filename, format, summary, bbox, start_time';
+
+function dayWithActivities(day) {
+  const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(day.id);
+  const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE day_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(day.id);
+  return assemble([day], acts, tracks)[0];
 }
 
 function listDays(userId) {
   const days = db.prepare('SELECT * FROM days WHERE user_id = ?').all(userId);
-  const tracks = db.prepare('SELECT id, day_id, filename, format, summary, bbox, start_time FROM tracks WHERE user_id = ? AND day_id IS NOT NULL ORDER BY start_time').all(userId);
-  const byDay = new Map();
-  for (const t of tracks) {
-    if (!byDay.has(t.day_id)) byDay.set(t.day_id, []);
-    byDay.get(t.day_id).push(trackSummaryRow(t));
-  }
-  return days.map((d) => ({ ...d, tracks: byDay.get(d.id) || [] }));
+  const acts = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY day_id, position, id').all(userId);
+  const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(userId);
+  return assemble(days, acts, tracks);
 }
 
 function trackFile(track) {
@@ -132,15 +238,25 @@ function deleteTrackFiles(tracks) {
   for (const t of tracks) fs.rm(trackFile(t), { force: true }, () => {});
 }
 
-/** Puts the day's pin on its track (summit for a tour, start for a resort day) unless the user placed it. */
+/** Sports whose pin goes on the track's highest point instead of its start. */
+const SUMMIT_TYPES = new Set(['ski:tour', 'hiking:hike', 'hiking:mountaineering', 'hiking:via_ferrata', 'hiking:snowshoe', 'paragliding:hikefly', 'climbing:alpine']);
+
+/**
+ * Puts the day's pin on its first track (summit for tours and hikes, start
+ * otherwise) unless the user placed it.
+ */
 function pinDayToTrack(dayId) {
   const day = db.prepare('SELECT * FROM days WHERE id = ?').get(dayId);
   if (!day || day.coord_source === 'manual') return;
-  const t = db.prepare('SELECT summary FROM tracks WHERE day_id = ? ORDER BY start_time LIMIT 1').get(dayId);
+  const t = db.prepare(
+    `SELECT t.summary, a.sport, a.type FROM tracks t JOIN activities a ON a.id = t.activity_id
+     WHERE t.day_id = ? ORDER BY a.position, t.start_time LIMIT 1`,
+  ).get(dayId);
   if (t) {
     const s = JSON.parse(t.summary);
-    const lat = day.type === 'tour' && s.summit_lat != null ? s.summit_lat : s.start_lat;
-    const lon = day.type === 'tour' && s.summit_lon != null ? s.summit_lon : s.start_lon;
+    const summit = SUMMIT_TYPES.has(`${t.sport}:${t.type}`) && s.summit_lat != null;
+    const lat = summit ? s.summit_lat : s.start_lat;
+    const lon = summit ? s.summit_lon : s.start_lon;
     db.prepare("UPDATE days SET lat = ?, lon = ?, coord_source = 'track' WHERE id = ?").run(lat, lon, dayId);
   } else if (day.coord_source === 'track') {
     const place = lookupPlace(day.location);
@@ -149,7 +265,41 @@ function pinDayToTrack(dayId) {
   }
 }
 
+/**
+ * Activities whose GPS ascent is not climbed on your own: lifts on a resort
+ * day, thermals in a flight. Their vertical is not filled from tracks.
+ */
+const ASSISTED_ASCENT = new Set(['ski:resort', 'paragliding:flight', 'paragliding:hikefly']);
+
+/**
+ * Fills an activity's empty vertical, distance and duration (and a flight's
+ * airtime and max altitude) from its tracks. Values typed in are kept.
+ */
+function fillActivityFromTracks(activityId) {
+  const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+  if (!a) return;
+  const summaries = db.prepare('SELECT summary FROM tracks WHERE activity_id = ?').all(activityId).map((r) => JSON.parse(r.summary));
+  if (!summaries.length) return;
+  const sum = (k) => summaries.reduce((acc, s) => acc + (s[k] || 0), 0);
+  const patch = {};
+  if (a.vertical_m == null && sum('ascent_m') && !ASSISTED_ASCENT.has(`${a.sport}:${a.type}`)) patch.vertical_m = Math.round(sum('ascent_m'));
+  if (a.distance_m == null && sum('distance_m')) patch.distance_m = Math.round(sum('distance_m'));
+  if (a.duration_s == null && sum('duration_s')) patch.duration_s = Math.round(sum('duration_s'));
+  if (a.sport === 'paragliding') {
+    const details = JSON.parse(a.details || '{}');
+    const before = JSON.stringify(details);
+    if (details.airtime_min == null && a.type === 'flight' && sum('duration_s')) details.airtime_min = Math.min(1440, Math.round(sum('duration_s') / 60));
+    const maxEle = Math.max(0, ...summaries.map((s) => s.max_ele || 0));
+    if (details.max_alt_m == null && maxEle) details.max_alt_m = Math.min(9000, Math.round(maxEle));
+    if (details.flights == null) details.flights = Math.min(50, summaries.length);
+    if (JSON.stringify(details) !== before) patch.details = JSON.stringify(details);
+  }
+  if (!Object.keys(patch).length) return;
+  db.prepare(`UPDATE activities SET ${Object.keys(patch).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(patch), activityId);
+}
+
 module.exports = {
-  InputError, normalizeDay, insertDay, updateDay, getDay, listDays, dayWithTracks, trackSummaryRow,
-  trackFile, deleteTrackFiles, pinDayToTrack,
+  InputError, SPORTS, sportOf, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
+  createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
+  fillActivityFromTracks,
 };

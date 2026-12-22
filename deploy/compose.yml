@@ -18,11 +18,11 @@
 #
 # The app has no HTTPS or rate limiting of its own: keep it on the tailnet/LAN.
 # On a host with a public IP, set HOST_BIND to its Tailscale address (100.x.y.z).
-name: ski-season-statistics
+name: outdoor-days-diary
 
 services:
   backend:
-    image: ghcr.io/wolfsimonsw/ski-season-statistics:${IMAGE_TAG:-latest}
+    image: ghcr.io/wolfsimonsw/outdoor-days-diary:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Vienna}

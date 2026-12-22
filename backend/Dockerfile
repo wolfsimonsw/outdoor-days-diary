@@ -24,7 +24,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /app/data && chown 
 ARG VERSION=dev
 ARG REVISION=unknown
 ENV APP_REVISION=$REVISION
-LABEL org.opencontainers.image.title="Ski Season Stats" \
+LABEL org.opencontainers.image.title="Outdoor Days Diary" \
       org.opencontainers.image.version=$VERSION \
       org.opencontainers.image.revision=$REVISION
 

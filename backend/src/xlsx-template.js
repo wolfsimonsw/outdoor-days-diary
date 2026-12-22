@@ -1,4 +1,4 @@
-// Builds an empty "Ski Season Stats" workbook that the Excel import reads
+// Builds an empty ski log workbook (the "Ski Season Stats" format) that the Excel import reads
 // back: one sheet named "YYYY-YYYY Ski Season", a totals block (formulas, so
 // the import preview can check the counts), a "Ski Resort Days" and a
 // "Ski Tours" section with the header names excel-import.js looks for.
@@ -107,7 +107,7 @@ const TEXT = {
     dateFormat: 'dd.mm.yyyy',
     date: (y) => `26.11.${y}`,
     range: (y) => `01.08.${y} und 31.07.${y + 1}`,
-    hint: 'Ski Season Stats – Vorlage. Pro Saison ein Blatt, Blattname mit Jahreszahlen (z. B. „2027-2028 Ski Season“): Blatt duplizieren und umbenennen. Datum als Datum eingeben (26.11.2026). Avy = Lawinenwarnstufe 1–5, FTT = X für Freizeitticket, Vertical = Höhenmeter.',
+    hint: 'Ski-Log – Vorlage. Pro Saison ein Blatt, Blattname mit Jahreszahlen (z. B. „2027-2028 Ski Season“): Blatt duplizieren und umbenennen. Datum als Datum eingeben (26.11.2026). Avy = Lawinenwarnstufe 1–5, FTT = X für Freizeitticket, Vertical = Höhenmeter.',
     dateErrTitle: 'Datum außerhalb der Saison',
     dateErr: (r) => `Bitte ein Datum zwischen ${r} eingeben.`,
     dateTitle: 'Datum',
@@ -125,7 +125,7 @@ const TEXT = {
     dateFormat: 'd mmm yyyy',
     date: (y) => `26 Nov ${y}`,
     range: (y) => `1 Aug ${y} and 31 Jul ${y + 1}`,
-    hint: 'Ski Season Stats – template. One sheet per season, named with its years (e.g. "2027-2028 Ski Season"): duplicate this sheet and rename it. Enter dates as dates (26 Nov 2026). Avy = avalanche danger level 1–5, FTT = X for the Freizeitticket Tirol season pass, Vertical = vertical metres.',
+    hint: 'Ski log – template. One sheet per season, named with its years (e.g. "2027-2028 Ski Season"): duplicate this sheet and rename it. Enter dates as dates (26 Nov 2026). Avy = avalanche danger level 1–5, FTT = X for the Freizeitticket Tirol season pass, Vertical = vertical metres.',
     dateErrTitle: 'Date outside the season',
     dateErr: (r) => `Please enter a date between ${r}.`,
     dateTitle: 'Date',

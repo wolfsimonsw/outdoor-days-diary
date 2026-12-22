@@ -45,4 +45,4 @@ setInterval(tracks.cleanupUnattached, 3600 * 1000).unref();
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-app.listen(PORT, HOST, () => console.log(`Ski Season Stats ${VERSION} listening on http://${HOST}:${PORT}`));
+app.listen(PORT, HOST, () => console.log(`Outdoor Days Diary ${VERSION} listening on http://${HOST}:${PORT}`));

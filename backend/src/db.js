@@ -11,7 +11,7 @@ const db = new Database(path.join(DATA_DIR, 'app.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-db.exec(`
+const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -27,45 +27,64 @@ db.exec(`
     expires_at TEXT NOT NULL
   );
 
-  -- One row per entry in the log. Every user has their own days.
-  -- date is 'YYYY-MM-DD' (date_precision 'day'), 'YYYY-MM' ('month', e.g.
-  -- "Sölden (Nov)" in an older log) or NULL ('none'); season is always set
-  -- ('2025/26'), so undated entries still belong to a season. day_count > 1
-  -- is a multi-day entry ("Ischgl (Feb) 2 Days").
+  -- One row per outdoor day in the log; what was done that day are its
+  -- activities. date is 'YYYY-MM-DD' (date_precision 'day'), 'YYYY-MM'
+  -- ('month', e.g. "Sölden (Nov)" in an older log) or NULL ('none').
+  -- year (calendar) and season (ski season '2025/26', Aug 1 - Jul 31) follow
+  -- from the date; an undated day keeps whichever of the two it was given.
+  -- day_count > 1 is a multi-day entry ("Ischgl (Feb) 2 Days").
   CREATE TABLE IF NOT EXISTS days (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    season TEXT NOT NULL,
     date TEXT,
     date_precision TEXT NOT NULL DEFAULT 'day',
-    type TEXT NOT NULL CHECK (type IN ('resort', 'tour')),
+    year INTEGER,
+    season TEXT,
     location TEXT NOT NULL DEFAULT '',
-    conditions TEXT,
     squad TEXT,
     weather TEXT,
-    avy TEXT,
-    vertical_m INTEGER,
     day_count INTEGER NOT NULL DEFAULT 1,
-    pass TEXT,
-    ticket_price TEXT,
     notes TEXT,
     rating INTEGER,            -- 1..5 stars, optional
     lat REAL,
     lon REAL,
     coord_source TEXT,         -- 'track' | 'manual' | 'approx'
-    source TEXT NOT NULL DEFAULT 'manual', -- 'manual' | 'xlsx' | 'track'
+    source TEXT NOT NULL DEFAULT 'manual', -- 'manual' | 'xlsx' | 'track' | 'strava'
     sort_key INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
-  CREATE INDEX IF NOT EXISTS days_user ON days(user_id, season, date);
+  CREATE INDEX IF NOT EXISTS days_user ON days(user_id, date);
 
-  -- A recorded GPS track (.fit/.gpx). day_id is NULL between upload and
-  -- the user choosing which day it belongs to; such leftovers are removed
-  -- after a day. The original file is kept under DATA_DIR/tracks/<id>.<format>.
+  -- What was done on a day: sport + type from public/app/sports.js, the
+  -- sport's own fields as JSON in details. position orders a day's activities.
+  CREATE TABLE IF NOT EXISTS activities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day_id INTEGER NOT NULL REFERENCES days(id) ON DELETE CASCADE,
+    sport TEXT NOT NULL,
+    type TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    conditions TEXT,
+    vertical_m INTEGER,
+    distance_m INTEGER,
+    duration_s INTEGER,
+    details TEXT NOT NULL DEFAULT '{}',
+    external_id TEXT,          -- e.g. 'strava:123456', to skip re-imports
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS activities_day ON activities(day_id);
+  CREATE INDEX IF NOT EXISTS activities_user ON activities(user_id, sport);
+  CREATE UNIQUE INDEX IF NOT EXISTS activities_external ON activities(user_id, external_id) WHERE external_id IS NOT NULL;
+
+  -- A recorded GPS track (.fit/.gpx/.igc/.tcx). activity_id (and day_id, kept
+  -- alongside for queries) is NULL between upload and the user choosing where
+  -- it belongs; such leftovers are removed after a day. The original file is
+  -- kept under DATA_DIR/tracks/<id>.<format>.
   CREATE TABLE IF NOT EXISTS tracks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    activity_id INTEGER REFERENCES activities(id) ON DELETE CASCADE,
     day_id INTEGER REFERENCES days(id) ON DELETE CASCADE,
     filename TEXT NOT NULL,
     format TEXT NOT NULL,
@@ -77,6 +96,7 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS tracks_day ON tracks(day_id);
+  CREATE INDEX IF NOT EXISTS tracks_activity ON tracks(activity_id);
   CREATE INDEX IF NOT EXISTS tracks_user ON tracks(user_id);
 
   -- Server-wide settings as key/value strings (backups_enabled, see backup.js).
@@ -85,7 +105,7 @@ db.exec(`
     value TEXT NOT NULL
   );
 
-  -- People the user often skis with (family, friends): offered as quick
+  -- People the user is often out with (family, friends): offered as quick
   -- picks for the crew field and as a dropdown in the Excel template.
   CREATE TABLE IF NOT EXISTS crew_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,6 +114,46 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, name)
   );
-`);
+`;
+
+/**
+ * A data folder from Ski Season Stats (days with type resort|tour and the ski
+ * fields as columns) is converted in place: each old day becomes a day with
+ * one ski activity of the same id, its tracks move to that activity.
+ */
+function migrateFromSkiSeasonStats() {
+  const cols = db.prepare("SELECT name FROM pragma_table_info('days')").all().map((c) => c.name);
+  if (!cols.includes('type')) return false;
+  db.pragma('foreign_keys = OFF');
+  db.transaction(() => {
+    db.exec('ALTER TABLE days RENAME TO days_ski; ALTER TABLE tracks RENAME TO tracks_ski;');
+    db.exec('DROP INDEX IF EXISTS days_user; DROP INDEX IF EXISTS tracks_day; DROP INDEX IF EXISTS tracks_user;');
+    db.exec(SCHEMA);
+    db.exec(`
+      INSERT INTO days (id, user_id, date, date_precision, year, season, location, squad, weather, day_count, notes,
+                        rating, lat, lon, coord_source, source, sort_key, created_at, updated_at)
+        SELECT id, user_id, date, date_precision, CASE WHEN date IS NULL THEN NULL ELSE CAST(substr(date, 1, 4) AS INTEGER) END,
+               season, location, squad, weather, day_count, notes, rating, lat, lon, coord_source, source, sort_key, created_at, updated_at
+        FROM days_ski;
+      INSERT INTO activities (id, user_id, day_id, sport, type, position, conditions, vertical_m, details, created_at)
+        SELECT id, user_id, id, 'ski', type, 0, conditions, vertical_m,
+               json_object('avy', avy, 'pass', pass, 'ticket_price', ticket_price), created_at
+        FROM days_ski;
+      UPDATE activities SET details = (SELECT json_group_object(key, value) FROM json_each(activities.details) WHERE value IS NOT NULL);
+      UPDATE activities SET details = '{}' WHERE details IS NULL;
+      INSERT INTO tracks (id, user_id, activity_id, day_id, filename, format, summary, points, preview, bbox, start_time, created_at)
+        SELECT id, user_id, day_id, day_id, filename, format, summary, points, preview, bbox, start_time, created_at FROM tracks_ski;
+      DROP TABLE tracks_ski;
+      DROP TABLE days_ski;
+    `);
+    const bad = db.pragma('foreign_key_check');
+    if (bad.length) throw new Error(`Migration left ${bad.length} broken references`);
+  })();
+  db.pragma('foreign_keys = ON');
+  console.log('[db] converted a Ski Season Stats database: every day now has one ski activity');
+  return true;
+}
+
+if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
 
 module.exports = { db, DATA_DIR, TRACK_DIR };

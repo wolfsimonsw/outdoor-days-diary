@@ -42,10 +42,10 @@ const KEEP_DAYS = (() => {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 14;
 })();
 
-const NAME_RE = /^ski-season-stats-\d{4}-\d{2}-\d{2}_\d{6}\.tar$/;
+const NAME_RE = /^outdoor-days-diary-\d{4}-\d{2}-\d{2}_\d{6}\.tar$/;
 const STATUS_FILE = 'last-run.json';
 // Left behind by a run that was cut off (container stopped mid-backup).
-const LEFTOVER_RE = /^(ski-season-stats-.*\.tar\.tmp|\.snapshot-[0-9a-f]+\.db(-journal|-wal|-shm)?)$/;
+const LEFTOVER_RE = /^(outdoor-days-diary-.*\.tar\.tmp|\.snapshot-[0-9a-f]+\.db(-journal|-wal|-shm)?)$/;
 // Never put into the archive: the live database (the snapshot stands in for
 // it), a manual snapshot (docs), and unfinished files.
 const SKIP_IN_DATA = new Set(['app.db', 'app.db-wal', 'app.db-shm', 'backup.db']);
@@ -238,7 +238,7 @@ async function saveStatus() {
 
 async function runBackup(trigger) {
   const startedAt = new Date();
-  const name = `ski-season-stats-${stamp(startedAt)}.tar`;
+  const name = `outdoor-days-diary-${stamp(startedAt)}.tar`;
   const out = path.join(DIR, name);
   const tmp = out + '.tmp';
   const snapshot = path.join(DIR, `.snapshot-${crypto.randomBytes(6).toString('hex')}.db`);
