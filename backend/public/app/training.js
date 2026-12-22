@@ -314,7 +314,7 @@ function renderRecentLoads(el, D) {
 function renderGoals(el, D) {
   if (!D.goals.length) {
     el.innerHTML = `<p class="muted small" style="margin-top:0">${t('Noch keine Ziele. Ein paar Vorschläge:')}</p>
-      <div class="suggest">${GOAL_PRESETS.map((g, i) => `<button class="chip" data-preset="${i}">${icon('plus')}${esc(goalTitle(g))}</button>`).join('')}</div>`;
+      <div class="goal-presets">${GOAL_PRESETS.map((g, i) => `<button type="button" class="goal-preset" data-preset="${i}" style="--c:${g.sport ? sportColor(g.sport) : 'var(--accent)'}">${icon('plus')}${esc(goalTitle(g))}</button>`).join('')}</div>`;
     el.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', async () => {
       try { await Api.post('/api/training/goals', GOAL_PRESETS[Number(b.dataset.preset)]); reloadTraining(); } catch (err) { toast(err.message, true); }
     }));

@@ -673,3 +673,7 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 @media (display-mode: standalone) {
   body { overscroll-behavior-y: none; }
 }
+.goal-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.goal-preset { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--border); background: transparent; color: var(--text-2); border-radius: 999px; padding: 6px 12px 6px 9px; font-size: 13px; font-weight: 550; cursor: pointer; }
+.goal-preset svg { width: 15px; height: 15px; color: var(--c); flex: none; }
+.goal-preset:hover { color: var(--text); border-style: solid; border-color: color-mix(in srgb, var(--c) 55%, var(--border)); }
