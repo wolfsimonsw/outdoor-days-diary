@@ -247,6 +247,9 @@ const ICON_PATHS = {
   boot: '<path d="M7 3h5l1 6 6 3a2 2 0 0 1 1 1.7V18H4V6a3 3 0 0 1 3-3z"/><path d="M4 18v2h16v-2M9 9h4M9 12h5"/>',
   bike: '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9 12 17h-1M15 9l-1-3h-2"/>',
   climb: '<circle cx="14" cy="4" r="2"/><path d="m9 21 2-6 3 2 1 4M11 15l-2-4 4-3 3 2 3-1M13 8l-1-1M19 3v18"/>',
+  run: '<circle cx="15" cy="4" r="2"/><path d="m6 21 3-6 3 2v5M9 15l1.5-5 3.5 1 2 3 3 1M10.5 10 7 12"/>',
+  wave: '<path d="M2 7c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/>',
+  dumbbell: '<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
 };
 function icon(name, cls = '') {

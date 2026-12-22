@@ -30,6 +30,7 @@
   --snow: rgba(255, 255, 255, 0.85);
   --cat-blue: #338ced; --cat-aqua: #00a888; --cat-violet: #9887ef; --cat-yellow: #d28e05; --cat-magenta: #e24d8b;
   --sport-ski: #338ced; --sport-paragliding: #9887ef; --sport-hiking: #4caf50; --sport-bike: #d28e05; --sport-climbing: #e24d8b; --sport-other: #8a94a3;
+  --sport-running: #f0703e; --sport-water: #22b5cc; --sport-fitness: #b5835a;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -57,6 +58,7 @@
     --snow: rgba(255, 255, 255, 0.95);
     --cat-blue: #257de0; --cat-aqua: #00b894; --cat-violet: #6a4ce2; --cat-yellow: #f2a600; --cat-magenta: #ee7fac;
     --sport-ski: #257de0; --sport-paragliding: #6a4ce2; --sport-hiking: #2e9a3c; --sport-bike: #e09600; --sport-climbing: #e0558f; --sport-other: #6b7585;
+    --sport-running: #e25a26; --sport-water: #0e98b0; --sport-fitness: #9a6a42;
   }
 }
 

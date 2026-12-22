@@ -156,4 +156,14 @@ function migrateFromSkiSeasonStats() {
 
 if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
 
+// Types that moved to another sport (sports.js keys are stored). Each line
+// runs on every start and changes nothing once done.
+const MOVED_TYPES = [
+  ['hiking', 'trail_run', 'running', 'trail'], // 0.4.0: running became a sport of its own
+];
+for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
+  const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
+  if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);
+}
+
 module.exports = { db, DATA_DIR, TRACK_DIR };

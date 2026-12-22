@@ -274,7 +274,9 @@ function pinDayToTrack(dayId) {
  * Activities whose GPS ascent is not climbed on your own: lifts on a resort
  * day, thermals in a flight. Their vertical is not filled from tracks.
  */
-const ASSISTED_ASCENT = new Set(['ski:resort', 'paragliding:flight', 'paragliding:hikefly']);
+// a track's ascent is not climbed on your own for lift/motor-assisted types,
+// nor for any flight (thermals): vertical is then not filled from tracks
+const ASSISTED_ASCENT = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.assisted || s.key === 'paragliding').map((t) => `${s.key}:${t.key}`)));
 
 /**
  * Fills an activity's empty vertical, distance and duration (and a flight's

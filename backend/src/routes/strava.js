@@ -45,7 +45,12 @@ function preview(userId, activities) {
   // what the Strava type itself becomes; flights found by their name are
   // counted apart (flightsByName) and have their own checkbox
   for (const a of activities) {
-    const e = byType.get(a.type) || { type: a.type, count: 0, withFile: 0, imported: 0, mapped: mapStravaType(a.type, '') };
+    let e = byType.get(a.type);
+    if (!e) {
+      const mapped = mapStravaType(a.type, '');
+      // indoor types (sport "fitness") start as "don't import" in the UI
+      e = { type: a.type, count: 0, withFile: 0, imported: 0, mapped, indoor: !!(mapped && store.SPORTS.find((x) => x.key === mapped.sport)?.indoor) };
+    }
     e.count++;
     if (a.file) e.withFile++;
     if (done.has(`strava:${a.id}`)) e.imported++;

@@ -28,10 +28,14 @@ backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no depend
 backend/src/parsers/excel-import.js  the "Ski Season Stats" workbook -> days (one ski activity each)
 backend/src/parsers/strava.js the Strava account export: activities.csv (English or German
                               headers) + activities/* files; Strava type -> sport/type
-backend/src/parsers/fit.js    FIT reader (records + session), hand-written
+backend/src/parsers/fit.js    FIT reader (records + session), hand-written; full sport and
+                              sub_sport tables of FIT profile 21.223.0
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
 backend/src/parsers/track.js  format detection (+ .gz), totals, climbs/runs, sport guess,
                               downsampling
+backend/src/sport-map.js      ordered rules: FIT sport/sub_sport names, Strava types (API
+                              and export spelling, EN/DE), free text -> sport/type;
+                              test/sport-map.test.js checks every FIT and Strava sport
 backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, tracks
 backend/public/app/sports.js  THE list of sports, their types, colours and detail fields;
                               used by the browser and (require) the server's validation
@@ -80,7 +84,10 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   defines (validated by kind: text/int/num/select). `conditions`,
   `vertical_m`, `distance_m`, `duration_s` are common to all. Empty
   totals are filled from the activity's tracks, except vertical for
-  assisted types (lift, glider: `ASSISTED_ASCENT`). `external_id`
+  assisted types and any flight (`ASSISTED_ASCENT`, derived from the
+  `assisted` flags in sports.js). A type that moves to another sport needs a
+  line in `MOVED_TYPES` (db.js), which rewrites stored rows on start.
+  `external_id`
   ('strava:<id>') is unique per user: it keeps a Strava re-import from
   duplicating anything. `normalizeDay` / `normalizeActivity` are the only
   places that turn input into rows; PUT /api/days/:id syncs the whole

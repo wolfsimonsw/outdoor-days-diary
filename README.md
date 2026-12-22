@@ -28,10 +28,27 @@ an existing Ski Season Stats data folder is converted on first start.
   and a flight in the afternoon are one day with two activities. Each
   activity has its sport and type, conditions, vertical, distance and
   duration, the sport's own fields and its own GPS tracks.
-- **Sports and types:** skiing (resort, tour), paragliding (flying day,
-  hike & fly), hiking (hike, alpine tour, via ferrata, snowshoe, trail
-  run), biking (MTB, road, gravel, e-bike), climbing (sport, alpine,
-  boulder, ice) and other. Sport-specific fields include avalanche level,
+- **Sports and types** – 9 sports, 71 types, covering what Garmin and
+  Suunto watches (every FIT sport and sub-sport) and Strava (every sport
+  type) record:
+  - **Ski & snowboard:** resort, ski tour, snowboard, splitboard, nordic
+    classic and skate, roller ski
+  - **Paragliding & flying:** flying day, hike & fly, speed flying, hang
+    gliding, paramotor, skydiving & wingsuit
+  - **Hiking & mountaineering:** hike, walk, alpine tour, via ferrata,
+    snowshoe
+  - **Running:** trail, road, track
+  - **Cycling:** MTB, road, gravel, e-bike, e-MTB, bike park & downhill,
+    cyclocross, commute, handcycle
+  - **Climbing:** sport, alpine, trad, boulder, ice, gym
+  - **Water sports:** open-water and pool swimming, SUP, kayak, canoe,
+    whitewater, rowing, sailing, windsurf, kitesurf, wing foil, surf,
+    wakeboard & water ski, diving & snorkelling
+  - **Fitness & indoor:** workout, strength, HIIT, cardio machines, indoor
+    cycling, treadmill, indoor rowing, yoga & mobility, dance
+  - **Other:** skating, ice skating, sledding, horse riding, golf, racket
+    and team sports, motor sports, hunting & fishing, wheelchair,
+    triathlon & multisport Sport-specific fields include avalanche level,
   pass and ticket price for skiing; launch, landing, glider, flights,
   airtime, max altitude and XC distance for paragliding; summit, route and
   grade for hiking and climbing. They are defined in one file

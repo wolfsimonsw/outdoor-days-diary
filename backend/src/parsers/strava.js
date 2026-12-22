@@ -97,15 +97,18 @@ function seconds(v) {
 
 /**
  * Sport and type for a Strava activity: paragliding by its name (Strava has
- * no such type), else by the type; null for types that are no outdoor
- * activity of this app (Workout, Swim, Yoga, Virtual Ride …).
+ * no such type), else by the type (src/sport-map.js); null for a type the
+ * rules don't know. Indoor types map to "fitness"; the preview offers
+ * those as "don't import" first.
  */
 function mapStravaType(type, name = '') {
-  if (/paraglid|gleitschirm|hike\s*(&|and|\+|n)\s*fly|\bh&f\b|\bpg\b|thermik|soaring/i.test(name)) {
-    return { sport: 'paragliding', type: /hike|h&f/i.test(name) ? 'hikefly' : 'flight' };
+  // Strava has no paragliding type: flights are recorded as "Workout",
+  // "Hike" … and recognised by their name
+  if (/paraglid|gleitschirm|hike\s*(&|and|\+|n)\s*fly|\bh&f\b|\bpg\b|thermik|soaring|speedfly|speedrid|drachenflie|hang ?glid/i.test(name)) {
+    const m = sportFromLabel(name);
+    return m && m.sport === 'paragliding' ? m : { sport: 'paragliding', type: /hike|h&f/i.test(name) ? 'hikefly' : 'flight' };
   }
-  if (/virtual|indoor|treadmill|yoga|weight|swim|workout|hiit|crossfit|elliptical|stair|pilates|rowing|velomobile|handcycle|wheelchair/i.test(type || '')) return null;
-  if (/via ferrata|klettersteig/i.test(name)) return { sport: 'hiking', type: 'via_ferrata' };
+  if (/via ferrata|klettersteig/i.test(name) && /hike|walk|climb|wander|kletter|workout/i.test(type || '')) return { sport: 'hiking', type: 'via_ferrata' };
   return sportFromLabel(type);
 }
 

@@ -7,6 +7,7 @@ const { parseFit } = require('./fit');
 const { parseGpx } = require('./gpx');
 const { parseIgc } = require('./igc');
 const { parseTcx } = require('./tcx');
+const { mapLabel } = require('../sport-map');
 
 const R = 6371008.8;
 const rad = (d) => (d * Math.PI) / 180;
@@ -191,7 +192,7 @@ function processTrack(originalName, original, hint = '') {
   }
   summary.climb_rate = climbS > 300 ? Math.round((climbM / climbS) * 3600) : null; // m/h
 
-  const guess = suggestSport(`${hint || ''} ${s.sport || ''} ${s.subSport || ''}`.toLowerCase(), format, summary);
+  const guess = suggestSport([`${s.sport || ''} ${s.subSport || ''}`, hint || ''], format, summary);
   summary.suggested_sport = guess.sport;
   summary.suggested_type = guess.type;
   if (s.glider) summary.glider = s.glider;
@@ -233,37 +234,28 @@ function processTrack(originalName, original, hint = '') {
 }
 
 /** Sport and type from a label such as "Backcountry Ski" or "cycling / mountain"; null if unknown. */
+/** sport/type for a label (FIT sport names, Strava type, free text), or null. */
 function sportFromLabel(label) {
-  const l = ` ${String(label || '').toLowerCase()} `.replace(/[\s_-]+/g, ' ');
-  if (/paraglid|hang ?glid|gleitschirm|flying|\bglider\b/.test(l)) return { sport: 'paragliding', type: 'flight' };
-  if (/backcountry|touring|skitour|skimo|randonn/.test(l)) return { sport: 'ski', type: 'tour' };
-  if (/snowshoe|schneeschuh/.test(l)) return { sport: 'hiking', type: 'snowshoe' };
-  if (/alpine ?ski|downhill|snowboard/.test(l)) return { sport: 'ski', type: 'resort' };
-  if (/nordic|cross ?country ?ski|langlauf/.test(l)) return { sport: 'ski', type: 'tour' };
-  if (/via ?ferrata|klettersteig/.test(l)) return { sport: 'hiking', type: 'via_ferrata' };
-  if (/mountaineer|alpinism|hochtour/.test(l)) return { sport: 'hiking', type: 'mountaineering' };
-  if (/\btrail ?run|\brun|running|\blauf/.test(l)) return { sport: 'hiking', type: 'trail_run' };
-  if (/\bhik|\bwalk|wander/.test(l)) return { sport: 'hiking', type: 'hike' };
-  if (/\be ?(bike|mountain)|ebik/.test(l)) return { sport: 'bike', type: 'ebike' };
-  if (/mountain ?bik|\bmtb\b/.test(l) || (/mountain/.test(l) && /cycl|\bbik|\bride/.test(l))) return { sport: 'bike', type: 'mtb' };
-  if (/gravel/.test(l)) return { sport: 'bike', type: 'gravel' };
-  if (/cycl|\bbik|\bride|\broad\b|\brad/.test(l)) return { sport: 'bike', type: 'road' };
-  if (/boulder/.test(l)) return { sport: 'climbing', type: 'boulder' };
-  if (/climb|kletter/.test(l)) return { sport: 'climbing', type: 'sport' };
-  return null;
+  return mapLabel(label);
 }
 
 /**
- * Which sport and type a track probably was. A label wins: Strava's activity
- * type (passed in), the FIT sport, the GPX <type>, the TCX Sport; an IGC file
- * is a flight. Without a usable label it is skiing: a ski tour climbs a
- * large share of what it descends, a resort day climbs fast (lifts climb
- * > ~1500 m/h, skinning ~400-900 m/h).
+ * Which sport and type a track probably was. Labels in order of trust: the
+ * device's own sport (FIT sport/sub_sport, GPX <type>, TCX Sport), then a
+ * hint such as Strava's type and name. The first label that maps decides
+ * the sport; a later one of the same sport may refine the type. An
+ * IGC file is a flight. Without a usable label: in winter (Nov–May) skiing
+ * (a ski tour climbs a large share of what it descends, a resort day climbs
+ * fast: lifts > ~1500 m/h, skinning ~400-900 m/h), otherwise a hike.
  */
-function suggestSport(label, format, summary) {
+function suggestSport(labels, format, summary) {
   if (format === 'igc') return { sport: 'paragliding', type: 'flight' };
-  const known = sportFromLabel(label);
-  if (known) return known;
+  const found = [].concat(labels).map(sportFromLabel).filter(Boolean);
+  // a later label of the same sport is more specific ("Biking" + "Mountain
+  // Bike Ride"); one of another sport loses to the device
+  if (found.length) return found.find((f) => f.sport === found[0].sport && f.type !== found[0].type) || found[0];
+  const month = summary.start_time ? new Date(summary.start_time).getUTCMonth() + 1 : null;
+  if (month !== null && month >= 6 && month <= 10) return { sport: 'hiking', type: 'hike' };
   if (summary.ascent_m !== null && summary.descent_m) {
     const type = summary.climb_rate !== null && summary.climb_rate > 1500 ? 'resort'
       : summary.ascent_m >= 250 && summary.ascent_m >= 0.6 * summary.descent_m ? 'tour' : 'resort';

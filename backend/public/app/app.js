@@ -1198,7 +1198,7 @@ function viewImport(main) {
     // the last choices per Strava type win over the built-in suggestion
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(STRAVA_MAP_KEY) || '{}'); } catch { /* ignore */ }
-    const choiceOf = (x) => (x.type in saved ? saved[x.type] : x.mapped ? `${x.mapped.sport}:${x.mapped.type}` : '');
+    const choiceOf = (x) => (x.type in saved ? saved[x.type] : x.mapped && !x.indoor ? `${x.mapped.sport}:${x.mapped.type}` : '');
     const typeSelect = (x, i) => sportTypeSelect(choiceOf(x), `data-map-i="${i}" aria-label="${esc(x.type || '–')}"`, `<option value="">${t('– nicht importieren –')}</option>`);
     out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit Track.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withFile })}${r.imported ? ` ${t('{n} davon sind schon importiert.', { n: r.imported })}` : ''}</p>
       <div style="overflow-x:auto"><table class="data">

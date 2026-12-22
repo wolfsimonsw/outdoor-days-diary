@@ -71,7 +71,7 @@ test('dates, CSV and type mapping', () => {
   assert.strictEqual(parseStravaDate('22.10.2026, 19:20:37'), '2026-10-22T19:20:37.000Z');
   assert.strictEqual(parseStravaDate('22. Okt. 2026, 07:20:37'), '2026-10-22T07:20:37.000Z');
   assert.deepStrictEqual(parseCsv('a,"b,c","d ""e""\nf"\n1,2,3\n'), [['a', 'b,c', 'd "e"\nf'], ['1', '2', '3']]);
-  assert.strictEqual(mapStravaType('Yoga', 'Yoga'), null);
+  assert.deepStrictEqual(mapStravaType('Yoga', 'Yoga'), { sport: 'fitness', type: 'yoga' });
   assert.deepStrictEqual(mapStravaType('Workout', 'Hike & Fly Hoher Burgstall'), { sport: 'paragliding', type: 'hikefly' });
   assert.deepStrictEqual(mapStravaType('Alpine Ski', 'Stubai'), { sport: 'ski', type: 'resort' });
 });
@@ -83,7 +83,8 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.strictEqual(up.body.withFile, 3);
   assert.strictEqual(up.body.flightsByName, 1);
   const yoga = up.body.types.find((x) => x.type === 'Yoga');
-  assert.strictEqual(yoga.mapped, null);
+  assert.deepStrictEqual(yoga.mapped, { sport: 'fitness', type: 'yoga' });
+  assert.strictEqual(yoga.indoor, true); // the UI starts it as "don't import"
 
   const run = await post(`/api/import/strava/${up.body.token}`, { skip: ['Yoga', 'Workout'], tz: -60 });
   assert.strictEqual(run.status, 200, JSON.stringify(run.body));

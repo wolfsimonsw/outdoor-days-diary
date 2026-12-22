@@ -247,12 +247,12 @@ test('sport guess from labels', () => {
   assert.strictEqual(g('alpine_skiing / backcountry'), 'ski:tour');
   assert.strictEqual(g('Hike'), 'hiking:hike');
   assert.strictEqual(g('Snowshoe'), 'hiking:snowshoe');
-  assert.strictEqual(g('Trail Run'), 'hiking:trail_run');
+  assert.strictEqual(g('Trail Run'), 'running:trail');
   assert.strictEqual(g('cycling / mountain'), 'bike:mtb');
   assert.strictEqual(g('E-Bike Ride'), 'bike:ebike');
   assert.strictEqual(g('Gravel Ride'), 'bike:gravel');
   assert.strictEqual(g('Ride'), 'bike:road');
   assert.strictEqual(g('Rock Climb'), 'climbing:sport');
-  assert.strictEqual(g('hang_gliding'), 'paragliding:flight');
+  assert.strictEqual(g('hang_gliding'), 'paragliding:hanggliding');
   assert.strictEqual(g('Workout Gleitschirm Flug'), 'paragliding:flight');
 });
