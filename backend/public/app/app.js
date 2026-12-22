@@ -1227,7 +1227,8 @@ function viewImport(main) {
     out.innerHTML = `<p class="muted">${t('Lade {size} hoch und lese den Export …', { size: fmtBytes(file.size) })}</p>`;
     let r;
     try {
-      r = await Api.post(`/api/import/strava?tz=${new Date().getTimezoneOffset()}`, await file.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream' } });
+      // the File itself is the body: the browser streams it, nothing is read into memory
+      r = await Api.post(`/api/import/strava?tz=${new Date().getTimezoneOffset()}`, file, { headers: { 'Content-Type': 'application/octet-stream' } });
     } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; return; }
     const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : '–');
     // the last choices per Strava type win over the built-in suggestion
@@ -1266,7 +1267,7 @@ function viewImport(main) {
         const res = await Api.post(`/api/import/strava/${r.token}`, { skip, map, remap, tz: new Date().getTimezoneOffset() });
         await loadDays();
         out.innerHTML = `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}${res.remapped ? ` · ${tn(res.remapped, '{n} Aktivität umgestellt', '{n} Aktivitäten umgestellt')}` : ''}</p>
-          ${res.alreadyImported || res.duplicates || res.skipped ? `<p class="small muted">${[res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : ''].filter(Boolean).join(' · ')}</p>` : ''}
+          ${res.alreadyImported || res.duplicates || res.skipped || res.noGps ? `<p class="small muted">${[res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : '', res.noGps ? tn(res.noGps, '{n} ohne GPS (z. B. Indoor) – ohne Track importiert', '{n} ohne GPS (z. B. Indoor) – ohne Track importiert') : ''].filter(Boolean).join(' · ')}</p>` : ''}
           ${res.errors.length ? `<div style="margin-top:8px"><b class="small">${tn(res.errors.length, '{n} Datei ließ sich nicht lesen (Aktivität ohne Track importiert):', '{n} Dateien ließen sich nicht lesen (Aktivitäten ohne Track importiert):')}</b><ul class="warnlist">${res.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
           <a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;
         toast(t('Strava importiert'));

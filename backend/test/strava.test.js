@@ -30,6 +30,7 @@ const CSV = [
   row(103, 'Jul 4, 2026, 6:00:00 AM', 'Morning Ride', 'Mountain Bike Ride', '', 42.3, 'activities/103.tcx.gz', 1250),
   row(104, 'Jul 5, 2026, 6:00:00 PM', 'Yoga', 'Yoga', '', 0, '', 0),
   row(105, 'Feb 1, 2026, 9:00:00 AM', 'Broken', 'Hike', '', 5, 'activities/105.fit.gz', 300),
+  row(106, 'Feb 1, 2026, 6:00:00 PM', '', 'Run', 'Laufband, locker', 8, 'activities/106.gpx', 0),
 ].join('\n');
 
 const tcx = (startIso, n) => {
@@ -43,6 +44,7 @@ const ZIP = makeZip([
   { name: 'export_123/activities/101.gpx.gz', data: zlib.gzipSync(gpx('2026-01-10T08:00:00Z', 80)) },
   { name: 'export_123/activities/103.tcx.gz', data: zlib.gzipSync(tcx('2026-07-04T06:00:00Z', 60)) },
   { name: 'export_123/activities/105.fit.gz', data: zlib.gzipSync(Buffer.from('not a fit file at all')) },
+  { name: 'export_123/activities/106.gpx', data: '<?xml version="1.0"?><gpx><trk><trkseg></trkseg></trk></gpx>' },
   { name: 'export_123/profile.csv', data: 'x' },
 ]);
 
@@ -79,8 +81,8 @@ test('dates, CSV and type mapping', () => {
 test('preview, import, and a second run that adds nothing', async () => {
   const up = await post('/api/import/strava?tz=-60', ZIP, false);
   assert.strictEqual(up.status, 200, JSON.stringify(up.body));
-  assert.strictEqual(up.body.total, 5);
-  assert.strictEqual(up.body.withFile, 3);
+  assert.strictEqual(up.body.total, 6);
+  assert.strictEqual(up.body.withFile, 4);
   assert.strictEqual(up.body.flightsByName, 1);
   const yoga = up.body.types.find((x) => x.type === 'Yoga');
   assert.deepStrictEqual(yoga.mapped, { sport: 'fitness', type: 'yoga' });
@@ -89,10 +91,17 @@ test('preview, import, and a second run that adds nothing', async () => {
   const run = await post(`/api/import/strava/${up.body.token}`, { skip: ['Yoga', 'Workout'], tz: -60 });
   assert.strictEqual(run.status, 200, JSON.stringify(run.body));
   // tour + flight (by name, though "Workout" is skipped) + ride + hike without its broken file
-  assert.strictEqual(run.body.imported, 4);
+  // + a treadmill run whose file has no positions (counted, not an error)
+  assert.strictEqual(run.body.imported, 5);
   assert.strictEqual(run.body.skipped, 1);
   assert.strictEqual(run.body.tracks, 2);
   assert.strictEqual(run.body.errors.length, 1);
+  assert.strictEqual(run.body.noGps, 1);
+  // no track file is left behind for anything that didn't become a track
+  const trackFiles = fs.readdirSync(path.join(process.env.DATA_DIR, 'tracks'));
+  assert.strictEqual(trackFiles.length, db.prepare('SELECT COUNT(*) AS n FROM tracks').get().n);
+  // and the upload is gone once imported
+  assert.deepStrictEqual(fs.readdirSync(path.join(process.env.DATA_DIR, 'tmp')), []);
 
   const days = store.listDays(userId).sort((a, b) => a.date.localeCompare(b.date));
   assert.deepStrictEqual(days.map((d) => d.date), ['2026-01-10', '2026-02-01', '2026-07-04']);
@@ -105,6 +114,8 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.strictEqual(tour.tracks[0].format, 'gpx');
   assert.match(days[0].notes, /Skitour Rosskogel/);
   assert.match(days[0].notes, /Gleitschirm Flug Rangger/);
+  // a description without a name still reaches the notes of an existing day
+  assert.match(days[1].notes, /Laufband, locker/);
   assert.strictEqual(days[0].source, 'strava');
   assert.strictEqual(days[0].coord_source, 'track');
   const ride = days[2].activities[0];
@@ -116,10 +127,10 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.match(fs.readFileSync(file, 'utf8'), /<gpx/);
 
   const again = await post('/api/import/strava?tz=-60', ZIP, false);
-  assert.strictEqual(again.body.imported, 4);
+  assert.strictEqual(again.body.imported, 5);
   const run2 = await post(`/api/import/strava/${again.body.token}`, { skip: ['Yoga'], tz: -60 });
   assert.strictEqual(run2.body.imported, 0);
-  assert.strictEqual(run2.body.alreadyImported, 4);
+  assert.strictEqual(run2.body.alreadyImported, 5);
   assert.strictEqual(store.listDays(userId).length, 3);
 });
 
@@ -127,6 +138,9 @@ test('own type mapping, and switching what was imported before', async () => {
   const bad = await post('/api/import/strava', ZIP, false);
   const r0 = await post(`/api/import/strava/${bad.body.token}`, { map: { Hike: 'hiking:nope' } });
   assert.strictEqual(r0.status, 400);
+  // a bad request does not use up the upload
+  const r1 = await post(`/api/import/strava/${bad.body.token}`, { skip: ['Yoga'], tz: -60 });
+  assert.strictEqual(r1.status, 200, JSON.stringify(r1.body));
 
   const up = await post('/api/import/strava?tz=-60', ZIP, false);
   const run = await post(`/api/import/strava/${up.body.token}`, {
@@ -159,4 +173,23 @@ test('a token is single use and bound to the user', async () => {
   await post(`/api/import/strava/${up.body.token}`, { skip: [] });
   const r = await post(`/api/import/strava/${up.body.token}`, { skip: [] });
   assert.strictEqual(r.status, 404);
+});
+
+test('the export is read from disk, entry by entry', () => {
+  const { readStravaExport } = require('../src/parsers/strava');
+  const file = path.join(process.env.DATA_DIR, 'disk.zip');
+  fs.writeFileSync(file, ZIP);
+  const exp = readStravaExport(file);
+  try {
+    assert.strictEqual(exp.activities.length, 6);
+    assert.match(zlib.gunzipSync(exp.readFile('export_123/activities/101.gpx.gz')).toString(), /<gpx/);
+  } finally { exp.close(); }
+  fs.writeFileSync(file, 'not a zip');
+  assert.throws(() => readStravaExport(file), /Not a zip/);
+});
+
+test('an empty upload is refused and leaves nothing behind', async () => {
+  const r = await post('/api/import/strava', Buffer.alloc(0), false);
+  assert.strictEqual(r.status, 400);
+  assert.deepStrictEqual(fs.readdirSync(path.join(process.env.DATA_DIR, 'tmp')), []);
 });

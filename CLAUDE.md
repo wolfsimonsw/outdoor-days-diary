@@ -125,8 +125,18 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   Flights spotted by name win over their type's mapping. The browser keeps
   the user's choices in `localStorage.odd_strava_map`.
 - Strava uploads wait in `DATA_DIR/tmp/` between preview and import
-  (token, 2 h). Dates in activities.csv are UTC; the browser sends its
+  (token, 2 h). Exports can be a gigabyte: the upload is streamed to disk
+  (no `express.raw`), the browser sends the File itself, and the ZIP is read
+  from disk entry by entry (`openZipFile` in parsers/xlsx.js); the import
+  claims the file (renamed `.importing`, so a token is single use) and
+  yields to the event loop every 25 activities. Files without positions
+  (indoor sessions) throw `code: 'no_gps'`: imported without a track and
+  counted as `noGps`, not as an error. Dates in activities.csv are UTC; the browser sends its
   offset (`tz`), so a day can be off by one around DST changes at most.
+
+- Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
+  overflows the call stack at ~120k points (a 1 s recording over 33 h);
+  parsers/track.js has `minOf`/`maxOf`.
 
 ## Excel import rules
 

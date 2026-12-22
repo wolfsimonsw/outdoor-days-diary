@@ -1,5 +1,5 @@
 // Bulk import of Strava's account export (see parsers/strava.js).
-//   POST /api/import/strava?tz=…   the ZIP as raw body: kept for two hours,
+//   POST /api/import/strava?tz=…   the ZIP as raw body, streamed to disk and kept for two hours,
 //        answered with a preview per Strava activity type and a token
 //   POST /api/import/strava/:token  { skip: ['Workout', …], tz } -> imports
 // Every Strava activity becomes an activity of the day it happened on (in
@@ -23,7 +23,38 @@ router.use(requireAuth);
 
 const TMP_DIR = path.join(DATA_DIR, 'tmp');
 const KEEP_MS = 2 * 3600 * 1000;
+const MAX_UPLOAD = 1024 ** 3; // 1 GB
 const tmpFile = (userId, token) => path.join(TMP_DIR, `strava-${userId}-${token}.zip`);
+const pause = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Writes the request body to `file` (never all in memory); resolves to its size. */
+function saveUpload(req, file) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let failed = false;
+    const out = fs.createWriteStream(file);
+    const fail = (err) => {
+      if (failed) return;
+      failed = true;
+      req.unpipe(out);
+      out.destroy();
+      fs.rm(file, { force: true }, () => reject(err));
+    };
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_UPLOAD) {
+        const err = new Error('File too large');
+        err.type = 'entity.too.large';
+        req.resume(); // drain the rest so the answer can be sent
+        fail(err);
+      }
+    });
+    req.on('error', fail);
+    out.on('error', fail);
+    out.on('finish', () => { if (!failed) resolve(size); });
+    req.pipe(out);
+  });
+}
 
 function cleanupUploads() {
   if (!fs.existsSync(TMP_DIR)) return;
@@ -68,35 +99,68 @@ function preview(userId, activities) {
   };
 }
 
-router.post('/', express.raw({ type: () => true, limit: '1gb' }), (req, res) => {
-  if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
-  let parsed;
-  try {
-    parsed = readStravaExport(req.body);
-  } catch (e) {
-    return res.status(400).json({ error: e.message, code: 'bad_file' });
-  }
+router.post('/', async (req, res, next) => {
   cleanupUploads();
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const token = crypto.randomBytes(12).toString('hex');
-  fs.writeFileSync(tmpFile(req.user.id, token), req.body);
+  const file = tmpFile(req.user.id, token);
+  let parsed;
+  try {
+    const size = await saveUpload(req, file);
+    if (!size) {
+      fs.rmSync(file, { force: true });
+      return res.status(400).json({ error: 'Empty upload', code: 'empty' });
+    }
+  } catch (e) {
+    return next(e);
+  }
+  try {
+    parsed = readStravaExport(file);
+    parsed.close();
+  } catch (e) {
+    fs.rmSync(file, { force: true });
+    return res.status(400).json({ error: e.message, code: 'bad_file' });
+  }
   res.json({ token, ...preview(req.user.id, parsed.activities) });
 });
 
-router.post('/:token', express.json(), (req, res) => {
-  if (!/^[0-9a-f]{24}$/.test(req.params.token)) return res.status(404).json({ error: 'Not found' });
-  const file = tmpFile(req.user.id, req.params.token);
-  if (!fs.existsSync(file)) return res.status(404).json({ error: 'Upload expired', code: 'expired' });
-  const { activities, readFile } = readStravaExport(fs.readFileSync(file));
-  const skip = new Set(Array.isArray(req.body?.skip) ? req.body.skip.map(String) : []);
-  // map: { "<Strava type>": "sport:type" } overrides the built-in mapping
+router.post('/:token', express.json(), (req, res, next) => {
+  runImport(req, res).catch(next);
+});
+
+/** The user's mapping { "<Strava type>": "sport:type" }; throws InputError for unknown pairs. */
+function mapFrom(body) {
   const map = new Map();
-  for (const [k, v] of Object.entries(req.body?.map && typeof req.body.map === 'object' ? req.body.map : {})) {
+  for (const [k, v] of Object.entries(body?.map && typeof body.map === 'object' ? body.map : {})) {
     const [sport, type] = String(v).split(':');
     const def = store.SPORTS.find((x) => x.key === sport);
-    if (!def || !def.types.some((x) => x.key === type)) return res.status(400).json({ error: `Unknown sport/type in map: ${v}` });
+    if (!def || !def.types.some((x) => x.key === type)) throw new store.InputError(`Unknown sport/type in map: ${v}`);
     map.set(k, { sport, type });
   }
+  return map;
+}
+
+async function runImport(req, res) {
+  if (!/^[0-9a-f]{24}$/.test(req.params.token)) return res.status(404).json({ error: 'Not found' });
+  const map = mapFrom(req.body); // before claiming: a bad request leaves the upload usable
+  const upload = tmpFile(req.user.id, req.params.token);
+  // claim the upload first: the token is single use, also when two imports race
+  const file = `${upload}.importing`;
+  try { fs.renameSync(upload, file); } catch { return res.status(404).json({ error: 'Upload expired', code: 'expired' }); }
+  const now = new Date();
+  fs.utimesSync(file, now, now); // the hourly cleanup goes by age: a long import starts its clock now
+  let exp;
+  try { exp = readStravaExport(file); } catch (e) { fs.rmSync(file, { force: true }); throw e; }
+  try {
+    await importActivities(req, res, exp, map);
+  } finally {
+    exp.close();
+    fs.rmSync(file, { force: true });
+  }
+}
+
+async function importActivities(req, res, { activities, readFile }, map) {
+  const skip = new Set(Array.isArray(req.body?.skip) ? req.body.skip.map(String) : []);
   const remap = req.body?.remap === true;
   /** Where an activity goes, or null to leave it out. Flights spotted by
       name win over their type unless "__flights__" is skipped. */
@@ -108,13 +172,16 @@ router.post('/:token', express.json(), (req, res) => {
   const tz = Number.isFinite(Number(req.body?.tz)) ? Number(req.body.tz) : 0;
   const userId = req.user.id;
   const done = new Set(db.prepare("SELECT external_id FROM activities WHERE user_id = ? AND external_id LIKE 'strava:%'").all(userId).map((r) => r.external_id));
-  const report = { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, alreadyImported: 0, remapped: 0, duplicates: 0, skipped: 0, errors: [] };
+  const report = { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, noGps: 0, alreadyImported: 0, remapped: 0, duplicates: 0, skipped: 0, errors: [] };
   const existingByExt = db.prepare("SELECT * FROM activities WHERE user_id = ? AND external_id = ?");
   const dayByDate = new Map();
   const findDay = db.prepare("SELECT id FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1");
   const sameTrack = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND start_time = ? AND activity_id IS NOT NULL LIMIT 1');
 
+  let n = 0;
   for (const a of [...activities].sort((x, y) => String(x.start).localeCompare(String(y.start)))) {
+    // a big export takes minutes: let other requests through now and then
+    if (++n % 25 === 0) await pause();
     const mapped = target(a);
     if (done.has(`strava:${a.id}`)) {
       report.alreadyImported++;
@@ -145,7 +212,10 @@ router.post('/:token', express.json(), (req, res) => {
       try {
         track = saveTrack(userId, path.basename(a.file), readFile(a.file), { tz, hint: `${a.type} ${a.name}` });
       } catch (e) {
-        if (report.errors.length < 30) report.errors.push(`${a.name || a.id} (${path.basename(a.file)}): ${e.message}`);
+        // indoor sessions (treadmill, strength …) have a file without positions:
+        // imported without a track, not an error
+        if (e.code === 'no_gps') report.noGps++;
+        else if (report.errors.length < 30) report.errors.push(`${a.name || a.id} (${path.basename(a.file)}): ${e.message}`);
       }
     }
     if (track?.start_time && sameTrack.get(userId, track.start_time)) {
@@ -170,7 +240,7 @@ router.post('/:token', express.json(), (req, res) => {
           report.daysCreated++;
         } else {
           const day = store.getDay(userId, dayId);
-          if (note && !(day.notes || '').includes(a.name)) {
+          if (note && !(day.notes || '').includes(note)) {
             db.prepare('UPDATE days SET notes = ? WHERE id = ?').run([day.notes, note].filter(Boolean).join('\n\n').slice(0, 5000), dayId);
           }
           if (!dayByDate.has(date)) report.daysAdded++;
@@ -189,13 +259,12 @@ router.post('/:token', express.json(), (req, res) => {
       })();
       report.imported++;
     } catch (e) {
-      if (track) { db.prepare('DELETE FROM tracks WHERE id = ? AND activity_id IS NULL').run(track.id); }
+      if (track && db.prepare('DELETE FROM tracks WHERE id = ? AND activity_id IS NULL').run(track.id).changes) store.deleteTrackFiles([track]);
       if (report.errors.length < 30) report.errors.push(`${a.name || a.id}: ${e.message}`);
     }
   }
-  fs.rmSync(file, { force: true });
   res.json(report);
-});
+}
 
 module.exports = router;
 module.exports.cleanupUploads = cleanupUploads;

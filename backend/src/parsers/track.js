@@ -45,6 +45,11 @@ function unpack(filename, buf) {
 
 const PARSERS = { fit: parseFit, gpx: parseGpx, igc: parseIgc, tcx: parseTcx };
 
+// Min/max by loop: Math.min(...arr) overflows the call stack for long
+// recordings (about 120k points, e.g. 1 s for more than a day and a half).
+const minOf = (arr) => arr.reduce((m, v) => (v < m ? v : m), Infinity);
+const maxOf = (arr) => arr.reduce((m, v) => (v > m ? v : m), -Infinity);
+
 /** Elevation changes with hysteresis, so GPS/barometer noise doesn't add up. */
 function climbs(eles, threshold) {
   let up = 0;
@@ -98,7 +103,12 @@ function processTrack(originalName, original, hint = '') {
   if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit, .gpx, .igc oder .tcx');
   const parsed = PARSERS[format](buf);
   const raw = parsed.points.filter((p) => p.lat !== null && p.lon !== null);
-  if (raw.length < 2) throw new Error('Die Datei enthält keine GPS-Punkte');
+  if (raw.length < 2) {
+    // e.g. a treadmill or strength session: the activity is fine, it just has no track
+    const e = new Error('Die Datei enthält keine GPS-Punkte');
+    e.code = 'no_gps';
+    throw e;
+  }
   raw.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
 
   // Cumulative distance (the device's own if it has one) and smoothed speed.
@@ -151,16 +161,16 @@ function processTrack(originalName, original, hint = '') {
     distance_m: Math.round(s.distance || deviceDist || dist),
     ascent_m: s.ascent ? Math.round(s.ascent) : (hasEle ? Math.round(c.up) : null),
     descent_m: s.descent ? Math.round(s.descent) : (hasEle ? Math.round(c.down) : null),
-    min_ele: validEle.length ? Math.round(Math.min(...validEle)) : null,
-    max_ele: validEle.length ? Math.round(Math.max(...validEle)) : null,
+    min_ele: validEle.length ? Math.round(minOf(validEle)) : null,
+    max_ele: validEle.length ? Math.round(maxOf(validEle)) : null,
     max_speed: s.maxSpeed && s.maxSpeed < 45 ? Math.round(s.maxSpeed * 10) / 10 : (maxSpeed ? Math.round(maxSpeed * 10) / 10 : null),
     avg_hr: s.avgHr || (hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : null),
-    max_hr: s.maxHr || (hrs.length ? Math.max(...hrs) : null),
+    max_hr: s.maxHr || (hrs.length ? maxOf(hrs) : null),
     calories: s.calories ? Math.round(s.calories) : null,
     climbs: lg.ups,
     runs: lg.downs,
-    min_temp: temps.length ? Math.min(...temps) : null,
-    max_temp: temps.length ? Math.max(...temps) : null,
+    min_temp: temps.length ? minOf(temps) : null,
+    max_temp: temps.length ? maxOf(temps) : null,
     start_lat: raw[0].lat,
     start_lon: raw[0].lon,
   };
@@ -228,7 +238,7 @@ function processTrack(originalName, original, hint = '') {
   const preview = points.filter((_, i) => i % pstep === 0 || i === points.length - 1).map((p) => [p[0], p[1]]);
   const lats = points.map((p) => p[0]);
   const lons = points.map((p) => p[1]);
-  const bbox = [Math.min(...lats), Math.min(...lons), Math.max(...lats), Math.max(...lons)];
+  const bbox = [minOf(lats), minOf(lons), maxOf(lats), maxOf(lons)];
 
   return { summary, points, preview, bbox, file: buf, filename };
 }

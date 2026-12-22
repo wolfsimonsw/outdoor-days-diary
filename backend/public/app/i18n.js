@@ -576,6 +576,7 @@ const EN = {
   '{n} schon importiert': '{n} already imported',
   '{n} Tracks gab es schon': '{n} tracks already existed',
   '{n} abgewählt': '{n} unticked',
+  '{n} ohne GPS (z. B. Indoor) – ohne Track importiert': '{n} without GPS (e.g. indoor) – imported without a track',
   '{n} Datei ließ sich nicht lesen (Aktivität ohne Track importiert):': '{n} file couldn\'t be read (activity imported without a track):',
   '{n} Dateien ließen sich nicht lesen (Aktivitäten ohne Track importiert):': '{n} files couldn\'t be read (activities imported without a track):',
   'Strava importiert': 'Strava imported',

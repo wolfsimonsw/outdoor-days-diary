@@ -6,39 +6,53 @@
 // its serial number and the caller decides what a column means.
 const zlib = require('zlib');
 
-function readZip(buf) {
+const fs = require('fs');
+
+/**
+ * Zip archive over a byte source { size, read(pos, len) -> Buffer }: only the
+ * central directory and the entries asked for are read, so an archive on
+ * disk (a Strava export can be a gigabyte) is never loaded as a whole.
+ */
+function zipFrom(src) {
   // End of central directory: signature 0x06054b50, within the last 64 KiB + 22.
+  const tailLen = Math.min(src.size, 65557);
+  const tailPos = src.size - tailLen;
+  const tail = src.read(tailPos, tailLen);
   let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  for (let i = tail.length - 22; i >= 0; i--) {
+    if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
   if (eocd < 0) throw new Error('Not a zip file (no end of central directory)');
-  const count = buf.readUInt16LE(eocd + 10);
-  let p = buf.readUInt32LE(eocd + 16);
+  const count = tail.readUInt16LE(eocd + 10);
+  const dirSize = tail.readUInt32LE(eocd + 12);
+  const dirPos = tail.readUInt32LE(eocd + 16);
   // ZIP64 (archives over 4 GB or 65535 entries) is not read: say so clearly.
-  if (count === 0xffff || p === 0xffffffff || (eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50)) {
+  if (count === 0xffff || dirPos === 0xffffffff || (eocd >= 20 && tail.readUInt32LE(eocd - 20) === 0x07064b50)) {
     throw new Error('ZIP64-Archiv wird nicht unterstützt – entpack es und pack nur activities.csv und den Ordner activities neu');
   }
+  if (dirPos + dirSize > src.size) throw new Error('Broken zip central directory');
+  const dir = src.read(dirPos, dirSize);
   const files = new Map();
+  let p = 0;
   for (let n = 0; n < count; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Broken zip central directory');
-    const method = buf.readUInt16LE(p + 10);
-    const compSize = buf.readUInt32LE(p + 20);
-    const nameLen = buf.readUInt16LE(p + 28);
-    const extraLen = buf.readUInt16LE(p + 30);
-    const commentLen = buf.readUInt16LE(p + 32);
-    const localOffset = buf.readUInt32LE(p + 42);
-    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    if (p + 46 > dir.length || dir.readUInt32LE(p) !== 0x02014b50) throw new Error('Broken zip central directory');
+    const method = dir.readUInt16LE(p + 10);
+    const compSize = dir.readUInt32LE(p + 20);
+    const nameLen = dir.readUInt16LE(p + 28);
+    const extraLen = dir.readUInt16LE(p + 30);
+    const commentLen = dir.readUInt16LE(p + 32);
+    const localOffset = dir.readUInt32LE(p + 42);
+    const name = dir.toString('utf8', p + 46, p + 46 + nameLen);
     files.set(name, { method, compSize, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
   const raw = (name) => {
     const f = files.get(name);
     if (!f) return null;
-    const lo = f.localOffset;
-    if (buf.readUInt32LE(lo) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
-    const start = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
-    const data = buf.subarray(start, start + f.compSize);
+    const head = src.read(f.localOffset, 30);
+    if (head.length < 30 || head.readUInt32LE(0) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
+    const data = src.read(f.localOffset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28), f.compSize);
+    if (data.length < f.compSize) throw new Error(`Broken zip entry ${name}`);
     if (f.method === 0) return data;
     if (f.method === 8) return zlib.inflateRawSync(data);
     throw new Error(`Unsupported zip compression ${f.method}`);
@@ -49,17 +63,41 @@ function readZip(buf) {
     /** The entry's bytes (Buffer), or null. */
     readBuffer: raw,
     read(name) {
-      const f = files.get(name);
-      if (!f) return null;
-      const lo = f.localOffset;
-      if (buf.readUInt32LE(lo) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
-      const start = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
-      const data = buf.subarray(start, start + f.compSize);
-      if (f.method === 0) return data.toString('utf8');
-      if (f.method === 8) return zlib.inflateRawSync(data).toString('utf8');
-      throw new Error(`Unsupported zip compression ${f.method}`);
+      const b = raw(name);
+      return b === null ? null : b.toString('utf8');
     },
+    close: src.close || (() => {}),
   };
+}
+
+/** A zip held in memory. */
+function readZip(buf) {
+  return zipFrom({ size: buf.length, read: (pos, len) => buf.subarray(pos, pos + len) });
+}
+
+/** A zip file on disk, read piece by piece; call close() when done. */
+function openZipFile(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const { size } = fs.fstatSync(fd);
+    return zipFrom({
+      size,
+      read(pos, len) {
+        const out = Buffer.allocUnsafe(Math.max(0, Math.min(len, size - pos)));
+        let got = 0;
+        while (got < out.length) {
+          const n = fs.readSync(fd, out, got, out.length - got, pos + got);
+          if (!n) break;
+          got += n;
+        }
+        return out.subarray(0, got);
+      },
+      close: () => fs.closeSync(fd),
+    });
+  } catch (e) {
+    fs.closeSync(fd);
+    throw e;
+  }
 }
 
 function unescapeXml(s) {
@@ -153,4 +191,4 @@ function readWorkbook(buf) {
   return sheets;
 }
 
-module.exports = { readWorkbook, readZip };
+module.exports = { readWorkbook, readZip, openZipFile };

@@ -256,3 +256,19 @@ test('sport guess from labels', () => {
   assert.strictEqual(g('hang_gliding'), 'paragliding:hanggliding');
   assert.strictEqual(g('Workout Gleitschirm Flug'), 'paragliding:flight');
 });
+
+test('a very long recording (more points than fit on the call stack)', () => {
+  const n = 150000; // 1 s for about 42 hours
+  const t0 = Date.UTC(2026, 5, 1);
+  const pts = [];
+  for (let i = 0; i < n; i++) pts.push(`<trkpt lat="${(47 + i * 1e-5).toFixed(6)}" lon="11.4"><ele>${1000 + (i % 500)}</ele><time>${new Date(t0 + i * 1000).toISOString()}</time></trkpt>`);
+  const r = processTrack('long.gpx', Buffer.from(`<?xml version="1.0"?><gpx><trk><trkseg>${pts.join('')}</trkseg></trk></gpx>`));
+  assert.strictEqual(r.points.length, 3000);
+  assert.strictEqual(r.summary.min_ele, 1000);
+  assert.strictEqual(r.summary.max_ele, 1499);
+  assert.ok(r.bbox[2] > 48.4);
+});
+
+test('a file without positions says so with a code', () => {
+  assert.throws(() => processTrack('indoor.gpx', Buffer.from('<?xml version="1.0"?><gpx><trk><trkseg></trkseg></trk></gpx>')), (e) => e.code === 'no_gps');
+});

@@ -11,7 +11,7 @@
 // - "Filename" may be empty (manual entries) or "#error#".
 // - Activity types are display names ("Alpine Ski", "Mountain Bike Ride");
 //   there is no paragliding type: such flights are found by their name.
-const { readZip } = require('./xlsx');
+const { readZip, openZipFile } = require('./xlsx');
 const { sportFromLabel } = require('./track');
 
 /** RFC 4180 CSV: quoted cells may hold commas, quotes ("") and line breaks. */
@@ -113,12 +113,23 @@ function mapStravaType(type, name = '') {
 }
 
 /**
- * Reads the export. Returns { activities, readFile(path) }; each activity:
+ * Reads the export: a Buffer, or the path of the ZIP on disk (then only
+ * activities.csv and the files asked for are read; call close() when done).
+ * Returns { activities, readFile(path), close() }; each activity:
  * { id, start (UTC ISO), name, type, description, elapsed_s, moving_s,
  *   distance_m, elevation_m, file, mapped: { sport, type } | null }.
  */
-function readStravaExport(buf) {
-  const zip = readZip(buf);
+function readStravaExport(input) {
+  const zip = Buffer.isBuffer(input) ? readZip(input) : openZipFile(input);
+  try {
+    return readActivities(zip);
+  } catch (e) {
+    zip.close();
+    throw e;
+  }
+}
+
+function readActivities(zip) {
   const csvName = zip.names().find((n) => /(^|\/)activities\.csv$/i.test(n));
   if (!csvName) throw new Error('Kein Strava-Export: activities.csv fehlt im ZIP');
   const prefix = csvName.slice(0, csvName.length - 'activities.csv'.length);
@@ -163,7 +174,7 @@ function readStravaExport(buf) {
       mapped: mapStravaType(type, name),
     });
   }
-  return { activities, readFile: (path) => zip.readBuffer(path) };
+  return { activities, readFile: (path) => zip.readBuffer(path), close: zip.close };
 }
 
 module.exports = { readStravaExport, parseCsv, parseStravaDate, mapStravaType, num };

@@ -48,7 +48,9 @@ an existing Ski Season Stats data folder is converted on first start.
     cycling, treadmill, indoor rowing, yoga & mobility, dance
   - **Other:** skating, ice skating, sledding, horse riding, golf, racket
     and team sports, motor sports, hunting & fishing, wheelchair,
-    triathlon & multisport Sport-specific fields include avalanche level,
+    triathlon & multisport
+
+  Sport-specific fields include avalanche level,
   pass and ticket price for skiing; launch, landing, glider, flights,
   airtime, max altitude and XC distance for paragliding; summit, route and
   grade for hiking and climbing. They are defined in one file
