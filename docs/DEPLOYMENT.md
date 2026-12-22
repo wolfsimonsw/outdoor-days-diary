@@ -188,6 +188,16 @@ the `uid=1000,gid=1000` options in `/etc/fstab`.
 
 ### Restore
 
+**On a fresh install (easiest):** start the stack with an empty data
+volume and open the app. The first screen offers **Restore backup** next to
+"Create account": pick the `.tar` (downloaded under Mehr → Backups). The app
+checks it, restores accounts, days and tracks, and converts an older
+version (also a Ski Season Stats backup); then you sign in with an account
+from the backup. This only works while no account exists, so it can never
+overwrite data. Uploads up to 20 GB (`RESTORE_MAX_BYTES` to change).
+
+**Into an existing installation, by hand:**
+
 1. Stop the stack in Portainer.
 2. Unpack an archive into the data volume. The snapshot becomes `app.db`,
    and the old WAL files must go:

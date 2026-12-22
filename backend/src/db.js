@@ -184,17 +184,25 @@ function migrateFromSkiSeasonStats() {
   return true;
 }
 
-if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
-db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
-
 // Types that moved to another sport (sports.js keys are stored). Each line
 // runs on every start and changes nothing once done.
 const MOVED_TYPES = [
   ['hiking', 'trail_run', 'running', 'trail'], // 0.4.0: running became a sport of its own
 ];
-for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
-  const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
-  if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);
-}
 
-module.exports = { db, DATA_DIR, TRACK_DIR };
+/**
+ * Brings the database to the current schema: on every start, and again
+ * after a backup was restored into it (restore.js) – the backup may be
+ * from an older version or from Ski Season Stats.
+ */
+function migrate() {
+  if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
+  db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
+  for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
+    const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
+    if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);
+  }
+}
+migrate();
+
+module.exports = { db, DATA_DIR, TRACK_DIR, migrate };

@@ -91,7 +91,8 @@ an existing Ski Season Stats data folder is converted on first start.
 - **Excel ski log import and template** (the Ski Season Stats workbook,
   one sheet per season), checked against the sheet's own totals.
 - **Accounts** (each with its own diary), CSV export (one row per
-  activity) and JSON export, and **built-in nightly backups**.
+  activity) and JSON export, and **built-in nightly backups**. On a fresh
+  install the first screen can restore a backup instead of starting empty.
 - **English and German**, dark and light mode, works on phones.
 - **Installable web app** on Android and iPhone (home-screen icon, full
   screen, last data readable offline). Android needs HTTPS for that –

@@ -29,8 +29,13 @@
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --snow: rgba(255, 255, 255, 0.85);
   --cat-blue: #338ced; --cat-aqua: #00a888; --cat-violet: #9887ef; --cat-yellow: #d28e05; --cat-magenta: #e24d8b;
-  --sport-ski: #338ced; --sport-paragliding: #9887ef; --sport-hiking: #4caf50; --sport-bike: #d28e05; --sport-climbing: #e24d8b; --sport-other: #8a94a3;
-  --sport-running: #f0703e; --sport-water: #22b5cc; --sport-fitness: #b5835a;
+  /* Sport colours, checked as a set (0.5.3): neighbours in sports.js order
+     (the stacking order) ≥ 15 OKLab ΔE apart for normal vision and ≥ 8
+     under simulated protan/deutan/tritan vision; every colour ≥ 3:1 against
+     the cards. Ski stays the resort blue, other stays gray. Change them only
+     as a set and re-run the check (see CLAUDE.md). */
+  --sport-ski: #338ced; --sport-paragliding: #8c46d3; --sport-hiking: #8eea6d; --sport-bike: #d1af5a; --sport-climbing: #ba3a88; --sport-other: #8a94a3;
+  --sport-running: #e76a5b; --sport-water: #4ccac3; --sport-fitness: #9c643a;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -57,8 +62,9 @@
     --shadow: 0 10px 30px rgba(20, 40, 70, 0.10);
     --snow: rgba(255, 255, 255, 0.95);
     --cat-blue: #257de0; --cat-aqua: #00b894; --cat-violet: #6a4ce2; --cat-yellow: #f2a600; --cat-magenta: #ee7fac;
-    --sport-ski: #257de0; --sport-paragliding: #6a4ce2; --sport-hiking: #2e9a3c; --sport-bike: #e09600; --sport-climbing: #e0558f; --sport-other: #6b7585;
-    --sport-running: #e25a26; --sport-water: #0e98b0; --sport-fitness: #9a6a42;
+    /* light: the same checks against white and the gray --surface-2 */
+    --sport-ski: #257de0; --sport-paragliding: #7429b7; --sport-hiking: #6b985b; --sport-bike: #bc7b06; --sport-climbing: #d644a4; --sport-other: #6b7585;
+    --sport-running: #c0362d; --sport-water: #005e73; --sport-fitness: #763a12;
   }
 }
 
@@ -677,3 +683,12 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .goal-preset { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--border); background: transparent; color: var(--text-2); border-radius: 999px; padding: 6px 12px 6px 9px; font-size: 13px; font-weight: 550; cursor: pointer; }
 .goal-preset svg { width: 15px; height: 15px; color: var(--c); flex: none; }
 .goal-preset:hover { color: var(--text); border-style: solid; border-color: color-mix(in srgb, var(--c) 55%, var(--border)); }
+
+/* first start: restore a backup instead of starting empty */
+.restore-start { margin-top: 18px; text-align: center; }
+.restore-start .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 12px; margin-bottom: 10px; }
+.restore-start .or::before, .restore-start .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.login-card .restore-start p { margin: 0 0 12px; }
+.restore-start .btn { cursor: pointer; }
+.restore-start .btn.disabled { pointer-events: none; opacity: 0.55; }
+.restore-status { margin-top: 10px; color: var(--text-2); }

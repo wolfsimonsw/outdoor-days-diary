@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
 const { createSession, requireAuth } = require('../auth');
+const { restoreUpload, RestoreError, isBusy } = require('../restore');
 
 const router = express.Router();
 
@@ -13,13 +14,24 @@ router.get('/status', (req, res) => res.json({ needsBootstrap: userCount() === 0
 // Only works while there is no account yet: creates the first (admin) account.
 router.post('/bootstrap', (req, res) => {
   const { username, password } = req.body || {};
-  if (userCount() > 0) return res.status(409).json({ error: 'Already set up' });
+  if (userCount() > 0 || isBusy()) return res.status(409).json({ error: 'Already set up' });
   const err = validate(username, password);
   if (err) return res.status(400).json({ error: err });
   const info = db
     .prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')")
     .run(username.trim(), bcrypt.hashSync(password, 10));
   res.json({ token: createSession(info.lastInsertRowid), user: { id: info.lastInsertRowid, username: username.trim(), role: 'admin' } });
+});
+
+// Fresh start only (no account yet): restore a backup archive instead of
+// starting empty (restore.js). Raw body = the .tar from Mehr → Backups.
+router.post('/restore', async (req, res, next) => {
+  try {
+    res.json(await restoreUpload(req));
+  } catch (e) {
+    if (!(e instanceof RestoreError)) return next(e);
+    res.status(e.code === 'not_fresh' || e.code === 'busy' ? 409 : 400).json({ error: e.message, code: e.code });
+  }
 });
 
 router.post('/login', (req, res) => {

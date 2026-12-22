@@ -62,6 +62,15 @@ function apiMessage(path, status, data) {
   if (code === 'self') return t('Du kannst dich nicht selbst löschen.');
   if (code === 'too_large') return t('Die Datei ist zu groß.');
   if (code === 'empty') return t('Die Datei ist leer.');
+  if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');
+  if (code === 'busy') return t('Es läuft schon eine Wiederherstellung.');
+  if (code === 'bad_backup') {
+    if (/no tar header/.test(detail)) return t('Das ist kein Backup-Archiv (.tar).');
+    if (/No backup\.db/.test(detail)) return t('Im Archiv fehlt backup.db – ist das ein Backup aus dieser App?');
+    if (/no accounts/.test(detail)) return t('Das Backup enthält keine Konten.');
+    if (/incomplete/.test(detail)) return t('Das Backup-Archiv ist unvollständig (abgeschnitten).');
+    return t('Die Datenbank im Backup ist beschädigt.');
+  }
   if (code === 'bad_file') {
     // parser messages are German (or English from the zip reader): translate the known ones
     const fit = /^FIT: Datensatz ohne Definition \(lokaler Typ (\d+)\) bei Byte (\d+)/.exec(detail);

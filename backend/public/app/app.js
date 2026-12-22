@@ -88,7 +88,14 @@ async function showLogin() {
       <label class="field"><span>${t('Passwort')}</span><input name="password" type="password" autocomplete="${needsBootstrap ? 'new-password' : 'current-password'}" required minlength="${needsBootstrap ? 8 : 1}"></label>
       <div class="error-text" id="login-error" hidden></div>
       <button class="btn primary" type="submit">${needsBootstrap ? t('Konto anlegen') : t('Anmelden')}</button>
-    </form></div></div>`;
+    </form>
+    ${needsBootstrap ? `<div class="restore-start">
+      <div class="or"><span>${t('oder')}</span></div>
+      <p class="small">${t('Du hast schon Daten? Spiel ein Backup ein (.tar aus Mehr → Backups) – statt leer anzufangen.')}</p>
+      <label class="btn" id="restore-pick">${icon('upload')}${t('Backup einspielen')}<input type="file" accept=".tar,application/x-tar" hidden></label>
+      <div class="restore-status small" id="restore-status" hidden></div>
+    </div>` : ''}</div></div>`;
+  if (needsBootstrap) wireRestore();
   root.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -102,6 +109,45 @@ async function showLogin() {
       await loadDays();
       startApp();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  });
+}
+
+/** Fresh start: upload a backup archive instead of creating the first account. */
+function wireRestore() {
+  const pick = document.getElementById('restore-pick');
+  const input = pick.querySelector('input');
+  const status = document.getElementById('restore-status');
+  const show = (html, error = false) => { status.hidden = false; status.className = `restore-status small${error ? ' error-text' : ''}`; status.innerHTML = html; };
+  input.addEventListener('change', () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    pick.classList.add('disabled');
+    // XMLHttpRequest for the upload progress (a backup can be gigabytes)
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/auth/restore');
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const pct = Math.round((e.loaded / e.total) * 100);
+      show(pct < 100 ? t('Lade hoch … {pct} %', { pct }) : t('Stelle wieder her …'));
+    };
+    xhr.onerror = () => { pick.classList.remove('disabled'); show(esc(t('Keine Verbindung zum Server.')), true); };
+    xhr.onload = () => {
+      pick.classList.remove('disabled');
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status !== 200) { show(esc(apiMessage('/api/auth/restore', xhr.status, data)), true); return; }
+      toast(t('Backup eingespielt'));
+      showLogin().then(() => {
+        const p = root.querySelector('.login-card p');
+        if (p) p.textContent = t('Backup eingespielt: {users}, {days}, {tracks}. Melde dich mit einem Konto aus dem Backup an.', {
+          users: tn(data.users, '{n} Konto', '{n} Konten'), days: tn(data.days, '{n} Tag', '{n} Tage'), tracks: tn(data.tracks, '{n} Track', '{n} Tracks'),
+        });
+      });
+    };
+    show(t('Lade hoch …'));
+    xhr.send(file);
   });
 }
 

@@ -20,6 +20,9 @@ backend/src/days-store.js     day + activity validation/normalisation, coordinat
                               from tracks, shared queries
 backend/src/places.js         hand-entered approximate coordinates of known places
 backend/src/xlsx-template.js  writes the empty import template (zip + XML by hand)
+backend/src/restore.js        restoring a backup tar on a fresh start (POST /api/auth/restore,
+                              only while no account exists): checks it, copies it into the
+                              live app.db with SQLite's backup API, then db.migrate()
 backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/);
                               routes/backups.js (admin, download tickets)
 backend/src/routes/crew.js    the user's saved crew (family/friends)
@@ -191,8 +194,11 @@ once a season.
   grid, legend for ≥ 2 series, tooltip on every mark (`data-tip`, one
   global handler in lib.js), "Tabelle" toggle on each chart. The category
   colours (`--cat-*`) were checked with the dataviz palette validator in
-  both modes – re-run it if they change. The `--sport-*` colours have not
-  been run through it yet.
+  both modes – re-run it if they change. The `--sport-*` colours were
+  chosen as a set (0.5.3) with `tools/check-palette.js`: neighbours in
+  sports.js order ≥ 15 apart for normal vision and ≥ 8 for colour-blind
+  vision, ≥ 3:1 against --surface (and --surface-2 in light mode). Change
+  them only as a set and re-run it.
 - Leaflet: a map needs a view before polylines are added (else
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make
