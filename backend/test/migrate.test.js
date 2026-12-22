@@ -25,7 +25,7 @@ process.env.DATA_DIR = dir;
       points TEXT NOT NULL, preview TEXT NOT NULL, bbox TEXT NOT NULL, start_time TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE INDEX tracks_day ON tracks(day_id);
     CREATE INDEX tracks_user ON tracks(user_id);
-    INSERT INTO users (username, password_hash) VALUES ('simon', 'x');
+    INSERT INTO users (username, password_hash) VALUES ('tester', 'x');
     INSERT INTO days (user_id, season, date, date_precision, type, location, avy, vertical_m) VALUES (1, '2025/26', '2026-01-10', 'day', 'tour', 'Kühtai', '3', 1100);
     INSERT INTO days (user_id, season, date, date_precision, type, location, pass, ticket_price) VALUES (1, '2018/19', NULL, 'none', 'resort', 'Ischgl', 'FTT', '62€');
     INSERT INTO tracks (user_id, day_id, filename, format, summary, points, preview, bbox) VALUES (1, 1, 'a.fit', 'fit', '{}', '[]', '[]', '[0,0,0,0]');
