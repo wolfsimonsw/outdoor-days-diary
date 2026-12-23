@@ -192,7 +192,11 @@ once a season.
   tours of the chosen season with the tour fields of sports.js (summit,
   outcome/turn_reason, aspect_up/down, avy, avy_problems, alarm); linked
   from the Skisaison head and Mehr, highlights Skisaison (Mehr when that
-  tab is off). `multi` fields render as a dropdown of checkboxes
+  tab is off). Filters, sort and the selection live in `TB` (kept while
+  the app is open); "Mehrere bearbeiten" selects tours, "Werte setzen"
+  (`bulkDialog`) sends only the ticked fields to `POST /api/days/
+  bulk-details` (`bulkSetDetails`: one transaction, every field must
+  belong to each activity's sport/type, empty = clear). `multi` fields render as a dropdown of checkboxes
   (`multiPick`), `showIf` fields are hidden unless the other field matches.
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Duplicates are found in the browser

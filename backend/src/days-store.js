@@ -357,8 +357,37 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   return keep.day_id;
 });
 
+/**
+ * Bulk edit (Tourenbuch): sets the given detail fields on every listed
+ * activity of the user, all or nothing. `set` = { field: value }; an empty
+ * value ('' / null / []) clears the field. Every field must be one of the
+ * activity's sport and type, else nothing changes. Returns the count.
+ */
+const bulkSetDetails = db.transaction((userId, ids, set) => {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
+  if (!set || typeof set !== 'object' || Array.isArray(set) || !Object.keys(set).length) throw new InputError('details must name at least one field');
+  const unique = [...new Set(ids.map(Number))];
+  const touched = new Set();
+  for (const id of unique) {
+    const a = getActivity(userId, id);
+    if (!a) throw new InputError(`Activity ${id} not found`);
+    const fields = sportOf(a.sport).fields.filter((f) => !f.types || f.types.includes(a.type)).map((f) => f.key);
+    const bad = Object.keys(set).find((k) => !fields.includes(k));
+    if (bad) throw new InputError(`${bad} is no field of ${a.sport}/${a.type}`);
+    const details = JSON.parse(a.details || '{}');
+    for (const [k, v] of Object.entries(set)) {
+      if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete details[k];
+      else details[k] = v;
+    }
+    updateActivity(a.id, normalizeActivity({ details }, { ...a, details: {} }));
+    touched.add(a.day_id);
+  }
+  for (const d of touched) touchDay(d);
+  return unique.length;
+});
+
 module.exports = {
-  mergeDays, mergeActivities,
+  mergeDays, mergeActivities, bulkSetDetails,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,

@@ -7,6 +7,8 @@
 //                              of an existing activity updates it, one without id is added,
 //                              existing ones left out are deleted (with their tracks)
 //   DELETE /api/days/:id
+//   POST   /api/days/bulk-details        { activities: [ids], details: { field: value } } – the
+//                                         same detail values on many activities ('' clears)
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one
 const express = require('express');
@@ -74,6 +76,16 @@ router.put('/:id', (req, res) => {
   if (day.coord_source !== 'manual') store.pinDayToTrack(existing.id);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, existing.id);
   res.json(store.dayWithActivities(store.getDay(req.user.id, existing.id)));
+});
+
+// Bulk edit (Tourenbuch).
+router.post('/bulk-details', (req, res) => {
+  try {
+    res.json({ updated: store.bulkSetDetails(req.user.id, req.body?.activities, req.body?.details) });
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
 });
 
 // Duplicates (Mehr → Duplikate). Answers with the kept day.

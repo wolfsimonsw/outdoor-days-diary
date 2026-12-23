@@ -68,6 +68,9 @@ an existing Ski Season Stats data folder is converted on first start.
   reached or turned back (and why), aspect of ascent and descent, avalanche
   danger level and problems, and warning signs; summit list, search and
   season filter. Open it from the Ski season tab or under More.
+  Filters (reached / turned back, danger level, aspect, incomplete), sort
+  by date or vertical, tours by aspect and by danger level, CSV export, and
+  **bulk edit**: select tours and set any tour field on all of them at once.
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
   or a Strava day shifted by one. Merge them with one click – tracks,

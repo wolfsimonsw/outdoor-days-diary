@@ -30,3 +30,26 @@ test('unknown choices are refused, resort days get no tour fields', () => {
   const resort = store.normalizeActivity({ sport: 'ski', type: 'resort', details: { summit: 'X', avy_problems: 'wet', pass: 'FTT' } }).details;
   assert.deepStrictEqual(resort, { pass: 'FTT' });
 });
+
+test('bulk edit: chosen fields on many tours, all or nothing', () => {
+  const { db } = require('../src/db');
+  const uid = db.prepare("INSERT INTO users (username, password_hash) VALUES ('bulk', 'x')").run().lastInsertRowid;
+  const mk = (type, details) => {
+    const day = store.createDay(uid, store.normalizeDay({ date: '2026-03-01' }), [store.normalizeActivity({ sport: 'ski', type, details })]);
+    return db.prepare('SELECT id FROM activities WHERE day_id = ?').get(day).id;
+  };
+  const a = mk('tour', { summit: 'Pirchkogel', avy: '3', alarm: 'none' });
+  const b = mk('splitboard', { summit: 'Zischgeles' });
+  const resort = mk('resort', { pass: 'FTT' });
+  const det = (id) => JSON.parse(db.prepare('SELECT details FROM activities WHERE id = ?').get(id).details);
+
+  assert.strictEqual(store.bulkSetDetails(uid, [a, b], { aspect_up: 'NE', avy_problems: ['persistent', 'wind_slab'], alarm: '' }), 2);
+  assert.deepStrictEqual(det(a), { summit: 'Pirchkogel', aspect_up: 'NE', avy: '3', avy_problems: 'wind_slab,persistent' });
+  assert.deepStrictEqual(det(b), { summit: 'Zischgeles', aspect_up: 'NE', avy_problems: 'wind_slab,persistent' });
+
+  // a resort day has no tour fields, a bad value is refused: nothing changes
+  assert.throws(() => store.bulkSetDetails(uid, [a, resort], { aspect_up: 'S' }), /aspect_up is no field of ski\/resort/);
+  assert.throws(() => store.bulkSetDetails(uid, [a, b], { aspect_up: 'S', avy: '9' }), /avy must be one of/);
+  assert.strictEqual(det(a).aspect_up, 'NE');
+  assert.throws(() => store.bulkSetDetails(uid + 1, [a], { avy: '2' }), /not found/);
+});
