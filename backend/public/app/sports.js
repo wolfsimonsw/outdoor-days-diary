@@ -11,7 +11,10 @@
    vertical, distance, duration) are columns; a sport's own fields live in
    its `details` JSON. A field with `types` only applies to those types.
    Field kinds: text (max length), int (min..max), num (min..max, one
-   decimal), select (options). Labels are { de, en }.
+   decimal), select (options), multi (several of options, stored as
+   "a,b" in options order). optionLabels: { option: { de, en } } for the
+   shown text; showIf: { field: value } hides a field in the form unless
+   the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
    thermals), so it does not count as vertical; summit = the day's pin goes
    on the track's highest point.
@@ -21,7 +24,11 @@
   const SPORTS = factory();
   if (typeof module === 'object' && module.exports) module.exports = SPORTS;
   else root.SPORTS = SPORTS;
-}(typeof self !== 'undefined' ? self : this, () => [
+}(typeof self !== 'undefined' ? self : this, () => {
+  const TOURS = ['tour', 'splitboard'];
+  const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const ASPECT_LABELS = { N: { de: 'N', en: 'N' }, NE: { de: 'NO', en: 'NE' }, E: { de: 'O', en: 'E' }, SE: { de: 'SO', en: 'SE' }, S: { de: 'S', en: 'S' }, SW: { de: 'SW', en: 'SW' }, W: { de: 'W', en: 'W' }, NW: { de: 'NW', en: 'NW' } };
+  return [
   {
     key: 'ski',
     label: { de: 'Ski & Snowboard', en: 'Skiing & snowboarding' },
@@ -39,7 +46,18 @@
       { key: 'rollerski', label: { de: 'Rollski', en: 'Roller skiing' }, color: '--sport-other', icon: 'skier' },
     ],
     fields: [
+      // Tourenbuch (tours and splitboard tours; #/tourbook lists them)
+      { key: 'summit', kind: 'text', max: 200, types: TOURS, label: { de: 'Gipfel / Ziel', en: 'Summit / goal' } },
+      { key: 'outcome', kind: 'select', options: ['summit', 'turned'], types: TOURS, label: { de: 'Ziel erreicht?', en: 'Goal reached?' },
+        optionLabels: { summit: { de: 'Ziel erreicht', en: 'Reached' }, turned: { de: 'Umgekehrt', en: 'Turned back' } } },
+      { key: 'turn_reason', kind: 'text', max: 200, types: TOURS, showIf: { outcome: 'turned' }, label: { de: 'Umkehrgrund', en: 'Why turned back' }, placeholder: { de: 'Lawinengefahr, Wetter, Zeit …', en: 'Avalanche danger, weather, time …' } },
+      { key: 'aspect_up', kind: 'select', options: ASPECTS, optionLabels: ASPECT_LABELS, types: TOURS, label: { de: 'Exposition Aufstieg', en: 'Aspect (ascent)' } },
+      { key: 'aspect_down', kind: 'select', options: ASPECTS, optionLabels: ASPECT_LABELS, types: TOURS, label: { de: 'Exposition Abfahrt', en: 'Aspect (descent)' } },
       { key: 'avy', kind: 'select', options: ['1', '2', '3', '4', '5'], types: ['tour', 'splitboard'], label: { de: 'Lawinenwarnstufe', en: 'Avalanche danger level' } },
+      { key: 'avy_problems', kind: 'multi', options: ['new_snow', 'wind_slab', 'persistent', 'wet', 'gliding'], types: TOURS, label: { de: 'Lawinenprobleme', en: 'Avalanche problems' },
+        optionLabels: { new_snow: { de: 'Neuschnee', en: 'New snow' }, wind_slab: { de: 'Triebschnee', en: 'Wind slab' }, persistent: { de: 'Altschnee', en: 'Persistent weak layers' }, wet: { de: 'Nassschnee', en: 'Wet snow' }, gliding: { de: 'Gleitschnee', en: 'Gliding snow' } } },
+      { key: 'alarm', kind: 'multi', options: ['none', 'whumpf', 'cracks', 'avalanches', 'drifting', 'warming'], types: TOURS, label: { de: 'Alarmzeichen', en: 'Warning signs' },
+        optionLabels: { none: { de: 'Keine bemerkt', en: 'None noticed' }, whumpf: { de: 'Wumm-Geräusche', en: 'Whumpfing' }, cracks: { de: 'Risse', en: 'Shooting cracks' }, avalanches: { de: 'Frische Lawinen', en: 'Recent avalanches' }, drifting: { de: 'Starke Verfrachtung', en: 'Heavy wind loading' }, warming: { de: 'Starke Erwärmung', en: 'Rapid warming' } } },
       { key: 'pass', kind: 'text', max: 200, types: ['resort', 'snowboard'], label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Tageskarte …', en: 'FTT, day ticket …' } },
       { key: 'ticket_price', kind: 'text', max: 100, types: ['resort', 'snowboard'], label: { de: 'Preis', en: 'Price' }, placeholder: { de: 'z. B. 62€', en: 'e.g. 62€' } },
     ],
@@ -204,4 +222,5 @@
     ],
     fields: [],
   },
-]));
+];
+}));

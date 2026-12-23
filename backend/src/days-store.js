@@ -142,6 +142,12 @@ function normalizeActivity(body, existing = null) {
       val = text(v, 20);
       // older logs hold e.g. "2/3" for the avalanche level: kept when it came that way
       if (val !== null && !f.options.includes(val) && !/^[1-5]\/[1-5]$/.test(val)) throw new InputError(`${f.key} must be one of ${f.options.join(', ')}`);
+    } else if (f.kind === 'multi') {
+      const list = Array.isArray(v) ? v : String(v ?? '').split(',');
+      const picked = list.map((x) => String(x).trim()).filter(Boolean);
+      const bad = picked.find((x) => !f.options.includes(x));
+      if (bad) throw new InputError(`${f.key} must be from ${f.options.join(', ')}`);
+      val = picked.length ? f.options.filter((o) => picked.includes(o)).join(',') : null;
     } else val = text(v, f.max || 200);
     if (val !== null) details[f.key] = val;
   }

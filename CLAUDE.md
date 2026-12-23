@@ -188,6 +188,12 @@ once a season.
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
 - Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
+  Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
+  tours of the chosen season with the tour fields of sports.js (summit,
+  outcome/turn_reason, aspect_up/down, avy, avy_problems, alarm); linked
+  from the Skisaison head and Mehr, highlights Skisaison (Mehr when that
+  tab is off). `multi` fields render as a dropdown of checkboxes
+  (`multiPick`), `showIf` fields are hidden unless the other field matches.
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Duplicates are found in the browser
   (`findDuplicates()`: days of one date; one sport twice on a day; same

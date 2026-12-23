@@ -244,13 +244,14 @@ function renderView(view) {
   runCleanup();
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
-  const tab = view === 'import' || view === 'duplicates' ? 'settings' : view; // pages of Mehr
+  // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
+  const tab = view === 'import' || view === 'duplicates' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, settings: viewSettings }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, settings: viewSettings }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -280,7 +281,7 @@ function wireBars(el) {
 }
 /** Page head: title, then sport chips and period chips (only seasons on the ski tab). */
 function pageHead(title, { ski = false } = {}) {
-  return `<div class="page-head"><h1>${title}</h1><div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
+  return `<div class="page-head"><h1>${title}</h1>${ski ? `<a class="btn sm" href="#/tourbook">${icon('peak')}${t('Tourenbuch')}</a>` : ''}<div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
 }
 
 /* ---------------- overview ---------------- */
@@ -542,14 +543,16 @@ function versionText() {
 
 /* ---------------- day list ---------------- */
 /** d = a projected day (see project()); its row shows the activities of the view. */
-function dayRowHtml(d) {
-  const vague = d.date_precision !== 'day';
+/** The date square of a row; { year: true } shows the year instead of the weekday. */
+function dateBoxHtml(d, { year = false } = {}) {
   const dt = d.date ? parseYMD(d.date) : null;
-  const dateBox = !d.date
-    ? `<div class="datebox vague"><div class="d">?</div><div class="w">${t('ohne')}</div></div>`
-    : vague
-      ? `<div class="datebox vague"><div class="d">${MONTHS_SHORT[dt.getMonth()]}</div><div class="w">${d.day_count > 1 ? tn(d.day_count, '{n} Tag', '{n} Tage') : dt.getFullYear()}</div></div>`
-      : `<div class="datebox"><div class="d">${dt.getDate()}</div><div class="w">${WEEKDAYS_MIN[dt.getDay()]} · ${MONTHS_SHORT[dt.getMonth()]}</div></div>`;
+  if (!d.date) return `<div class="datebox vague"><div class="d">?</div><div class="w">${t('ohne')}</div></div>`;
+  if (d.date_precision !== 'day') return `<div class="datebox vague"><div class="d">${MONTHS_SHORT[dt.getMonth()]}</div><div class="w">${d.day_count > 1 ? tn(d.day_count, '{n} Tag', '{n} Tage') : dt.getFullYear()}</div></div>`;
+  return `<div class="datebox"><div class="d">${dt.getDate()}</div><div class="w">${year ? `${MONTHS_SHORT[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}` : `${WEEKDAYS_MIN[dt.getDay()]} · ${MONTHS_SHORT[dt.getMonth()]}`}</div></div>`;
+}
+
+function dayRowHtml(d) {
+  const dateBox = dateBoxHtml(d);
   const meta = [];
   if (d.conditions) meta.push(`<span>${icon('snow')}${esc(d.conditions)}</span>`);
   if (d.weather) meta.push(`<span>${icon(weatherCategory(d.weather)?.key === 'sun' ? 'sun' : 'cloud')}${esc(d.weather)}</span>`);
@@ -663,6 +666,8 @@ function closeDrawer(silent = false) {
   document.body.style.overflow = '';
   if (!silent && location.hash.startsWith('#/day/')) history.replaceState(null, '', `#/${App.view || 'days'}`);
 }
+// an open multi-choice dropdown closes on a click elsewhere
+document.addEventListener('click', (e) => { document.querySelectorAll('.multipick[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && App.drawer && !document.querySelector('.overlay.center')) requestClose(); });
 
 /* ---------------- day detail ---------------- */
@@ -672,7 +677,18 @@ function detailText(a, f) {
   if (v == null || v === '') return '';
   if (f.key === 'pass' && v === 'FTT') return 'Freizeitticket Tirol';
   if (f.kind === 'num') return fmt1(v).replace(/[.,]0$/, '');
+  if (f.kind === 'multi') return String(v).split(',').map((o) => optionLabel(f, o)).join(', ');
+  if (f.kind === 'select') return optionLabel(f, String(v));
   return String(v);
+}
+/** The shown text of a select/multi option (sports.js optionLabels). */
+const optionLabel = (f, o) => (f.optionLabels?.[o] ? L10N(f.optionLabels[o]) : o);
+/** A multi-choice field as a dropdown of checkboxes (form). */
+function multiPick(f, value) {
+  const on = new Set(String(value || '').split(',').filter(Boolean));
+  const summary = () => (on.size ? f.options.filter((o) => on.has(o)).map((o) => esc(optionLabel(f, o))).join(', ') : '–');
+  return `<details class="multipick" data-multi="${f.key}"><summary><span>${summary()}</span></summary>
+    <div class="multipick-menu">${f.options.map((o) => `<label class="check"><input type="checkbox" value="${esc(o)}" ${on.has(o) ? 'checked' : ''}>${esc(optionLabel(f, o))}</label>`).join('')}</div></details>`;
 }
 
 function activityStats(a) {
@@ -952,8 +968,9 @@ function openForm(existing, preset = {}) {
     if (f.kind === 'select') {
       const opts = ['', ...f.options];
       if (v && !opts.includes(String(v))) opts.push(String(v)); // e.g. "2/3" from an old log
-      return `<select data-d="${f.key}">${opts.map((o) => `<option value="${esc(o)}" ${o === String(v) ? 'selected' : ''}>${o ? esc(o) : '–'}</option>`).join('')}</select>`;
+      return `<select data-d="${f.key}">${opts.map((o) => `<option value="${esc(o)}" ${o === String(v) ? 'selected' : ''}>${o ? esc(optionLabel(f, o)) : '–'}</option>`).join('')}</select>`;
     }
+    if (f.kind === 'multi') return multiPick(f, v);
     if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
     const list = ['pass', 'launch', 'landing', 'glider', 'summit'].includes(f.key) ? ` list="dl-${f.key}"` : '';
     return `<input data-d="${f.key}" maxlength="${f.max || 200}" value="${esc(v)}"${list}${ph}>`;
@@ -975,7 +992,13 @@ function openForm(existing, preset = {}) {
         <label class="field"><span>${isAssisted(a) ? t('Höhenmeter (optional)') : t('Höhenmeter (Aufstieg)')}</span><input data-k="vertical_m" type="number" min="0" max="20000" step="1" inputmode="numeric" value="${esc(a.vertical_m)}"></label>
         <label class="field"><span>${t('Distanz (km)')}</span><input data-k="distance_km" type="number" min="0" max="2000" step="0.1" inputmode="decimal" value="${esc(a.distance_km)}"></label>
         <label class="field"><span>${t('Dauer (h:mm)')}</span><input data-k="duration" value="${esc(a.duration)}" placeholder="2:30"></label>
-        ${fields.map((f) => `<label class="field"><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</label>`).join('')}
+        ${fields.map((f) => {
+          // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
+          const tag = f.kind === 'multi' ? 'div' : 'label';
+          const [ifKey, ifVal] = Object.entries(f.showIf || {})[0] || [];
+          const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}` : '';
+          return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</${tag}>`;
+        }).join('')}
       </div>
       ${a.trackCount ? `<div class="hint">${icon('route')} ${tn(a.trackCount, '{n} GPS-Track – Höhenmeter, Distanz und Dauer kommen aus dem Track, wenn du sie leer lässt', '{n} GPS-Tracks – Höhenmeter, Distanz und Dauer kommen aus den Tracks, wenn du sie leer lässt')}</div>` : ''}
     </div>`;
@@ -986,6 +1009,7 @@ function openForm(existing, preset = {}) {
       const a = acts[Number(card.dataset.i)];
       card.querySelectorAll('[data-k]').forEach((inp) => { if (inp.dataset.k !== 'sport') a[inp.dataset.k] = inp.value; });
       card.querySelectorAll('[data-d]').forEach((inp) => { a.details[inp.dataset.d] = inp.value; });
+      card.querySelectorAll('[data-multi]').forEach((m) => { a.details[m.dataset.multi] = [...m.querySelectorAll('input:checked')].map((x) => x.value).join(','); });
     });
   };
   const drawActs = () => { actsEl.innerHTML = acts.map(actCard).join(''); sync(); };
@@ -1013,7 +1037,22 @@ function openForm(existing, preset = {}) {
 
   actsEl.addEventListener('change', (e) => {
     const card = e.target.closest('.act-card');
-    if (!card || e.target.dataset.k !== 'sport') return;
+    if (!card) return;
+    const multi = e.target.closest('[data-multi]');
+    if (multi) {
+      const boxes = [...multi.querySelectorAll('input')];
+      // "Keine bemerkt" and a sign exclude each other
+      if (e.target.checked && e.target.value === 'none') boxes.forEach((b) => { if (b !== e.target) b.checked = false; });
+      else if (e.target.checked) boxes.forEach((b) => { if (b.value === 'none') b.checked = false; });
+      const picked = boxes.filter((b) => b.checked).map((b) => b.parentElement.textContent.trim());
+      multi.querySelector('summary span').textContent = picked.length ? picked.join(', ') : '–';
+      return;
+    }
+    if (e.target.dataset.d) {
+      card.querySelectorAll(`[data-showif="${e.target.dataset.d}"]`).forEach((x) => { x.hidden = e.target.value !== x.dataset.showval; });
+      return;
+    }
+    if (e.target.dataset.k !== 'sport') return;
     collect();
     const a = acts[Number(card.dataset.i)];
     a.sport = e.target.value;
@@ -1510,6 +1549,100 @@ function mountBackups(box) {
   load();
 }
 
+/* ---------------- Tourenbuch: every ski tour and splitboard tour ---------------- */
+const TOUR_TYPES = ['tour', 'splitboard'];
+const skiField = (key) => sportDef('ski').fields.find((f) => f.key === key);
+
+function viewTourbook(main) {
+  const kind = 'season';
+  const period = activePeriod(kind, 'ski');
+  const tours = inPeriod(sportDays('ski'), period, kind)
+    .flatMap((d) => d.activities.filter((a) => a.sport === 'ski' && TOUR_TYPES.includes(a.type)).map((a) => ({ d, a })))
+    .sort((x, y) => ((y.d.date || '') > (x.d.date || '') ? 1 : (y.d.date || '') < (x.d.date || '') ? -1 : y.a.position - x.a.position));
+  const goal = ({ d, a }) => a.details?.summit || d.location || t('Ohne Ort');
+  const vert = (a) => a.vertical_m || a.tracks.reduce((s, x) => s + (x.ascent_m || 0), 0) || 0;
+  let q = '';
+
+  const reached = tours.filter((x) => x.a.details?.outcome === 'summit').length;
+  const turned = tours.filter((x) => x.a.details?.outcome === 'turned').length;
+  const summits = new Map();
+  for (const x of tours) {
+    const k = goal(x).trim();
+    const e = summits.get(k.toLowerCase()) || { name: k, n: 0, last: x };
+    e.n += 1;
+    summits.set(k.toLowerCase(), e);
+  }
+  const top = [...summits.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  const totalVert = tours.reduce((s, x) => s + vert(x.a), 0);
+  const alarms = tours.filter((x) => (x.a.details?.alarm || '').split(',').some((v) => v && v !== 'none')).length;
+
+  const row = ({ d, a }) => {
+    const det = a.details || {};
+    const txt = (key) => detailText(a, skiField(key));
+    const aspects = [det.aspect_up && `↗ ${txt('aspect_up')}`, det.aspect_down && `↘ ${txt('aspect_down')}`].filter(Boolean).join(' · ');
+    const meta = [
+      d.location && det.summit && d.location.trim().toLowerCase() !== det.summit.trim().toLowerCase() ? `<span>${icon('pin')}${esc(d.location)}</span>` : '',
+      aspects ? `<span title="${t('Exposition Aufstieg / Abfahrt')}">${icon('crosshair')}${esc(aspects)}</span>` : '',
+      a.duration_s ? `<span>${icon('clock')}${fmtDuration(a.duration_s)}</span>` : '',
+      a.conditions ? `<span>${icon('snow')}${esc(a.conditions)}</span>` : '',
+      d.squad ? `<span>${icon('users')}${esc(d.squad)}</span>` : '',
+    ].filter(Boolean);
+    const safety = [
+      det.avy ? `<span class="badge neutral" title="${t('Lawinenwarnstufe')}">⚠ ${esc(det.avy)}</span>` : '',
+      det.avy_problems ? `<span class="small muted">${esc(txt('avy_problems'))}</span>` : '',
+      det.alarm ? (det.alarm === 'none' ? `<span class="small muted">${t('Alarmzeichen')}: ${esc(txt('alarm'))}</span>` : `<span class="badge warn">${t('Alarmzeichen')}: ${esc(txt('alarm'))}</span>`) : '',
+    ].filter(Boolean);
+    const outcome = det.outcome === 'summit' ? `<span class="badge ok">${t('Ziel erreicht')}</span>`
+      : det.outcome === 'turned' ? `<span class="badge turned" title="${esc(det.turn_reason || '')}">${t('Umgekehrt')}${det.turn_reason ? ` – ${esc(det.turn_reason)}` : ''}</span>` : '';
+    const v = vert(a);
+    return `<div class="dayrow tourrow" style="--c:${actColor(a)}" data-day="${d.id}" tabindex="0" role="button">
+      ${dateBoxHtml(d, { year: period === 'all' })}
+      <div style="min-width:0">
+        <div class="title"><span class="loc">${esc(goal({ d, a }))}</span>${a.type === 'splitboard' ? `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>` : ''}${outcome}${d.rating ? `<span class="stars">${'★'.repeat(d.rating)}</span>` : ''}</div>
+        ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
+        ${safety.length ? `<div class="meta tour-safety">${safety.join('')}</div>` : ''}
+      </div>
+      <div class="right">${v ? `<div class="vert">${fmtInt(v)} <small>${t('hm')}</small></div>` : ''}${a.tracks.length ? `<div class="icons"><span title="${t('GPS-Track')}" class="has">${icon('route')}</span></div>` : ''}</div>
+    </div>`;
+  };
+  const hay = ({ d, a }) => [goal({ d, a }), d.location, d.squad, a.conditions, d.notes, a.details?.turn_reason].filter(Boolean).join(' ').toLowerCase();
+
+  main.innerHTML = `
+    <div class="page-head"><h1>${t('Tourenbuch')}</h1><div class="spacer"></div><div class="bars">${periodBar({ sport: 'ski' })}</div></div>
+    ${tours.length ? `
+    <section class="tiles tiles-4">
+      ${tile('mountain', t('Touren'), fmtInt(tours.length), period === 'all' ? t('alle Saisons') : t('Saison {season}', { season: period }))}
+      ${tile('up', t('Höhenmeter'), fmtInt(totalVert), tours.length ? t('Ø {vert} hm pro Tour', { vert: fmtInt(totalVert / tours.length) }) : '')}
+      ${tile('peak', t('Ziel erreicht / umgekehrt'), `${fmtInt(reached)} / ${fmtInt(turned)}`, reached + turned < tours.length ? tn(tours.length - reached - turned, '{n} Tour ohne Angabe', '{n} Touren ohne Angabe') : t('alle Touren eingetragen'))}
+      ${tile('pin', t('Verschiedene Ziele'), fmtInt(summits.size), alarms ? tn(alarms, '{n} Tour mit Alarmzeichen', '{n} Touren mit Alarmzeichen') : t('keine Alarmzeichen eingetragen'))}
+    </section>
+    <section class="card">
+      <div class="card-head"><div><h2>${t('Gipfel & Ziele')}</h2><div class="card-sub">${t('Wie oft du wo warst – antippen zum Filtern')}</div></div></div>
+      <div class="summit-chips">${top.map((s) => `<button class="chip" data-q="${esc(s.name)}">${esc(s.name)}${s.n > 1 ? ` <b>${s.n}×</b>` : ''}</button>`).join('')}</div>
+    </section>
+    <div class="filters tour-filters"><label class="search">${icon('search')}<input id="tq" type="search" placeholder="${t('Suche nach Gipfel, Ort, Crew, Bedingungen …')}"></label></div>
+    <div class="daylist" id="tours"></div>`
+    : `<div class="card empty-state"><h2>${t('Noch keine Skitouren')}</h2><p>${t('Trag einen Tag mit einer Skitour oder Splitboardtour ein – Gipfel, Exposition, Lawinenlage und Alarmzeichen landen dann hier.')}</p></div>`}`;
+  wireBars(main);
+  if (!tours.length) return;
+  const list = main.querySelector('#tours');
+  const draw = () => {
+    const shown = q ? tours.filter((x) => hay(x).includes(q)) : tours;
+    list.innerHTML = shown.length ? shown.map(row).join('') : `<p class="muted">${t('Keine Tour passt zur Suche.')}</p>`;
+    wireDayRows(list);
+  };
+  const input = main.querySelector('#tq');
+  input.addEventListener('input', () => { q = input.value.trim().toLowerCase(); draw(); });
+  main.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+    const same = input.value === b.dataset.q;
+    input.value = same ? '' : b.dataset.q;
+    q = input.value.trim().toLowerCase();
+    main.querySelectorAll('[data-q]').forEach((c) => c.classList.toggle('active', !same && c === b));
+    draw();
+  }));
+  draw();
+}
+
 /* ---------------- duplicates (a page of Mehr) ---------------- */
 const DUP_IGNORE_KEY = 'odd_dup_ignore';
 const dupIgnored = () => new Set(JSON.parse(localStorage.getItem(DUP_IGNORE_KEY) || '[]'));
@@ -1622,6 +1755,9 @@ function viewSettings(main) {
     <div class="settings grid">
       <section class="card">
         <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, dein Strava-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Tourenbuch')}</h2><div class="card-sub">${t('Alle Skitouren mit Gipfel, Exposition, Lawinenlage und Alarmzeichen')}</div></div><div class="spacer"></div><a class="btn" href="#/tourbook">${icon('peak')}${t('Tourenbuch öffnen')}</a></div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Duplikate')}</h2><div class="card-sub">${t('Doppelt Eingetragenes finden und zusammenführen – z. B. selbst eingetragen und von Strava importiert')}</div></div><div class="spacer"></div><a class="btn" href="#/duplicates">${icon('list')}${t('Duplikate suchen')}</a></div>
@@ -1803,7 +1939,7 @@ function exportCsv() {
     [t('Ort'), (d) => d.location], [t('Bedingungen'), (d, a) => a.conditions], [t('Wetter'), (d) => d.weather], [t('Crew'), (d) => d.squad],
     [t('Höhenmeter'), (d, a) => a.vertical_m], [t('Distanz km'), (d, a) => (a.distance_m ? dec((a.distance_m / 1000).toFixed(1)) : '')],
     [t('Dauer'), (d, a) => fmtHm(a.duration_s)],
-    ...detailCols.map((f) => [L10N(f.label), (d, a) => { const v = a.details?.[f.key]; return v == null ? '' : f.kind === 'num' ? dec(v) : v; }]),
+    ...detailCols.map((f) => [L10N(f.label), (d, a) => { const v = a.details?.[f.key]; return v == null ? '' : f.kind === 'num' ? dec(v) : f.optionLabels ? detailText(a, f) : v; }]),
     [t('Tage'), (d) => d.day_count], [t('Bewertung'), (d) => d.rating], [t('Notizen'), (d) => d.notes],
     [t('Breite'), (d) => d.lat], [t('Länge'), (d) => d.lon],
     [t('Track-Distanz km'), (d, a) => (a.tracks.length ? dec((a.tracks.reduce((s, tr) => s + (tr.distance_m || 0), 0) / 1000).toFixed(1)) : '')],

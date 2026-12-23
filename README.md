@@ -64,6 +64,10 @@ an existing Ski Season Stats data folder is converted on first start.
 - **A "Ski season" tab** with the season overview of Ski Season Stats –
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
+- **Tour log** (Tourenbuch): every ski and splitboard tour with summit,
+  reached or turned back (and why), aspect of ascent and descent, avalanche
+  danger level and problems, and warning signs; summit list, search and
+  season filter. Open it from the Ski season tab or under More.
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
   or a Strava day shifted by one. Merge them with one click – tracks,

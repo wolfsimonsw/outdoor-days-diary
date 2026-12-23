@@ -700,3 +700,29 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .dup-item .btn { margin-top: 6px; }
 .dup-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+
+/* multi-choice dropdown (day form) */
+.multipick { position: relative; }
+.multipick summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 30px 9px 11px; min-height: 40px; position: relative; }
+.multipick summary::-webkit-details-marker { display: none; }
+.multipick summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.multipick summary::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2); transform: translateY(-70%) rotate(45deg); }
+.multipick[open] summary { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.multipick-menu { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); display: flex; flex-direction: column; }
+.multipick-menu .check { padding: 7px 8px; border-radius: 7px; color: var(--text); }
+.multipick-menu .check:hover { background: var(--surface-2); }
+.field .multipick-menu input[type="checkbox"] { width: auto; padding: 0; box-shadow: none; }
+
+/* Tourenbuch */
+.tiles.tiles-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 860px) { .tiles.tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.summit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.summit-chips .chip b { color: var(--text-3); font-weight: 650; margin-left: 2px; }
+.tour-safety { align-items: center; }
+.badge.ok { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.badge.turned { background: var(--surface-2); color: var(--text); white-space: normal; text-align: left; }
+.badge.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); white-space: normal; text-align: left; }
+.tourrow .title { flex-wrap: wrap; row-gap: 4px; }
+.tourrow .title .loc { flex: 0 1 auto; }
+.tourrow .title .badge.turned { flex: 0 1 auto; }
+.tour-filters { margin-top: 16px; }
