@@ -52,4 +52,11 @@ test('bulk edit: chosen fields on many tours, all or nothing', () => {
   assert.throws(() => store.bulkSetDetails(uid, [a, b], { aspect_up: 'S', avy: '9' }), /avy must be one of/);
   assert.strictEqual(det(a).aspect_up, 'NE');
   assert.throws(() => store.bulkSetDetails(uid + 1, [a], { avy: '2' }), /not found/);
+
+  // an older stored value that fits no choice doesn't block other fields
+  db.prepare('UPDATE activities SET details = ? WHERE id = ?').run(JSON.stringify({ summit: 'Sonnenspitze', avy: 'mäßig', aspect_down: 'Nordost' }), b);
+  assert.strictEqual(store.bulkSetDetails(uid, [a, b], { outcome: 'summit' }), 2);
+  assert.deepStrictEqual(det(b), { summit: 'Sonnenspitze', avy: 'mäßig', aspect_down: 'Nordost', outcome: 'summit' });
+  assert.strictEqual(det(a).outcome, 'summit');
+  assert.strictEqual(det(a).aspect_up, 'NE');
 });

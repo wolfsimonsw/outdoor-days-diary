@@ -898,4 +898,6 @@ const EN = {
   'letzte Aktivität vor {n} Tag': 'last activity {n} day ago',
   'letzte Aktivität vor {n} Tagen': 'last activity {n} days ago',
   '{n}× in Folge': '{n}× in a row',
+  'Alle angezeigten auswählen ({n})': 'Select all shown ({n})',
+  'Auswahl leeren': 'Clear selection',
 };

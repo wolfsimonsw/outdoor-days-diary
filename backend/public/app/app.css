@@ -750,3 +750,6 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .bigmap-dialog .actions { margin-top: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-start; }
 @media (max-width: 600px) { .overlay.center:has(.bigmap-dialog) { padding: 0; } .bigmap-dialog { height: 100vh; height: 100dvh; border-radius: 0; padding: 12px; } }
 .bigmap-ok { display: flex; gap: 8px; margin-left: auto; }
+.tb-selall { margin: 0 0 10px 4px; font-weight: 600; color: var(--text); }
+.tb-selall input { width: 17px; height: 17px; accent-color: var(--accent); }
+.bulkbar .tb-selall { margin: 0; }

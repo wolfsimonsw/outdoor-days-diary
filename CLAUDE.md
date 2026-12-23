@@ -196,7 +196,10 @@ once a season.
   the app is open); "Mehrere bearbeiten" selects tours, "Werte setzen"
   (`bulkDialog`) sends only the ticked fields to `POST /api/days/
   bulk-details` (`bulkSetDetails`: one transaction, every field must
-  belong to each activity's sport/type, empty = clear). `multi` fields render as a dropdown of checkboxes
+  belong to each activity's sport/type, empty = clear; only the sent
+  fields are validated, so an older stored value that fits no choice
+  doesn't block the edit). "Alle angezeigten auswählen" (above the list
+  and in the bar, half-ticked for some) selects the filtered tours. `multi` fields render as a dropdown of checkboxes
   (`multiPick`), `showIf` fields are hidden unless the other field matches.
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Duplicates are found in the browser

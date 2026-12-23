@@ -361,7 +361,10 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
  * Bulk edit (Tourenbuch): sets the given detail fields on every listed
  * activity of the user, all or nothing. `set` = { field: value }; an empty
  * value ('' / null / []) clears the field. Every field must be one of the
- * activity's sport and type, else nothing changes. Returns the count.
+ * activity's sport and type, else nothing changes. Only the given fields
+ * are checked: a stored value of another field that no longer fits its
+ * choices (older imports) stays as it is and doesn't block the edit.
+ * Returns the count.
  */
 const bulkSetDetails = db.transaction((userId, ids, set) => {
   if (!Array.isArray(ids) || !ids.length || ids.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
@@ -374,12 +377,20 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
     const fields = sportOf(a.sport).fields.filter((f) => !f.types || f.types.includes(a.type)).map((f) => f.key);
     const bad = Object.keys(set).find((k) => !fields.includes(k));
     if (bad) throw new InputError(`${bad} is no field of ${a.sport}/${a.type}`);
-    const details = JSON.parse(a.details || '{}');
-    for (const [k, v] of Object.entries(set)) {
-      if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete details[k];
-      else details[k] = v;
+    // check just the given fields (base without details), then merge them in
+    let checked;
+    try {
+      checked = normalizeActivity({ details: set }, { ...a, details: {} }).details;
+    } catch (e) {
+      if (e instanceof InputError) throw new InputError(`${e.message} (activity ${a.id})`);
+      throw e;
     }
-    updateActivity(a.id, normalizeActivity({ details }, { ...a, details: {} }));
+    const details = JSON.parse(a.details || '{}');
+    for (const k of Object.keys(set)) {
+      if (checked[k] === undefined) delete details[k];
+      else details[k] = checked[k];
+    }
+    updateActivity(a.id, { ...a, details });
     touched.add(a.day_id);
   }
   for (const d of touched) touchDay(d);

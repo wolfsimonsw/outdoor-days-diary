@@ -1665,6 +1665,7 @@ function viewTourbook(main) {
       <div class="seg" id="tb-sort">${[['date', t('Neueste')], ['vert', t('Höhenmeter')]].map(([k, l]) => `<button data-v="${k}" class="${TB.sort === k ? 'active' : ''}">${l}</button>`).join('')}</div>
     </div>
     <div class="muted small" id="tb-count" style="margin:-6px 0 10px"></div>
+    <label class="check tb-selall" id="tb-selall-top" hidden><input type="checkbox" data-selall><span></span></label>
     <div class="daylist" id="tours"></div>
     <div class="bulkbar" id="tb-bulk" hidden></div>`
     : `<div class="card empty-state"><h2>${t('Noch keine Skitouren')}</h2><p>${t('Trag einen Tag mit einer Skitour oder Splitboardtour ein – Gipfel, Exposition, Lawinenlage und Alarmzeichen landen dann hier.')}</p></div>`}`;
@@ -1677,15 +1678,33 @@ function viewTourbook(main) {
   const drawBulk = () => {
     bulk.hidden = !TB.select;
     if (!TB.select) return;
-    bulk.innerHTML = `<b>${tn(TB.sel.size, '{n} Tour ausgewählt', '{n} Touren ausgewählt')}</b>
-      <button class="btn sm ghost" data-all>${t('Alle angezeigten ({n})', { n: shown.length })}</button>
-      <button class="btn sm ghost" data-none ${TB.sel.size ? '' : 'disabled'}>${t('Keine')}</button>
+    bulk.innerHTML = `<label class="check tb-selall"><input type="checkbox" data-selall><span></span></label>
+      <b>${tn(TB.sel.size, '{n} Tour ausgewählt', '{n} Touren ausgewählt')}</b>
+      <button class="btn sm ghost" data-none ${TB.sel.size ? '' : 'disabled'}>${t('Auswahl leeren')}</button>
       <div class="spacer"></div>
       <button class="btn sm primary" data-edit ${TB.sel.size ? '' : 'disabled'}>${icon('edit')}${t('Werte setzen …')}</button>`;
-    bulk.querySelector('[data-all]').addEventListener('click', () => { shown.forEach((x) => TB.sel.add(x.a.id)); draw(); });
+    bulk.querySelector('[data-selall]').addEventListener('change', toggleAll);
     bulk.querySelector('[data-none]').addEventListener('click', () => { TB.sel.clear(); draw(); });
     bulk.querySelector('[data-edit]').addEventListener('click', () => bulkDialog([...TB.sel], () => { TB.sel.clear(); route(); }));
+    syncSelAll();
   };
+  // "all shown" tick, above the list and in the bar: ticked, empty, or half (some of them)
+  const selTop = main.querySelector('#tb-selall-top');
+  const syncSelAll = () => {
+    selTop.hidden = !TB.select || !shown.length;
+    const n = shown.filter((x) => TB.sel.has(x.a.id)).length;
+    main.querySelectorAll('[data-selall]').forEach((box) => {
+      box.checked = n > 0 && n === shown.length;
+      box.indeterminate = n > 0 && n < shown.length;
+      box.nextElementSibling.textContent = t('Alle angezeigten auswählen ({n})', { n: shown.length });
+    });
+  };
+  const toggleAll = () => {
+    const all = shown.length && shown.every((x) => TB.sel.has(x.a.id));
+    shown.forEach((x) => { if (all) TB.sel.delete(x.a.id); else TB.sel.add(x.a.id); });
+    draw();
+  };
+  selTop.querySelector('input').addEventListener('change', toggleAll);
   const draw = () => {
     shown = filtered();
     main.querySelector('#tb-count').textContent = shown.length === tours.length ? tn(tours.length, '{n} Tour', '{n} Touren') : t('{n} von {total} Touren', { n: fmtInt(shown.length), total: fmtInt(tours.length) });
