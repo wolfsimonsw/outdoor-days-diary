@@ -7,6 +7,8 @@
 //                              of an existing activity updates it, one without id is added,
 //                              existing ones left out are deleted (with their tracks)
 //   DELETE /api/days/:id
+//   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
+//   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
@@ -72,6 +74,31 @@ router.put('/:id', (req, res) => {
   if (day.coord_source !== 'manual') store.pinDayToTrack(existing.id);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, existing.id);
   res.json(store.dayWithActivities(store.getDay(req.user.id, existing.id)));
+});
+
+// Duplicates (Mehr → Duplikate). Answers with the kept day.
+router.post('/:id/merge', (req, res) => {
+  try {
+    const id = store.mergeDays(req.user.id, Number(req.params.id), Number(req.body?.from));
+    res.json(store.dayWithActivities(store.getDay(req.user.id, id)));
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+});
+
+router.post('/:id/merge-activities', (req, res) => {
+  const day = store.getDay(req.user.id, req.params.id);
+  if (!day) return res.status(404).json({ error: 'Not found' });
+  try {
+    const keep = store.getActivity(req.user.id, Number(req.body?.keep));
+    if (!keep || keep.day_id !== day.id) return res.status(404).json({ error: 'Not found' });
+    store.mergeActivities(req.user.id, keep.id, Number(req.body?.drop));
+    res.json(store.dayWithActivities(day));
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
 });
 
 router.delete('/:id', (req, res) => {

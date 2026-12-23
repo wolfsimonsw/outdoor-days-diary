@@ -64,6 +64,11 @@ an existing Ski Season Stats data folder is converted on first start.
 - **A "Ski season" tab** with the season overview of Ski Season Stats –
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
+- **Find duplicates** (More → Duplicates): several days on one date, the
+  same sport twice on one day (logged by hand *and* imported from Strava),
+  or a Strava day shifted by one. Merge them with one click – tracks,
+  missing numbers and notes are kept, and so is the Strava link, so a
+  re-import doesn't bring the duplicate back.
 - **Training, like Garmin and Strava do it:** a training load per
   activity (from heart rate where a track has it, else from duration,
   the sport's intensity and self-powered vertical), fitness, fatigue and

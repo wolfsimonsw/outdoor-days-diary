@@ -305,7 +305,54 @@ function fillActivityFromTracks(activityId) {
   db.prepare(`UPDATE activities SET ${Object.keys(patch).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(patch), activityId);
 }
 
+// ---- Duplicates (Mehr → Duplikate): merging what was logged twice ----
+
+const empty = (v) => v === null || v === undefined || v === '';
+
+/**
+ * Moves every activity (with its tracks) of day `fromId` to day `keepId`,
+ * fills the kept day's empty fields from the other and joins different
+ * notes; then deletes the emptied day. Both must belong to the user.
+ */
+const mergeDays = db.transaction((userId, keepId, fromId) => {
+  const keep = getDay(userId, keepId);
+  const from = getDay(userId, fromId);
+  if (!keep || !from || keep.id === from.id) throw new InputError('Two different days of yours are needed');
+  let pos = db.prepare('SELECT COALESCE(MAX(position), -1) AS p FROM activities WHERE day_id = ?').get(keep.id).p;
+  for (const a of db.prepare('SELECT id FROM activities WHERE day_id = ? ORDER BY position, id').all(from.id)) {
+    db.prepare('UPDATE activities SET day_id = ?, position = ? WHERE id = ?').run(keep.id, ++pos, a.id);
+  }
+  db.prepare('UPDATE tracks SET day_id = ? WHERE day_id = ?').run(keep.id, from.id);
+  const out = { ...keep };
+  for (const c of ['location', 'squad', 'weather', 'rating']) if (empty(out[c]) && !empty(from[c])) out[c] = from[c];
+  if (empty(out.lat) && !empty(from.lat)) Object.assign(out, { lat: from.lat, lon: from.lon, coord_source: from.coord_source });
+  if (!empty(from.notes) && from.notes !== out.notes) out.notes = empty(out.notes) ? from.notes : `${out.notes}\n\n${from.notes}`;
+  updateDay(keep.id, out);
+  db.prepare('DELETE FROM days WHERE id = ?').run(from.id);
+  return keep.id;
+});
+
+/**
+ * Merges activity `dropId` into `keepId` (the same day): the kept one
+ * gets the other's tracks, its missing numbers and details, and its Strava
+ * id if it has none (so a later Strava import doesn't add it again).
+ */
+const mergeActivities = db.transaction((userId, keepId, dropId) => {
+  const keep = getActivity(userId, keepId);
+  const drop = getActivity(userId, dropId);
+  if (!keep || !drop || keep.id === drop.id || keep.day_id !== drop.day_id) throw new InputError('Two different activities of the same day are needed');
+  db.prepare('UPDATE tracks SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
+  const out = { ...keep, details: { ...JSON.parse(drop.details || '{}'), ...JSON.parse(keep.details || '{}') } };
+  for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
+  const ext = empty(out.external_id) ? drop.external_id : out.external_id;
+  db.prepare('DELETE FROM activities WHERE id = ?').run(drop.id); // frees its external_id
+  updateActivity(keep.id, { ...out, external_id: ext });
+  touchDay(keep.day_id);
+  return keep.day_id;
+});
+
 module.exports = {
+  mergeDays, mergeActivities,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,

@@ -244,13 +244,13 @@ function renderView(view) {
   runCleanup();
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
-  const tab = view === 'import' ? 'settings' : view; // Import is a page of Mehr
+  const tab = view === 'import' || view === 'duplicates' ? 'settings' : view; // pages of Mehr
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, settings: viewSettings }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -1510,6 +1510,110 @@ function mountBackups(box) {
   load();
 }
 
+/* ---------------- duplicates (a page of Mehr) ---------------- */
+const DUP_IGNORE_KEY = 'odd_dup_ignore';
+const dupIgnored = () => new Set(JSON.parse(localStorage.getItem(DUP_IGNORE_KEY) || '[]'));
+
+/**
+ * What may have been logged twice: several days on one date, the same
+ * sport twice on one day (typically by hand and from Strava), and the same
+ * sport at the same place on consecutive dates with one of them from
+ * Strava (its dates are UTC, so a day can be off by one). Pairs marked
+ * "Kein Duplikat" are remembered in this browser.
+ */
+function findDuplicates() {
+  const ign = dupIgnored();
+  const out = [];
+  const dated = App.days.filter((d) => d.date_precision === 'day');
+  const byDate = new Map();
+  for (const d of dated) byDate.set(d.date, [...(byDate.get(d.date) || []), d]);
+  for (const [date, list] of byDate) {
+    if (list.length < 2) continue;
+    const key = `d:${list.map((d) => d.id).sort((a, b) => a - b).join(',')}`;
+    if (!ign.has(key)) out.push({ kind: 'days', key, date, days: [...list].sort((a, b) => a.id - b.id) });
+  }
+  for (const d of App.days) {
+    const bySport = new Map();
+    for (const a of d.activities) bySport.set(a.sport, [...(bySport.get(a.sport) || []), a]);
+    for (const acts of bySport.values()) {
+      for (let i = 1; i < acts.length; i++) {
+        const key = `a:${acts[0].id},${acts[i].id}`;
+        if (!ign.has(key)) out.push({ kind: 'acts', key, date: d.date, day: d, acts: [acts[0], acts[i]] });
+      }
+    }
+  }
+  const strava = (d) => d.activities.some((a) => (a.external_id || '').startsWith('strava:'));
+  const place = (d) => (d.location || '').trim().toLowerCase();
+  for (const d of dated) {
+    const next = byDate.get(ymd(new Date(parseYMD(d.date).getTime() + 86400000))) || [];
+    for (const e of next) {
+      if (!(strava(d) || strava(e)) || !place(d) || place(d) !== place(e)) continue;
+      if (!d.activities.some((a) => e.activities.some((b) => b.sport === a.sport))) continue;
+      const key = `n:${d.id},${e.id}`;
+      if (!ign.has(key)) out.push({ kind: 'near', key, date: d.date, days: [d, e] });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+function viewDuplicates(main) {
+  const actLine = (a) => {
+    const bits = [esc(actLabel(a))];
+    if (a.duration_s) bits.push(fmtDuration(a.duration_s));
+    if (a.vertical_m) bits.push(`${fmtInt(a.vertical_m)} ${t('hm')}`);
+    if (a.distance_m) bits.push(`${fmtKm(a.distance_m)} km`);
+    if (a.tracks.length) bits.push(tn(a.tracks.length, '{n} Track', '{n} Tracks'));
+    bits.push((a.external_id || '').startsWith('strava:') ? 'Strava' : t('selbst eingetragen'));
+    return bits.join(' · ');
+  };
+  const dayBox = (d, k) => `<div class="dup-item"><b>${esc(d.location || t('Ohne Ort'))}</b> <span class="muted small">${esc(fmtDayDate(d, { long: false }))}</span>
+    ${d.activities.map((a) => `<div class="small">${actLine(a)}</div>`).join('')}
+    ${d.notes ? `<div class="small muted">${esc(d.notes.slice(0, 120))}</div>` : ''}
+    <div class="dup-actions" style="justify-content:flex-start;margin-top:6px"><button class="btn sm" data-keepday="${k}">${t('Diesen behalten, den anderen einfügen')}</button><a class="btn sm ghost" href="#/day/${d.id}">${t('Öffnen')}</a></div></div>`;
+  const draw = () => {
+    const list = findDuplicates();
+    const ignoredCount = dupIgnored().size;
+    main.innerHTML = `
+      <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Duplikate')}</h1></div>
+      <p class="muted small" style="margin:-6px 0 16px">${t('Mehrere Tage an einem Datum, dieselbe Sportart zweimal an einem Tag (z. B. selbst eingetragen und von Strava) und dieselbe Sportart am selben Ort an aufeinanderfolgenden Tagen, wenn einer davon von Strava kommt.')}</p>
+      ${list.length ? list.map((g, i) => `<section class="card dup" data-i="${i}">
+        <div class="card-head"><div><h2>${g.kind === 'days' ? tn(g.days.length, '{n} Tag am selben Datum', '{n} Tage am selben Datum') : g.kind === 'acts' ? t('{sport} zweimal an einem Tag', { sport: esc(sportLabel(g.acts[0].sport)) }) : t('Vielleicht derselbe Tag (Strava-Datum um einen Tag verschoben?)')}</h2>
+          <div class="card-sub">${g.kind === 'acts' ? `${esc(g.day.location || t('Ohne Ort'))} · ${esc(fmtDayDate(g.day, { long: false }))}` : ''}</div></div></div>
+        ${g.kind === 'acts'
+          ? `<div class="dup-grid">${g.acts.map((a, k) => `<div class="dup-item"><div class="small">${actLine(a)}</div>${a.conditions ? `<div class="small muted">${esc(a.conditions)}</div>` : ''}
+              <button class="btn sm" data-keep="${k}">${t('Diese behalten, die andere einfügen')}</button></div>`).join('')}</div>`
+          : `<div class="dup-grid">${g.days.map(dayBox).join('')}</div>`}
+        <div class="dup-actions"><button class="btn sm ghost" data-ignore>${t('Kein Duplikat')}</button></div>
+      </section>`).join('')
+      : `<div class="card empty-state"><h2>${t('Keine Duplikate gefunden')}</h2><p>${t('Alles nur einmal eingetragen.')}</p></div>`}
+      ${ignoredCount ? `<p class="muted small">${tn(ignoredCount, '{n} Paar als „Kein Duplikat“ markiert', '{n} Paare als „Kein Duplikat“ markiert')} · <button class="linkbtn" id="dup-reset">${t('wieder anzeigen')}</button></p>` : ''}`;
+    main.querySelectorAll('.dup').forEach((card) => {
+      const g = list[Number(card.dataset.i)];
+      card.querySelector('[data-ignore]').addEventListener('click', () => {
+        localStorage.setItem(DUP_IGNORE_KEY, JSON.stringify([...dupIgnored(), g.key]));
+        draw();
+      });
+      card.querySelectorAll('[data-keep]').forEach((b) => b.addEventListener('click', async () => {
+        const keep = g.acts[Number(b.dataset.keep)]; const drop = g.acts[1 - Number(b.dataset.keep)];
+        try {
+          await Api.post(`/api/days/${g.day.id}/merge-activities`, { keep: keep.id, drop: drop.id });
+          await loadDays(); toast(t('Zusammengeführt')); draw();
+        } catch (e) { toast(e.message, true); }
+      }));
+      card.querySelectorAll('[data-keepday]').forEach((b) => b.addEventListener('click', async () => {
+        const keep = g.days[Number(b.dataset.keepday)];
+        if (!(await confirmDialog(t('Zu einem Tag zusammenführen?'), t('Alle Aktivitäten und Tracks kommen in den Tag vom {date}, leere Felder werden aus dem anderen ergänzt, Notizen zusammengefügt. Der andere Tag wird gelöscht.', { date: fmtDayDate(keep, { long: false }) }), t('Zusammenführen')))) return;
+        try {
+          for (const other of g.days.filter((d) => d !== keep)) await Api.post(`/api/days/${keep.id}/merge`, { from: other.id });
+          await loadDays(); toast(t('Zusammengeführt')); draw();
+        } catch (e) { toast(e.message, true); }
+      }));
+    });
+    main.querySelector('#dup-reset')?.addEventListener('click', () => { localStorage.removeItem(DUP_IGNORE_KEY); draw(); });
+  };
+  draw();
+}
+
 /* ---------------- settings ---------------- */
 function viewSettings(main) {
   const isAdmin = App.user.role === 'admin';
@@ -1518,6 +1622,9 @@ function viewSettings(main) {
     <div class="settings grid">
       <section class="card">
         <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, dein Strava-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Duplikate')}</h2><div class="card-sub">${t('Doppelt Eingetragenes finden und zusammenführen – z. B. selbst eingetragen und von Strava importiert')}</div></div><div class="spacer"></div><a class="btn" href="#/duplicates">${icon('list')}${t('Duplikate suchen')}</a></div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>

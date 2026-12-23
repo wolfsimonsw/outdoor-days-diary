@@ -188,7 +188,13 @@ once a season.
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
 - Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
-  Import is a page of Mehr (`#/import`, highlights the Mehr tab). The
+  Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
+  highlight the Mehr tab). Duplicates are found in the browser
+  (`findDuplicates()`: days of one date; one sport twice on a day; same
+  sport + place on consecutive dates with a Strava side; "Kein Duplikat"
+  in `localStorage.odd_dup_ignore`) and merged on the server in one
+  transaction (`mergeDays` / `mergeActivities` in days-store.js; the kept
+  activity takes over tracks, empty numbers and the `external_id`). The
   Skisaison tab (`#/ski`) is `viewOverview(main, { ski: true })`: fixed to
   skiing and seasons, no sport chips, the six tiles of Ski Season Stats; it
   is shown per account (`users.ski_tab`, default on, `PUT /api/auth/prefs

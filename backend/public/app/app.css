@@ -692,3 +692,11 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .restore-start .btn { cursor: pointer; }
 .restore-start .btn.disabled { pointer-events: none; opacity: 0.55; }
 .restore-status { margin-top: 10px; color: var(--text-2); }
+
+/* duplicates page */
+.dup { margin-bottom: 14px; }
+.dup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dup-item { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.dup-item .btn { margin-top: 6px; }
+.dup-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
