@@ -17,6 +17,7 @@ const SCHEMA = `
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user', -- 'admin' | 'user'
+    ski_tab INTEGER NOT NULL DEFAULT 1, -- show the "Skisaison" tab
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -198,6 +199,10 @@ const MOVED_TYPES = [
 function migrate() {
   if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
   db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
+  // Columns added later (SCHEMA has them for new databases).
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  // the "Skisaison" tab (the Ski Season Stats view): shown unless switched off under Mehr
+  if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
   for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
     const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
     if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);

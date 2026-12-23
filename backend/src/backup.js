@@ -19,6 +19,11 @@
 // Mehr → Backups (settings.backups_enabled, off by default). Off means no nightly run
 // and no "Back up now"; archives already made stay where they are.
 //
+// Independent of all that, "Backup herunterladen" (streamArchive) builds the
+// same archive on the fly and streams it straight to the admin's browser:
+// nothing is written on the server except the short-lived snapshot, so it
+// works without BACKUP_DIR too.
+//
 // The tar is written by hand (ustar, see writeHeader): no new dependency,
 // and the format is a fixed 512-byte header per entry plus the data padded
 // to 512 bytes.
@@ -27,6 +32,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { db, DATA_DIR: DB_DATA_DIR } = require('./db');
@@ -48,7 +54,9 @@ const STATUS_FILE = 'last-run.json';
 const LEFTOVER_RE = /^(outdoor-days-diary-.*\.tar\.tmp|\.snapshot-[0-9a-f]+\.db(-journal|-wal|-shm)?)$/;
 // Never put into the archive: the live database (the snapshot stands in for
 // it), a manual snapshot (docs), and unfinished files.
-const SKIP_IN_DATA = new Set(['app.db', 'app.db-wal', 'app.db-shm', 'backup.db']);
+// tmp/ holds only transient files (Strava uploads waiting for their import,
+// a restore in progress) – up to a gigabyte that no backup needs.
+const SKIP_IN_DATA = new Set(['app.db', 'app.db-wal', 'app.db-shm', 'backup.db', 'tmp']);
 
 function parseTime(raw) {
   if (raw === 'off') return null;
@@ -396,4 +404,22 @@ function setEnabled(on) {
   return true;
 }
 
-module.exports = { available, isEnabled, setEnabled, init, start, status, archivePath, listArchives };
+/** File name for an archive made now – the same pattern as the stored ones. */
+const archiveName = (d = new Date()) => `outdoor-days-diary-${stamp(d)}.tar`;
+
+/**
+ * "Backup herunterladen": the archive built on the fly and piped into `out`
+ * (the HTTP response). The snapshot goes to the system temp folder, not
+ * DATA_DIR, and is removed afterwards; rejects if the client goes away.
+ */
+async function streamArchive(out) {
+  const snapshot = path.join(os.tmpdir(), `odd-snapshot-${crypto.randomBytes(6).toString('hex')}.db`);
+  try {
+    await db.backup(snapshot);
+    await pipeline(Readable.from(archive(snapshot)), out);
+  } finally {
+    await fsp.rm(snapshot, { force: true });
+  }
+}
+
+module.exports = { available, isEnabled, setEnabled, init, start, status, archivePath, listArchives, archiveName, streamArchive };

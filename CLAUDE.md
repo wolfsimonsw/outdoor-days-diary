@@ -23,8 +23,10 @@ backend/src/xlsx-template.js  writes the empty import template (zip + XML by han
 backend/src/restore.js        restoring a backup tar on a fresh start (POST /api/auth/restore,
                               only while no account exists): checks it, copies it into the
                               live app.db with SQLite's backup API, then db.migrate()
-backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/);
-                              routes/backups.js (admin, download tickets)
+backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/, not tmp/);
+                              routes/backups.js (admin, download tickets); "Backup
+                              herunterladen" = streamArchive(), POST /api/backups/now/
+                              download-ticket → GET /now/download, works without BACKUP_DIR
 backend/src/routes/crew.js    the user's saved crew (family/friends)
 backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26"
 backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no dependency)
@@ -114,7 +116,8 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   flights add no vertical; `TYPE_DEFAULTS` (training.js) holds intensity
   and typical duration per type – add a line for every new type.
 - Tables added after 0.1 are created by running SCHEMA again on start (all
-  `IF NOT EXISTS`).
+  `IF NOT EXISTS`); columns added later (`users.ski_tab`) by an `ALTER
+  TABLE` in `migrate()`.
 - `tracks`: parsed track (summary JSON, downsampled points
   `[lat, lon, ele, sec, hr, metres]` ≤ 3000, preview ≤ ~160 points, bbox),
   belonging to an activity (`activity_id`, and `day_id` for queries);
@@ -184,6 +187,14 @@ once a season.
   `--tour`). In the "all sports" view the categories are sports, in a
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
+- Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
+  Import is a page of Mehr (`#/import`, highlights the Mehr tab). The
+  Skisaison tab (`#/ski`) is `viewOverview(main, { ski: true })`: fixed to
+  skiing and seasons, no sport chips, the six tiles of Ski Season Stats; it
+  is shown per account (`users.ski_tab`, default on, `PUT /api/auth/prefs
+  { skiTab }`, sent as `user.skiTab`). Pass the sport/kind explicitly
+  (`activePeriod(kind, sport)`, `inPeriod(days, p, kind)`,
+  `setPeriod(p, kind)`) – their defaults follow the sport chips.
 - Every view is filtered by the sport chips and the period chips: calendar
   year, or ski season for skiing (`periodKind()`). `project(day, sport)`
   narrows a day to that sport's activities and totals; `computeStats`

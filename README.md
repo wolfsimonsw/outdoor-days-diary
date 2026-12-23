@@ -61,6 +61,9 @@ an existing Ski Season Stats data folder is converted on first start.
   crew, longest streak, a comparison with the same date last year, charts
   per year/season, month and weekday, cumulative progress next to earlier
   years, a calendar, and records. Every chart has a tooltip and a table view.
+- **A "Ski season" tab** with the season overview of Ski Season Stats –
+  resort days, ski tours and cross-country, tour vertical, powder and
+  bluebird days. Each account can hide it under More.
 - **Training, like Garmin and Strava do it:** a training load per
   activity (from heart rate where a track has it, else from duration,
   the sport's intensity and self-powered vertical), fitness, fatigue and
@@ -120,8 +123,8 @@ npm test
 ```
 
 The first visit asks you to create the admin account. Then add a day with
-**+ Day**, import your Strava export or track files on **Import**, or
-import an Excel ski log.
+**+ Day**, or import your Strava export, track files or an Excel ski log
+under **More → Import**.
 
 ### Getting your Strava export
 

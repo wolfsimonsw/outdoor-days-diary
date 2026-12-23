@@ -85,7 +85,7 @@ Portainer → **Stacks** → Add stack → **Repository**
 Deploy (the first Actions run must have finished, so the image exists),
 then open `http://<host>:3010`. The first visit asks you to create the
 admin account. Then add days, import tracks, or import an Excel log under
-Import.
+Mehr → Import.
 
 The app has no HTTPS or rate limiting of its own: keep it on the tailnet or
 LAN. For HTTPS, put it behind `tailscale serve` or the reverse proxy you
@@ -149,12 +149,19 @@ admin switches them on** there. The same card shows the last run, the next
 one, free space and the list of archives, where you can download or delete
 them.
 
+**Backup herunterladen** on the same card makes a backup right now and
+downloads it straight to your browser – the same archive, but nothing is
+stored on the server, so it also works without `BACKUP_DIR` (admins only;
+the link is a 5-minute ticket, never your login token).
+
 Each backup is one uncompressed tar, `outdoor-days-diary-YYYY-MM-DD_HHMMSS.tar`:
 
 ```
 ./backup.db      consistent snapshot of app.db (SQLite's backup API; the app keeps running)
 ./tracks/…       the original .fit/.gpx files
 ```
+
+`tmp/` (Strava uploads waiting for their import) is left out since 0.5.6.
 
 Archives older than `BACKUP_KEEP_DAYS` are deleted, but the newest always
 stays, so a long outage never leaves you with none. A run cut off by a

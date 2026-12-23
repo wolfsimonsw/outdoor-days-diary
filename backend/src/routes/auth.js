@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
-const { createSession, requireAuth } = require('../auth');
+const { createSession, requireAuth, publicUser } = require('../auth');
 const { restoreUpload, RestoreError, isBusy } = require('../restore');
 
 const router = express.Router();
@@ -20,7 +20,8 @@ router.post('/bootstrap', (req, res) => {
   const info = db
     .prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')")
     .run(username.trim(), bcrypt.hashSync(password, 10));
-  res.json({ token: createSession(info.lastInsertRowid), user: { id: info.lastInsertRowid, username: username.trim(), role: 'admin' } });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ token: createSession(user.id), user: publicUser(user) });
 });
 
 // Fresh start only (no account yet): restore a backup archive instead of
@@ -40,7 +41,7 @@ router.post('/login', (req, res) => {
   if (!user || !bcrypt.compareSync(String(password || ''), user.password_hash)) {
     return res.status(401).json({ error: 'Wrong username or password', code: 'bad_credentials' });
   }
-  res.json({ token: createSession(user.id), user: { id: user.id, username: user.username, role: user.role } });
+  res.json({ token: createSession(user.id), user: publicUser(user) });
 });
 
 router.post('/logout', requireAuth, (req, res) => {
@@ -49,6 +50,14 @@ router.post('/logout', requireAuth, (req, res) => {
 });
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
+
+// The account's own display settings: { skiTab: bool } (more can follow).
+router.put('/prefs', requireAuth, (req, res) => {
+  const { skiTab } = req.body || {};
+  if (typeof skiTab !== 'boolean') return res.status(400).json({ error: 'skiTab must be true or false' });
+  db.prepare('UPDATE users SET ski_tab = ? WHERE id = ?').run(skiTab ? 1 : 0, req.user.id);
+  res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) });
+});
 
 router.put('/password', requireAuth, (req, res) => {
   const { currentPassword, newPassword } = req.body || {};

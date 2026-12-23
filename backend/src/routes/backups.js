@@ -57,14 +57,41 @@ router.post('/', (req, res) => {
   res.status(202).json({ started: true });
 });
 
-router.post('/:name/download-ticket', async (req, res) => {
-  const file = backup.archivePath(req.params.name);
-  if (!file || !(await exists(file))) return res.status(404).json({ error: 'Not found' });
+// "Backup herunterladen": a fresh archive straight to the browser, also
+// without BACKUP_DIR. Same ticket scheme, with the reserved name "now".
+function newTicket(req, name) {
   const now = Date.now();
   for (const [t, v] of tickets) if (v.expires <= now) tickets.delete(t);
   const ticket = crypto.randomBytes(24).toString('hex');
-  tickets.set(ticket, { token: bearerToken(req), name: req.params.name, expires: now + TICKET_TTL_MS });
-  res.json({ url: `/api/backups/${encodeURIComponent(req.params.name)}/download?ticket=${ticket}` });
+  tickets.set(ticket, { token: bearerToken(req), name, expires: now + TICKET_TTL_MS });
+  return ticket;
+}
+
+router.post('/now/download-ticket', (req, res) => {
+  res.json({ url: `/api/backups/now/download?ticket=${newTicket(req, 'now')}` });
+});
+
+router.get('/now/download', async (req, res) => {
+  const name = backup.archiveName();
+  res.set({
+    'Content-Type': 'application/x-tar',
+    'Content-Disposition': `attachment; filename="${name}"`,
+    'Cache-Control': 'no-store',
+  });
+  try {
+    await backup.streamArchive(res);
+    console.log(`[backup] ${req.user.username} downloaded ${name}`);
+  } catch (e) {
+    console.warn(`[backup] download ${name} broke off: ${e.message}`);
+    if (!res.headersSent) res.status(500).json({ error: 'Could not build the backup' });
+    else res.destroy();
+  }
+});
+
+router.post('/:name/download-ticket', async (req, res) => {
+  const file = backup.archivePath(req.params.name);
+  if (!file || !(await exists(file))) return res.status(404).json({ error: 'Not found' });
+  res.json({ url: `/api/backups/${encodeURIComponent(req.params.name)}/download?ticket=${newTicket(req, req.params.name)}` });
 });
 
 router.get('/:name/download', async (req, res) => {

@@ -179,8 +179,8 @@ function periods(kind = activeKind(), days = sportDays()) {
   set.add(currentPeriod(kind));
   return [...set].sort().reverse();
 }
-function activePeriod(kind = activeKind()) {
-  const days = sportDays();
+function activePeriod(kind = activeKind(), sport = activeSport()) {
+  const days = sportDays(sport);
   const all = periods(kind, days);
   const chosen = App.periods[kind];
   if (chosen === 'all') return 'all';
@@ -203,14 +203,7 @@ function startApp() {
   root.innerHTML = `<div class="app">
     <header class="topbar"><div class="topbar-inner">
       <a class="brand" href="#/overview">${LOGO}<div>${APP_NAME}<small>${t('Tagebuch für draußen')}</small></div></a>
-      <nav class="nav">
-        <a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
-        <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
-        <a href="#/training" data-nav="training">${icon('pulse')}<span>${t('Training')}</span></a>
-        <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
-        <a href="#/import" data-nav="import">${icon('upload')}<span>${t('Import')}</span></a>
-        <a href="#/settings" data-nav="settings">${icon('settings')}<span>${t('Mehr')}</span></a>
-      </nav>
+      <nav class="nav" id="nav">${navLinks()}</nav>
       <div class="spacer"></div>
       <button class="btn primary" id="add-day" aria-label="${t('Tag eintragen')}">${icon('plus')}<span class="add-label">${t('Tag')}</span></button>
     </div></header>
@@ -219,6 +212,17 @@ function startApp() {
   document.getElementById('add-day').addEventListener('click', () => openForm(null));
   window.onhashchange = route;
   route();
+}
+
+/** The tabs. "Skisaison" only while the account has it switched on (Mehr);
+    Import lives under Mehr. */
+function navLinks() {
+  return `<a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
+    ${App.user.skiTab ? `<a href="#/ski" data-nav="ski">${icon('snow')}<span>${t('Skisaison')}</span></a>` : ''}
+    <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
+    <a href="#/training" data-nav="training">${icon('pulse')}<span>${t('Training')}</span></a>
+    <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
+    <a href="#/settings" data-nav="settings">${icon('settings')}<span>${t('Mehr')}</span></a>`;
 }
 
 function runCleanup() {
@@ -238,13 +242,15 @@ function route() {
 
 function renderView(view) {
   runCleanup();
+  if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === view));
+  const tab = view === 'import' ? 'settings' : view; // Import is a page of Mehr
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, days: viewDays, training: viewTraining, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, settings: viewSettings }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -259,21 +265,22 @@ function sportBar() {
   </div>`;
 }
 
-function periodBar({ includeAll = true, current = activePeriod() } = {}) {
-  const kind = activeKind();
+function periodBar({ includeAll = true, sport = activeSport(), current } = {}) {
+  const kind = periodKind(sport);
+  if (current === undefined) current = activePeriod(kind, sport);
   const cur = currentPeriod(kind);
   return `<div class="seasonbar" role="tablist" aria-label="${kind === 'season' ? t('Saison') : t('Jahr')}">
-    ${includeAll ? `<button class="chip ${current === 'all' ? 'active' : ''}" data-period="all">${t('Alle')}</button>` : ''}
-    ${periods(kind).map((p) => `<button class="chip ${current === p ? 'active' : ''}" data-period="${p}" title="${esc(periodLabel(p, kind))}">${p}${p === cur ? `<span class="dot" title="${kind === 'season' ? t('laufende Saison') : t('laufendes Jahr')}"></span>` : ''}</button>`).join('')}
+    ${includeAll ? `<button class="chip ${current === 'all' ? 'active' : ''}" data-period="all" data-kind="${kind}">${t('Alle')}</button>` : ''}
+    ${periods(kind, sportDays(sport)).map((p) => `<button class="chip ${current === p ? 'active' : ''}" data-period="${p}" data-kind="${kind}" title="${esc(periodLabel(p, kind))}">${p}${p === cur ? `<span class="dot" title="${kind === 'season' ? t('laufende Saison') : t('laufendes Jahr')}"></span>` : ''}</button>`).join('')}
   </div>`;
 }
 function wireBars(el) {
-  el.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => setPeriod(b.dataset.period)));
+  el.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => setPeriod(b.dataset.period, b.dataset.kind || activeKind())));
   el.querySelectorAll('[data-sport]').forEach((b) => b.addEventListener('click', () => setSport(b.dataset.sport)));
 }
-/** Page head: title, then sport chips and period chips. */
-function pageHead(title) {
-  return `<div class="page-head"><h1>${title}</h1><div class="spacer"></div><div class="bars">${sportBar()}${periodBar()}</div></div>`;
+/** Page head: title, then sport chips and period chips (only seasons on the ski tab). */
+function pageHead(title, { ski = false } = {}) {
+  return `<div class="page-head"><h1>${title}</h1><div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
 }
 
 /* ---------------- overview ---------------- */
@@ -305,24 +312,27 @@ function daysWord(sport, n) {
 }
 const daysTitle = (sport) => { const s = daysWord(sport, 2).replace(/^\S+\s/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 
-function viewOverview(main) {
-  const sport = activeSport();
-  const kind = activeKind();
-  const period = activePeriod();
+/** The overview; with { ski: true } the "Skisaison" tab: the same page fixed
+    to skiing and seasons, with the tiles of Ski Season Stats. */
+function viewOverview(main, { ski = false } = {}) {
+  const sport = ski ? 'ski' : activeSport();
+  const kind = periodKind(sport);
+  const period = activePeriod(kind, sport);
   const cats = catsFor(sport);
   const catBy = new Map(cats.map((c) => [c.key, c]));
-  const allDays = sportDays();
-  const days = inPeriod(allDays, period);
+  const allDays = sportDays(sport);
+  const days = inPeriod(allDays, period, kind);
   const st = computeStats(days, cats);
   const allPeriods = periods(kind, allDays).slice().reverse();
   const isAll = period === 'all';
-  const title = `${sport === 'all' ? t('Alle Sportarten') : esc(sportLabel(sport))} · ${isAll ? (kind === 'season' ? t('alle Saisons') : t('alle Jahre')) : esc(periodLabel(period, kind))}`;
+  const title = ski ? (isAll ? t('Alle Saisons') : t('Skisaison {season}', { season: esc(period) }))
+    : `${sport === 'all' ? t('Alle Sportarten') : esc(sportLabel(sport))} · ${isAll ? (kind === 'season' ? t('alle Saisons') : t('alle Jahre')) : esc(periodLabel(period, kind))}`;
 
   // delta vs the previous period (same point in time for a running one)
   let deltaHtml = '';
   if (!isAll) {
     const prev = prevPeriod(period, kind);
-    const prevDays = inPeriod(allDays, prev);
+    const prevDays = inPeriod(allDays, prev, kind);
     if (prevDays.length) {
       let prevCount;
       let label;
@@ -345,24 +355,29 @@ function viewOverview(main) {
 
   // tiles: shared ones, then what the sport has to say
   const tiles = [];
-  if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Tag mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
-  if (st.distance) tiles.push(tile('route', t('Distanz'), `${fmtInt(st.distance / 1000)} km`, st.duration ? t('{time} unterwegs', { time: fmtDuration(st.duration) }) : ''));
-  if (sport === 'ski' || (sport === 'all' && st.withCat.ski)) {
+  if (ski) {
+    // as in Ski Season Stats: always these six
+    tiles.push(tile('peak', t('Tourenhöhenmeter'), fmtInt(st.vert), st.vertDays ? t('Ø {vert} hm pro Tour', { vert: fmtInt(st.vert / st.vertDays) }) : t('noch keine Touren')));
+    tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), st.total ? t('{pct} % aller Tage', { pct: Math.round((st.powder / st.total) * 100) }) : ''));
+    tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
+  } else if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Tag mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
+  if (!ski && st.distance) tiles.push(tile('route', t('Distanz'), `${fmtInt(st.distance / 1000)} km`, st.duration ? t('{time} unterwegs', { time: fmtDuration(st.duration) }) : ''));
+  if (!ski && (sport === 'ski' || (sport === 'all' && st.withCat.ski))) {
     const skiDays = sport === 'ski' ? st.total : st.withCat.ski;
     tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), skiDays ? t('{pct} % der Skitage', { pct: Math.round((st.powder / skiDays) * 100) }) : ''));
   }
-  if (st.airtime || (sport === 'paragliding')) tiles.push(tile('glider', t('Flugzeit'), fmtDuration(st.airtime * 60), tn(st.flights, '{n} Flug', '{n} Flüge') + (st.xc ? ` · ${fmt1(st.xc)} km XC` : '')));
-  if (sport === 'ski') tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
+  if (!ski && (st.airtime || sport === 'paragliding')) tiles.push(tile('glider', t('Flugzeit'), fmtDuration(st.airtime * 60), tn(st.flights, '{n} Flug', '{n} Flüge') + (st.xc ? ` · ${fmt1(st.xc)} km XC` : '')));
+  if (!ski && sport === 'ski') tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
   if (sport === 'all' && st.activities > st.entries) tiles.push(tile('list', t('Aktivitäten'), fmtInt(st.activities), t('an {n} Tagen', { n: fmtInt(st.entries) })));
   tiles.push(tile('pin', t('Orte'), fmtInt(st.places.length), st.places[0] ? t('meist: {place}', { place: st.places[0].name }) : ''));
   tiles.push(tile('users', t('Top-Crew'), st.crew[0]?.name || '–', st.crew[0] ? tn(st.crew[0].count, '{n} Tag zusammen', '{n} Tage zusammen') : '', true));
   tiles.push(tile('calendar', t('Längste Serie'), st.streak ? tn(st.streak, '{n} Tag', '{n} Tage') : '–', st.streakEnd ? t('bis {date}', { date: parseYMD(st.streakEnd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: '2-digit' }) }) : '', true));
 
-  const per = allPeriods.map((p) => ({ key: p, days: inPeriod(allDays, p) }));
+  const per = allPeriods.map((p) => ({ key: p, days: inPeriod(allDays, p, kind) }));
   const perWord = kind === 'season' ? t('pro Saison') : t('pro Jahr');
   main.innerHTML = `
-    ${pageHead(title)}
-    ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${t('Trag einen Tag ein oder wähl oben eine andere Sportart.')}</p></div>` : `
+    ${pageHead(title, { ski })}
+    ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${ski ? t('Trag einen Skitag ein oder importier Tracks unter Mehr → Import.') : t('Trag einen Tag ein oder wähl oben eine andere Sportart.')}</p></div>` : `
     <section class="hero">
       ${ridgeSvg()}
       <div class="hero-content">
@@ -414,7 +429,7 @@ function viewOverview(main) {
   const charts = [];
   const perRows = per.map((p) => ({ key: p.key, days: p.days }));
   const tip = (c) => periodLabel(c.key, kind);
-  const periodCats = per.map((p) => ({ key: p.key, label: shortPeriod(p.key, kind), strong: p.key === period, onClick: () => setPeriod(p.key) }));
+  const periodCats = per.map((p) => ({ key: p.key, label: shortPeriod(p.key, kind), strong: p.key === period, onClick: () => setPeriod(p.key, kind) }));
   charts.push(columnChart(main.querySelector('#c-periods'), {
     categories: periodCats,
     series: catSeries(perRows, (r, k) => r.days.filter((d) => d.cat === k).reduce((a, d) => a + (d.day_count || 1), 0)),
@@ -1218,7 +1233,7 @@ function sportTypeSelect(sel, attrs = '', first = '') {
 
 function viewImport(main) {
   main.innerHTML = `
-    <div class="page-head"><h1>${t('Import')}</h1></div>
+    <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Import')}</h1></div>
     <div class="grid cols-2">
       <section class="card">
         <div class="card-head"><div><h2>${t('GPS-Tracks')}</h2><div class="card-sub">${t('.fit (Garmin, Coros, Suunto, Wahoo …), .gpx, .tcx oder .igc vom Vario – auch gezippt (.gz) und mehrere auf einmal')}</div></div></div>
@@ -1502,6 +1517,14 @@ function viewSettings(main) {
     <div class="page-head"><h1>${t('Mehr')}</h1></div>
     <div class="settings grid">
       <section class="card">
+        <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, dein Strava-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>
+        <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Skisaison“ zeigen')}</label>
+        <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren – wie in Ski Season Stats.')}</p>
+      </section>
+      <section class="card">
         <div class="card-head"><div><h2>${t('Konto')}</h2><div class="card-sub">${t('Angemeldet als <b>{user}</b>', { user: esc(App.user.username) })}${isAdmin ? ` · ${t('Admin')}` : ''}</div></div><div class="spacer"></div><button class="btn sm" id="logout">${icon('logout')}${t('Abmelden')}</button></div>
         <form id="pw-form" class="form">
           <label class="field"><span>${t('Aktuelles Passwort')}</span><input type="password" name="cur" autocomplete="current-password" required></label>
@@ -1541,7 +1564,7 @@ function viewSettings(main) {
         </form>
       </section>` : ''}
       ${isAdmin ? `<section class="card">
-        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Tage und Tracks auf einen eigenen Speicher')}</div></div></div>
+        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Tage und Tracks auf einen eigenen Speicher')}</div></div><div class="spacer"></div><button class="btn sm" id="bk-download" title="${t('Erstellt jetzt ein Backup und lädt es direkt herunter')}">${icon('download')}${t('Backup herunterladen')}</button></div>
         <div id="backups"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
       </section>` : ''}
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
@@ -1549,6 +1572,15 @@ function viewSettings(main) {
       </section>
     </div>`;
   wireInstall(main);
+  main.querySelector('#ski-tab').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    try {
+      ({ user: App.user } = await Api.put('/api/auth/prefs', { skiTab: on }));
+      document.getElementById('nav').innerHTML = navLinks();
+      document.querySelector('[data-nav="settings"]').classList.add('active');
+      toast(on ? t('Tab „Skisaison“ ist da') : t('Tab „Skisaison“ ausgeblendet'));
+    } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
+  });
   main.querySelectorAll('#lang-seg [data-lang]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
   main.querySelector('#logout').addEventListener('click', async () => {
     try { await Api.post('/api/auth/logout'); } catch { /* token may be gone already */ }
@@ -1603,7 +1635,22 @@ function viewSettings(main) {
       saveBlob(await res.blob(), `outdoor-days-diary-${ymd(new Date())}.json`);
     } catch (e) { toast(e.message, true); }
   });
-  if (isAdmin) mountBackups(main.querySelector('#backups'));
+  if (isAdmin) {
+    mountBackups(main.querySelector('#backups'));
+    // a fresh archive straight to this browser (also without BACKUP_DIR)
+    main.querySelector('#bk-download').addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try {
+        const { url } = await Api.post('/api/backups/now/download-ticket');
+        const a = document.createElement('a');
+        a.href = url;
+        document.body.appendChild(a); a.click(); a.remove();
+        toast(t('Backup wird erstellt – der Download startet gleich'));
+      } catch (ex) { toast(ex.message, true); }
+      setTimeout(() => { b.disabled = false; }, 3000);
+    });
+  }
   if (isAdmin) {
     const drawUsers = async () => {
       const users = await Api.get('/api/users');

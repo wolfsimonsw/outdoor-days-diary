@@ -12,12 +12,15 @@ function createSession(userId) {
   return token;
 }
 
+/** What the browser gets to know about an account (users row -> JSON). */
+const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTab: u.ski_tab !== 0 });
+
 function requireAuth(req, res, next) {
   const m = /^Bearer ([0-9a-f]{64})$/.exec(req.get('authorization') || '');
   if (!m) return res.status(401).json({ error: 'Not logged in' });
   const row = db
     .prepare(
-      `SELECT u.id, u.username, u.role, s.expires_at FROM sessions s
+      `SELECT u.id, u.username, u.role, u.ski_tab, s.expires_at FROM sessions s
        JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
     )
     .get(m[1]);
@@ -25,7 +28,7 @@ function requireAuth(req, res, next) {
     if (row) db.prepare('DELETE FROM sessions WHERE token = ?').run(m[1]);
     return res.status(401).json({ error: 'Session expired' });
   }
-  req.user = { id: row.id, username: row.username, role: row.role };
+  req.user = publicUser(row);
   req.token = m[1];
   next();
 }
@@ -41,4 +44,4 @@ function bearerToken(req) {
   return m ? m[1] : null;
 }
 
-module.exports = { createSession, requireAuth, requireAdmin, bearerToken };
+module.exports = { createSession, requireAuth, requireAdmin, bearerToken, publicUser };
