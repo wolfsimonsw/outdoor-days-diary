@@ -742,3 +742,11 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .bulk-row.on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .bulk-row .check { color: var(--text); font-weight: 600; }
 @media (max-width: 520px) { .bulk-row { grid-template-columns: 1fr; gap: 4px; } }
+/* big map for placing the pin */
+.bigmap-dialog { width: min(1200px, 100%); height: min(860px, calc(100vh - 40px)); display: flex; flex-direction: column; padding: 16px; }
+.bigmap-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.bigmap-head h2 { margin: 0; }
+.bigmap { flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); cursor: crosshair; }
+.bigmap-dialog .actions { margin-top: 12px; align-items: center; flex-wrap: wrap; justify-content: flex-start; }
+@media (max-width: 600px) { .overlay.center:has(.bigmap-dialog) { padding: 0; } .bigmap-dialog { height: 100vh; height: 100dvh; border-radius: 0; padding: 12px; } }
+.bigmap-ok { display: flex; gap: 8px; margin-left: auto; }

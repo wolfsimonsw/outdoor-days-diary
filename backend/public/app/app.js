@@ -941,6 +941,7 @@ function openForm(existing, preset = {}) {
           <div class="pinmap" id="pinmap"></div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
             <span class="hint" id="pin-hint"></span><div style="flex:1"></div>
+            <button type="button" class="btn sm" id="pin-big">${icon('map')}${t('Große Karte')}</button>
             <button type="button" class="btn sm" id="pin-clear">${icon('x')}${t('Pin entfernen')}</button>
           </div>
           <label class="check" id="apply-wrap"><input type="checkbox" name="applyPin">${t('Position für alle Tage an diesem Ort übernehmen')}</label>
@@ -1117,6 +1118,7 @@ function openForm(existing, preset = {}) {
   });
   cleanups.push(() => picker.destroy());
   el.querySelector('#pin-clear').addEventListener('click', () => picker.clear());
+  el.querySelector('#pin-big').addEventListener('click', () => picker.expand());
   drawActs();
 
   form.addEventListener('submit', async (e) => {

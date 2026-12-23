@@ -297,5 +297,42 @@ function mountPinPicker(el, { lat, lon, approx, color, onChange }) {
     clear() { set(null); },
     refreshIcon() { if (marker) marker.setIcon(countPin(1, [{ value: 1, color: color() }])); },
     destroy() { map.remove(); },
+    /** "Große Karte": the same picker almost full screen; "Übernehmen" copies its pin back. */
+    expand() {
+      openBigPinMap({
+        pin: marker ? marker.getLatLng() : null, center: map.getCenter(), zoom: map.getZoom(), color,
+        onApply: (ll, zoom) => {
+          if (ll) { set(ll); map.setView(ll, Math.max(map.getZoom(), Math.min(zoom, 15))); } else set(null);
+        },
+      });
+    },
   };
+}
+
+function openBigPinMap({ pin, center, zoom, color, onApply }) {
+  const ov = document.createElement('div');
+  ov.className = 'overlay center';
+  ov.innerHTML = `<div class="dialog bigmap-dialog" role="dialog" aria-modal="true" aria-label="${t('Position wählen')}">
+    <div class="bigmap-head"><h2>${t('Position wählen')}</h2><span class="hint">${t('Tippe auf die Karte oder zieh den Pin – Mausrad oder zwei Finger zoomen')}</span></div>
+    <div class="bigmap"></div>
+    <div class="actions"><button class="btn ghost" data-clear>${icon('x')}${t('Pin entfernen')}</button><div class="spacer"></div>
+      <div class="bigmap-ok"><button class="btn" data-no>${t('Abbrechen')}</button><button class="btn primary" data-yes>${t('Übernehmen')}</button></div></div></div>`;
+  document.body.appendChild(ov);
+  const map = makeMap(ov.querySelector('.bigmap'), { scrollWheelZoom: true });
+  let marker = null;
+  const set = (ll) => {
+    if (!ll) { if (marker) { marker.remove(); marker = null; } return; }
+    if (!marker) marker = L.marker(ll, { draggable: true, icon: countPin(1, [{ value: 1, color: color() }]) }).addTo(map);
+    else marker.setLatLng(ll);
+  };
+  map.setView(pin || center, pin ? Math.max(zoom, 14) : zoom);
+  set(pin);
+  map.on('click', (e) => set(e.latlng));
+  setTimeout(() => map.invalidateSize(), 60);
+  const close = () => { map.remove(); ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelector('[data-clear]').addEventListener('click', () => set(null));
+  ov.querySelector('[data-no]').addEventListener('click', close);
+  ov.querySelector('[data-yes]').addEventListener('click', () => { const ll = marker ? marker.getLatLng() : null; const z = map.getZoom(); close(); onApply(ll, z); });
 }

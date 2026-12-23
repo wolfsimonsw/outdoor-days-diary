@@ -226,6 +226,10 @@ once a season.
   sports.js order ≥ 15 apart for normal vision and ≥ 8 for colour-blind
   vision, ≥ 3:1 against --surface (and --surface-2 in light mode). Change
   them only as a set and re-run it.
+- Pin picker (day form, `mountPinPicker` in maps.js): "Große Karte" opens
+  `openBigPinMap` (overlay, wheel zoom on) and copies its pin back on
+  "Übernehmen". Overlays use `.overlay.center`, which keeps Escape from
+  also closing the drawer.
 - Leaflet: a map needs a view before polylines are added (else
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make
