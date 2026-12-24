@@ -233,7 +233,7 @@ the `uid=1000,gid=1000` options in `/etc/fstab`.
 volume and open the app. The first screen offers **Restore backup** next to
 "Create account": pick the `.tar` (downloaded under Mehr → Backups). The app
 checks it, restores accounts, days and tracks, and converts an older
-version (also a Ski Season Stats backup); then you sign in with an account
+version; then you sign in with an account
 from the backup. This only works while no account exists, so it can never
 overwrite data. Uploads up to 20 GB (`RESTORE_MAX_BYTES` to change).
 
@@ -304,20 +304,3 @@ docker compose -f docker-compose.build.yml up -d --build   # http://localhost:30
 # or from source:
 cd backend && npm install && npm start
 ```
-
-## Moving from Ski Season Stats
-
-The app reads a Ski Season Stats data folder as it is: on the first start
-it converts the database (every ski day becomes a day with one ski
-activity, tracks stay attached) and logs
-`[db] converted a Ski Season Stats database`. The conversion runs inside
-one transaction; take a backup first anyway. To reuse the old volume, copy
-it into the new stack's data volume while both stacks are stopped:
-
-```sh
-docker run --rm -v ski-season-statistics_data:/from:ro -v outdoor-days-diary_data:/to alpine \
-  sh -c 'cp -a /from/. /to/ && chown -R 1000:1000 /to'
-```
-
-Old backup archives (`ski-season-stats-*.tar`) restore the same way as
-new ones; the app converts the restored database on its next start.

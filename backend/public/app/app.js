@@ -314,7 +314,7 @@ function daysWord(sport, n) {
 const daysTitle = (sport) => { const s = daysWord(sport, 2).replace(/^\S+\s/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 /** The overview; with { ski: true } the "Skisaison" tab: the same page fixed
-    to skiing and seasons, with the tiles of Ski Season Stats. */
+    to skiing and seasons, with six fixed ski tiles. */
 function viewOverview(main, { ski = false } = {}) {
   const sport = ski ? 'ski' : activeSport();
   const kind = periodKind(sport);
@@ -357,7 +357,7 @@ function viewOverview(main, { ski = false } = {}) {
   // tiles: shared ones, then what the sport has to say
   const tiles = [];
   if (ski) {
-    // as in Ski Season Stats: always these six
+    // always these six
     tiles.push(tile('peak', t('Tourenhöhenmeter'), fmtInt(st.vert), st.vertDays ? t('Ø {vert} hm pro Tour', { vert: fmtInt(st.vert / st.vertDays) }) : t('noch keine Touren')));
     tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), st.total ? t('{pct} % aller Tage', { pct: Math.round((st.powder / st.total) * 100) }) : ''));
     tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
@@ -1505,7 +1505,7 @@ function viewImport(main) {
         </details>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Ski-Excel-Tabelle')}</h2><div class="card-sub">${t('„Ski Season Stats“-Log – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
+        <div class="card-head"><div><h2>${t('Ski-Excel-Tabelle')}</h2><div class="card-sub">${t('Ski-Log – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
         <label class="dropzone" id="xlsx-drop">${icon('file')}<div>${t('<b>.xlsx auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
           <input type="file" id="xlsx-input" accept=".xlsx" hidden></label>
         <div id="xlsx-result"></div>
@@ -2178,7 +2178,7 @@ function viewSettings(main) {
       <section class="card">
         <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>
         <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Skisaison“ zeigen')}</label>
-        <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren – wie in Ski Season Stats.')}</p>
+        <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Konto')}</h2><div class="card-sub">${t('Angemeldet als <b>{user}</b>', { user: esc(App.user.username) })}${isAdmin ? ` · ${t('Admin')}` : ''}</div></div><div class="spacer"></div><button class="btn sm" id="logout">${icon('logout')}${t('Abmelden')}</button></div>
