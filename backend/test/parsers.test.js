@@ -166,9 +166,9 @@ test('Excel text cells', () => {
   assert.strictEqual(avyText(3), '3');
 });
 
-test('the real workbook, if present, matches its own totals', { skip: !fs.existsSync(path.join(__dirname, '..', '..', '..', 'Ski-Season-Stats.xlsx')) }, () => {
+test('the real workbook, if present, matches its own totals', { skip: !fs.existsSync(path.join(__dirname, '..', '..', '..', 'ski-log.xlsx')) }, () => {
   const { parseExcel } = require('../src/parsers/excel-import');
-  const seasons = parseExcel(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'Ski-Season-Stats.xlsx')));
+  const seasons = parseExcel(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'ski-log.xlsx')));
   for (const s of seasons) {
     if (s.totals.days != null) assert.strictEqual(s.counted.days, s.totals.days, s.season);
     if (s.totals.resort != null) assert.strictEqual(s.counted.resort, s.totals.resort, s.season);

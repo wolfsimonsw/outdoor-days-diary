@@ -65,7 +65,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
 - `cd backend && npm install && npm start` (port 3000, data in `backend/data`)
 - `npm test` (`node --test test/*.test.js` – Node 22+ no longer accepts a
   bare folder there). The real-workbook test runs only if a
-  `Ski-Season-Stats.xlsx` lies next to the repo folder (it is never
+  `ski-log.xlsx` lies next to the repo folder (it is never
   committed: personal data).
 - Docker: `docker-compose.yml` pulls `:latest` from ghcr.io (`pull_policy: always`,
   bind mounts `./data` + `./backups` next to the file – the no-Portainer
