@@ -69,8 +69,9 @@
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
 - **Suggestions while typing** a place or summit: your own entries, the
-  FTT resorts and ~290 ski areas and ~16,000 named peaks of Austria (from
-  OpenStreetMap, with heights) – a short list under the field, not a long
+  FTT resorts and ~1,000 ski areas and ~77,000 named peaks of Austria,
+  Switzerland, Italy and France (from OpenStreetMap, with heights and the
+  country) – a short list under the field, not a long
   dropdown; accents and case don't matter. Picking a peak or ski area sets
   the map pin (never over a pin you placed yourself or one from a track).
 - **Find duplicates** (More → Duplicates): several days on one date, the
@@ -192,10 +193,11 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 ## Credits
 
-- **Peaks and ski areas of Austria** (suggestions while typing, automatic
+- **Peaks and ski areas of Austria, Switzerland, Italy and France**
+  (suggestions while typing, automatic
   map pin): data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
-  The derived list `backend/public/app/data/places-at.json` is built with
+  The derived list `backend/public/app/data/places.json` is built with
   `tools/build-places.js` and stays under the ODbL (see its
   [README](backend/public/app/data/README.md)). The app credits it in the
   suggestion list, next to the pin and under More → About.
@@ -210,7 +212,7 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 [MIT](LICENSE). Leaflet, vendored under `backend/public/vendor/leaflet`,
 is BSD-2-Clause (its licence file is included). Map tiles come from their
-providers under their own terms. The list of Austrian ski areas and peaks
-(`backend/public/app/data/places-at.json`) is © OpenStreetMap
+providers under their own terms. The list of ski areas and peaks
+(`backend/public/app/data/places.json`) is © OpenStreetMap
 contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/),
 see its [README](backend/public/app/data/README.md).

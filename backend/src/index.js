@@ -1,5 +1,8 @@
 require('dotenv').config();
+const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const express = require('express');
 
 const { InputError } = require('./days-store');
@@ -17,6 +20,25 @@ app.get('/health', (req, res) =>
 // One static page (no build step) talking to the /api routes below with a
 // bearer token; Leaflet is vendored under /vendor.
 app.get('/', (req, res) => res.redirect('/app/'));
+// The place list for the suggestions (data/places.json, ~3 MB of JSON) goes
+// out gzipped (~1.2 MB), compressed once on the first request. Clients that
+// don't take gzip get the plain file from express.static below.
+const PLACES_FILE = path.join(__dirname, '..', 'public', 'app', 'data', 'places.json');
+let placesGz = null;
+app.get('/app/data/places.json', (req, res, next) => {
+  if (!req.acceptsEncodings('gzip')) return next();
+  try {
+    if (!placesGz) {
+      const raw = fs.readFileSync(PLACES_FILE);
+      placesGz = { body: zlib.gzipSync(raw, { level: 9 }), etag: `"places-${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16)}"` };
+    }
+  } catch {
+    return next();
+  }
+  res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', ETag: placesGz.etag, 'Cache-Control': 'no-cache' });
+  if (req.fresh) return res.status(304).end();
+  res.send(placesGz.body);
+});
 app.use('/app', express.static(path.join(__dirname, '..', 'public', 'app')));
 app.use('/vendor', express.static(path.join(__dirname, '..', 'public', 'vendor'), { maxAge: '30d' }));
 app.use('/brand', express.static(path.join(__dirname, '..', 'public', 'brand'), { maxAge: '7d' }));

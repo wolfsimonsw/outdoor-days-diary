@@ -240,10 +240,12 @@ once a season.
   also closing the drawer.
 - Place/summit suggestions: inputs with `data-ac="location|summit"` (one
   delegated focusin handler, one fixed `.ac-box`; `acMatches` ranks own
-  entries, FTT, ski areas, peaks). Data: `public/app/data/places-at.json`,
+  entries, FTT, ski areas, peaks). Data: `public/app/data/places.json`
+  (AT, CH, IT, FR; entries carry the country code, shown in the box),
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on
-  first focus. Re-run the tool once a year or so. Picking one with a
+  first focus; the server sends it gzipped (index.js, compressed once).
+  Re-run the tool once a year or so (add a country in `COUNTRIES`). Picking one with a
   position fires `ac-pick`; the day form sets the pin from it unless
   `pinOrigin` is 'user' (placed in this form) or 'track', and a summit
   wins over a place. Credits: README "Credits", Mehr → Über, the box.

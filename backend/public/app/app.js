@@ -902,8 +902,8 @@ function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
 /*
  * Inputs with data-ac="location" | "summit" get a short list of suggestions
  * while typing (no long dropdown): your own entries first, then (location)
- * FTT resorts, then the ski areas and peaks of Austria from
- * data/places-at.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
+ * FTT resorts, then the ski areas and peaks of Austria, Switzerland, Italy
+ * and France from data/places.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
  * on first use. Matching ignores case, accents and punctuation ("kuhtai",
  * "st anton"); every typed word must occur, word starts rank first.
  */
@@ -912,10 +912,10 @@ const acNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\
 const Places = { data: null, loading: null };
 function loadPlaces() {
   if (!Places.loading) {
-    Places.loading = fetch('/app/data/places-at.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((d) => {
+    Places.loading = fetch('/app/data/places.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((d) => {
       Places.data = {
-        resorts: d.resorts.map(([name, lat, lon]) => ({ name, kind: 'resort', key: acNorm(name), lat, lon })),
-        peaks: d.peaks.map(([name, ele, lat, lon]) => ({ name, kind: 'peak', ele, key: acNorm(name), lat, lon })),
+        resorts: d.resorts.map(([name, lat, lon, cc]) => ({ name, kind: 'resort', key: acNorm(name), lat, lon, cc })),
+        peaks: d.peaks.map(([name, ele, lat, lon, cc]) => ({ name, kind: 'peak', ele, key: acNorm(name), lat, lon, cc })),
       };
       // height of the highest peak of a name, for own entries of that name
       Places.data.eleOf = new Map();
@@ -1002,7 +1002,7 @@ function acRender() {
     return html;
   };
   const meta = (c) => (c.kind === 'own' ? `${t('schon eingetragen')}${c.ele ? ` · ${fmtInt(c.ele)} m` : ''}` : c.kind === 'ftt' ? `Freizeitticket Tirol${c.official !== c.name ? ` · ${esc(c.official)}` : ''}`
-    : c.kind === 'resort' ? t('Skigebiet') : `${t('Gipfel')} · ${fmtInt(c.ele)} m`);
+    : c.kind === 'resort' ? `${t('Skigebiet')}${c.cc ? ` · ${c.cc}` : ''}` : `${t('Gipfel')} · ${fmtInt(c.ele)} m${c.cc ? ` · ${c.cc}` : ''}`);
   const osm = items.some((c) => c.kind === 'resort' || c.kind === 'peak');
   acBox.el.innerHTML = items.map((c, i) => `<button type="button" class="ac-item" data-i="${i}" role="option"><span class="ac-name">${mark(c.name)}</span><span class="ac-meta">${meta(c)}</span></button>`).join('')
     + (osm ? `<div class="ac-src">${t('Gipfel & Skigebiete: © OpenStreetMap-Mitwirkende')}</div>` : '');

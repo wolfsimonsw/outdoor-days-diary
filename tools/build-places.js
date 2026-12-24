@@ -1,33 +1,58 @@
-// Builds backend/public/app/data/places-at.json: the ski areas and named
-// peaks of Austria for the autocomplete of "Ort" and "Gipfel / Ziel".
+// Builds backend/public/app/data/places.json: the ski areas and named peaks
+// of Austria, Switzerland, Italy and France for the autocomplete of "Ort" and
+// "Gipfel / Ziel".
 // Source: OpenStreetMap via the Overpass API – © OpenStreetMap contributors,
 // ODbL 1.0 (see backend/public/app/data/README.md). Run once a year or so:
 //
-//   node tools/build-places.js                 fetch from overpass-api.de
-//   node tools/build-places.js --from <dir>    use peaks.json + resorts.json there
+//   node tools/build-places.js               fetch from overpass-api.de
+//   node tools/build-places.js --from <dir>  use <dir>/<cc>-peaks.json and
+//                                            <dir>/<cc>-resorts.json there
+//   node tools/build-places.js --save <dir>  fetch and keep the raw answers there
 //
-// Output: { source, built, resorts: [[name, lat, lon]], peaks: [[name, ele, lat, lon]] }
-// (coordinates rounded to 4 decimals ≈ 10 m). Peaks without a usable
-// elevation are left out; names are cleaned of zero-width characters.
+// Output: { source, built, resorts: [[name, lat, lon, cc]], peaks: [[name, ele, lat, lon, cc]] }
+// (coordinates rounded to 4 decimals ≈ 10 m; cc = AT|CH|IT|FR, e.g. CH/IT
+// for a peak on a border). Peaks
+// without a usable elevation are left out; names are cleaned of zero-width
+// characters.
 const fs = require('fs');
 const path = require('path');
 
-const AUSTRIA = 'area(id:3600016239)->.a;'; // the boundary relation of Austria
-const QUERIES = {
-  peaks: `[out:json][timeout:180];${AUSTRIA}node["natural"="peak"]["name"](area.a);out body qt;`,
-  resorts: `[out:json][timeout:180];${AUSTRIA}nwr["landuse"="winter_sports"]["name"](area.a);out tags center qt;`,
+// OpenStreetMap boundary relations (Overpass area id = 3600000000 + relation id)
+const COUNTRIES = {
+  AT: 16239, //   Austria
+  CH: 51701, //   Switzerland
+  IT: 365331, //  Italy
+  FR: 1403916, // metropolitan France (with Corsica, without overseas)
+};
+const query = (cc, what) => {
+  const area = `area(id:${3600000000 + COUNTRIES[cc]})->.a;`;
+  return what === 'peaks'
+    ? `[out:json][timeout:300];${area}node["natural"="peak"]["name"](area.a);out body qt;`
+    : `[out:json][timeout:300];${area}nwr["landuse"="winter_sports"]["name"](area.a);out tags center qt;`;
 };
 // Well-known areas OpenStreetMap has no named winter_sports area for (names only)
-const EXTRA_RESORTS = ['Hochzillertal-Kaltenbach', 'Warth-Schröcken', 'Damüls-Mellau-Faschina', 'Dachstein West (Gosau)', 'St. Anton am Arlberg', 'Lech Zürs', 'Kitzbühel'];
+const EXTRA_RESORTS = [
+  ['Hochzillertal-Kaltenbach', 'AT'], ['Warth-Schröcken', 'AT'], ['Damüls-Mellau-Faschina', 'AT'],
+  ['Dachstein West (Gosau)', 'AT'], ['St. Anton am Arlberg', 'AT'], ['Lech Zürs', 'AT'], ['Kitzbühel', 'AT'],
+];
 
-async function load(name, from) {
-  if (from) return JSON.parse(fs.readFileSync(path.join(from, `${name}.json`), 'utf8'));
-  const res = await fetch('https://overpass-api.de/api/interpreter', {
-    method: 'POST', headers: { 'User-Agent': 'outdoor-days-diary-build' }, body: new URLSearchParams({ data: QUERIES[name] }),
-  });
-  const text = await res.text();
-  if (!res.ok || !text.startsWith('{')) throw new Error(`Overpass ${name}: ${res.status} ${text.replace(/<[^>]+>/g, ' ').slice(0, 200)}`);
-  return JSON.parse(text);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function load(cc, what, { from, save }) {
+  const file = (dir) => path.join(dir, `${cc.toLowerCase()}-${what}.json`);
+  if (from) return JSON.parse(fs.readFileSync(file(from), 'utf8'));
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST', headers: { 'User-Agent': 'outdoor-days-diary-build' }, body: new URLSearchParams({ data: query(cc, what) }),
+    });
+    const text = await res.text();
+    if (res.ok && text.startsWith('{')) {
+      if (save) fs.writeFileSync(file(save), text);
+      return JSON.parse(text);
+    }
+    // 429/504: Overpass is busy – wait and try again a few times
+    if (attempt < 4 && (res.status === 429 || res.status >= 500)) { await sleep(30000 * attempt); continue; }
+    throw new Error(`Overpass ${cc} ${what}: ${res.status} ${text.replace(/<[^>]+>/g, ' ').slice(0, 200)}`);
+  }
 }
 
 const clean = (s) => String(s).replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim();
@@ -36,30 +61,53 @@ function ele(tags) {
   const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(m|ft)?\s*$/i.exec(tags.ele || '');
   if (!m) return null;
   const v = parseFloat(m[1].replace(',', '.')) * (m[2] && m[2].toLowerCase() === 'ft' ? 0.3048 : 1);
-  return v > 0 && v < 4000 ? Math.round(v) : null; // Austria tops out at 3798 m
+  return v > 0 && v < 4850 ? Math.round(v) : null; // Mont Blanc, the highest, is 4806 m
 }
 
 (async () => {
-  const i = process.argv.indexOf('--from');
-  const from = i > 0 ? process.argv[i + 1] : null;
-  const [peaksRaw, resortsRaw] = [await load('peaks', from), await load('resorts', from)];
-  const peaks = peaksRaw.elements
-    .map((e) => [clean(e.tags.name), ele(e.tags), r4(e.lat), r4(e.lon)])
-    .filter(([n, h]) => n && h !== null)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
-  const seen = new Set();
+  const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+  const opts = { from: arg('--from'), save: arg('--save') };
+  if (opts.save) fs.mkdirSync(opts.save, { recursive: true });
+  const peaks = [];
   const resorts = [];
-  for (const e of resortsRaw.elements) {
-    const n = clean(e.tags.name);
-    const c = e.center || e;
-    if (!n || seen.has(n.toLowerCase())) continue;
-    seen.add(n.toLowerCase());
-    resorts.push([n, c.lat != null ? r4(c.lat) : null, c.lon != null ? r4(c.lon) : null]);
+  const seenResort = new Set();
+  const seenPeak = new Map(); // name|lat|lon -> its row
+  for (const cc of Object.keys(COUNTRIES)) {
+    const peaksRaw = await load(cc, 'peaks', opts);
+    if (!opts.from) await sleep(5000);
+    const resortsRaw = await load(cc, 'resorts', opts);
+    if (!opts.from) await sleep(5000);
+    let p = 0;
+    let r = 0;
+    for (const e of peaksRaw.elements) {
+      const n = clean(e.tags.name);
+      const h = ele(e.tags);
+      if (!n || h === null) continue;
+      // a peak on a border is in both countries' areas: keep it once, as CH/IT
+      const key = `${n}|${r4(e.lat)}|${r4(e.lon)}`;
+      const row = seenPeak.get(key);
+      if (row) { if (!row[4].split('/').includes(cc)) row[4] = [...row[4].split('/'), cc].sort().join('/'); continue; }
+      const fresh = [n, h, r4(e.lat), r4(e.lon), cc];
+      seenPeak.set(key, fresh);
+      peaks.push(fresh);
+      p++;
+    }
+    for (const e of resortsRaw.elements) {
+      const n = clean(e.tags.name);
+      const c = e.center || e;
+      const key = `${n.toLowerCase()}|${cc}`;
+      if (!n || seenResort.has(key)) continue;
+      seenResort.add(key);
+      resorts.push([n, c.lat != null ? r4(c.lat) : null, c.lon != null ? r4(c.lon) : null, cc]);
+      r++;
+    }
+    console.log(`${cc}: ${r} ski areas, ${p} peaks`);
   }
-  for (const n of EXTRA_RESORTS) if (!seen.has(n.toLowerCase())) resorts.push([n, null, null]);
-  resorts.sort((a, b) => a[0].localeCompare(b[0], 'de'));
+  for (const [n, cc] of EXTRA_RESORTS) if (!seenResort.has(`${n.toLowerCase()}|${cc}`)) resorts.push([n, null, null, cc]);
+  peaks.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
+  resorts.sort((a, b) => a[0].localeCompare(b[0], 'de') || a[3].localeCompare(b[3]));
   const out = { source: '© OpenStreetMap contributors, ODbL 1.0', built: new Date().toISOString().slice(0, 10), resorts, peaks };
-  const file = path.join(__dirname, '..', 'backend', 'public', 'app', 'data', 'places-at.json');
+  const file = path.join(__dirname, '..', 'backend', 'public', 'app', 'data', 'places.json');
   fs.writeFileSync(file, JSON.stringify(out));
   console.log(`${resorts.length} ski areas, ${peaks.length} peaks -> ${path.relative(process.cwd(), file)} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
