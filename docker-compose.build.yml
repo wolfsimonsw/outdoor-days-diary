@@ -1,0 +1,22 @@
+# Local development from source: builds ./backend instead of pulling the CI image.
+#   docker compose -f docker-compose.build.yml up -d --build   ->  http://localhost:3000
+# Data lives in the named volumes "data" and "backups" (not in folders here).
+name: outdoor-days-diary-dev
+
+services:
+  backend:
+    build: ./backend
+    container_name: outdoor-days-diary-dev
+    restart: unless-stopped
+    environment:
+      BACKUP_DIR: /app/backups
+      TZ: ${TZ:-Europe/Vienna}
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/app/data
+      - backups:/app/backups
+
+volumes:
+  data:
+  backups:

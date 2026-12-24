@@ -2,3 +2,7 @@ backend/node_modules/
 backend/data/
 backend/.env
 *.log
+# created by docker-compose.yml when it runs in the repo folder
+/data/
+/backups/
+.env

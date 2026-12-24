@@ -67,7 +67,10 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   bare folder there). The real-workbook test runs only if a
   `Ski-Season-Stats.xlsx` lies next to the repo folder (it is never
   committed: personal data).
-- Docker: `docker compose up -d --build`; Portainer: `deploy/compose.yml`;
+- Docker: `docker-compose.yml` pulls `:latest` from ghcr.io (`pull_policy: always`,
+  bind mounts `./data` + `./backups` next to the file – the no-Portainer
+  deploy); `docker-compose.build.yml` builds from source; Portainer: `deploy/compose.yml`
+  (named volumes). Repo and image are public: pulling needs no login.
   CI `.github/workflows/image.yml` runs the tests, then builds
   `ghcr.io/wolfsimonsw/outdoor-days-diary` for amd64 + arm64
   (`:latest`, `:sha-…`, `:X.Y.Z` on `vX.Y.Z` tags) with the workflow's

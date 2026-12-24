@@ -122,13 +122,18 @@ an existing Ski Season Stats data folder is converted on first start.
 
 ## Quick start
 
-With Docker:
+With Docker (no clone needed: one file, the image comes from ghcr.io):
 
 ```sh
-git clone https://github.com/wolfsimonsw/outdoor-days-diary.git
-cd outdoor-days-diary
-docker compose up -d --build        # → http://localhost:3000
+mkdir outdoor-days-diary && cd outdoor-days-diary
+curl -O https://raw.githubusercontent.com/wolfsimonsw/outdoor-days-diary/main/docker-compose.yml
+docker compose up -d                # → http://localhost:3010
 ```
+
+The data lands in `data/` and `backups/` next to the file. To update, run
+`docker compose up -d` again: it pulls the newest build. To build from
+source instead: `docker compose -f docker-compose.build.yml up -d --build`
+(→ http://localhost:3000).
 
 Or from source (Node 26; 22 works too):
 
@@ -155,7 +160,8 @@ few hours. If the ZIP is very large (photos), unpack it and zip only
 
 CI builds `ghcr.io/wolfsimonsw/outdoor-days-diary` on every push to
 `main` (`:latest`, `:sha-…`, and `:X.Y.Z` for `vX.Y.Z` tags).
-`deploy/compose.yml` is a ready-made Portainer stack. The app has no HTTPS
+`docker-compose.yml` runs it with plain Docker Compose (data in folders
+next to the file); `deploy/compose.yml` is a ready-made Portainer stack. The app has no HTTPS
 or rate limiting of its own and is meant for a private network such as a
 Tailscale tailnet or a LAN.
 

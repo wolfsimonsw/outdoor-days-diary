@@ -1,19 +1,50 @@
-# Local development from source: builds ./backend instead of pulling the CI image.
-#   docker compose up -d --build   ->  http://localhost:3000
+# Outdoor Days Diary with plain Docker Compose: no Portainer, no clone needed.
+#
+#   mkdir outdoor-days-diary && cd outdoor-days-diary
+#   curl -O https://raw.githubusercontent.com/wolfsimonsw/outdoor-days-diary/main/docker-compose.yml
+#   docker compose up -d                 # → http://<host>:3010
+#
+# Update to the newest build: run `docker compose up -d` again. It always
+# pulls the image GitHub Actions built last (:latest on ghcr.io, public, no
+# login needed) and restarts the container only if the image changed.
+#
+# Your data stays next to this file:
+#   ./data      database (app.db) and the original track files (tracks/)
+#   ./backups   the built-in backups (switch them on under Mehr → Backups)
+# Docker creates both folders on the first start; the container makes them
+# belong to uid 1000 (its `node` user). Moving the whole folder moves the app.
+#
+# Optional settings: one per line in a `.env` file next to this one
+# (e.g. `HOST_PORT=8080`), then `docker compose up -d` again.
+#   IMAGE_TAG (default: latest; or sha-1a2b3c4 / 0.5.14 to pin or roll back)
+#   HOST_PORT (default: 3010)
+#   HOST_BIND (default: 0.0.0.0 = every interface of the host)
+#   TZ (default: Europe/Vienna)
+#   BACKUP_TIME (default: 03:30; "off" = only "Jetzt sichern")
+#   BACKUP_KEEP_DAYS (default: 14)
+#   BACKUP_HOST_DIR (default: ./backups; another host path, e.g. a USB drive)
+#   BACKUP_SKIP_CHOWN (default: false; true if BACKUP_HOST_DIR is on
+#     exFAT/FAT/NTFS – then mount it with uid=1000,gid=1000)
+#
+# The app has no HTTPS or rate limiting of its own: keep it on the tailnet/LAN.
+# On a host with a public IP, set HOST_BIND to its Tailscale address (100.x.y.z).
+# Building from source instead: docker-compose.build.yml. Portainer: deploy/compose.yml.
+name: outdoor-days-diary
+
 services:
   backend:
-    build: ./backend
+    image: ghcr.io/wolfsimonsw/outdoor-days-diary:${IMAGE_TAG:-latest}
+    pull_policy: always
     container_name: outdoor-days-diary
     restart: unless-stopped
     environment:
-      BACKUP_DIR: /app/backups
       TZ: ${TZ:-Europe/Vienna}
+      BACKUP_DIR: /app/backups
+      BACKUP_TIME: ${BACKUP_TIME:-03:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_SKIP_CHOWN: ${BACKUP_SKIP_CHOWN:-false}
     ports:
-      - "3000:3000"
+      - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-3010}:3000"
     volumes:
-      - data:/app/data
-      - backups:/app/backups
-
-volumes:
-  data:
-  backups:
+      - ./data:/app/data
+      - ${BACKUP_HOST_DIR:-./backups}:/app/backups

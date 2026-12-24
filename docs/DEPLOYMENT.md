@@ -4,12 +4,12 @@
 push to main ──► GitHub Actions ──► tests ──► image ──► ghcr.io/wolfsimonsw/outdoor-days-diary:latest
                                                                    │
                                                                    ▼
-                                              Portainer: "Pull and redeploy" (manual)
+                          docker compose up -d  or  Portainer: "Pull and redeploy" (manual)
 
 tag v1.2.3   ──► same, plus image tags :1.2.3 and :1.2
 ```
 
-- **Repository:** `github.com/wolfsimonsw/outdoor-days-diary` (private).
+- **Repository:** `github.com/wolfsimonsw/outdoor-days-diary` (public).
   The clone pushes with its own deploy key from the Bitwarden SSH agent,
   pinned in `core.sshCommand` (GitHub deploy keys work for one repo only).
 - **CI:** `.github/workflows/image.yml`. It runs when something under
@@ -19,8 +19,8 @@ tag v1.2.3   ──► same, plus image tags :1.2.3 and :1.2
   needs arm64) and pushes to GitHub's container registry with the
   workflow's own `GITHUB_TOKEN`, so no secrets are needed. Docs-only
   commits don't build.
-- **Deploying is manual:** redeploy the Portainer stack when you want the
-  new version. Nothing on your servers needs to be reachable from GitHub.
+- **Deploying is manual:** run `docker compose up -d` (plain Docker, see
+  below) or redeploy the Portainer stack when you want the new version. Nothing on your servers needs to be reachable from GitHub.
 - **Version:** `"version"` in `backend/package.json` (and the two entries at
   the top of `package-lock.json`). Bump the patch with every commit that
   changes the app or the image. Docs-only commits keep it.
@@ -34,8 +34,41 @@ tag v1.2.3   ──► same, plus image tags :1.2.3 and :1.2
 | `:sha-1a2b3c4` | every build | pin or roll back to an exact commit |
 | `:1.0.1`, `:1.0` | tag `v1.0.1` | releases you want to keep |
 
-The package is private, like the repo. It appears under the repo's
-**Packages** (right sidebar) and under your profile → Packages.
+The package is public, like the repo, so pulling it needs no login. It
+appears under the repo's **Packages** (right sidebar) and under your
+profile → Packages.
+
+## Without Portainer: plain Docker Compose
+
+The simplest setup: one folder on the server with `docker-compose.yml` in
+it. No clone, no registry login, no Portainer.
+
+```sh
+mkdir ~/outdoor-days-diary && cd ~/outdoor-days-diary
+curl -O https://raw.githubusercontent.com/wolfsimonsw/outdoor-days-diary/main/docker-compose.yml
+docker compose up -d          # → http://<host>:3010
+```
+
+- **Data:** `data/` (database + track files) and `backups/` appear next to
+  the compose file on the first start; the container gives them to uid
+  1000. Back up or move the whole folder and the app comes along.
+- **Update:** `docker compose up -d` again. The file has
+  `pull_policy: always`, so it fetches the newest `:latest` and recreates
+  the container only when the image changed. Check the footer or `/health`.
+- **Settings:** a `.env` file next to the compose file, one `NAME=value`
+  per line (`HOST_PORT`, `HOST_BIND`, `TZ`, `IMAGE_TAG`, `BACKUP_*`, listed
+  at the top of the file), then `docker compose up -d`.
+- **Roll back:** `IMAGE_TAG=sha-1a2b3c4` (or a version) in `.env`, then
+  `docker compose up -d`; remove the line to follow `:latest` again.
+- **Logs / stop:** `docker compose logs -f`, `docker compose down` (keeps
+  the data folders).
+- **Coming from the Portainer stack:** its data is in the named volume
+  `outdoor-days-diary_data`. Stop the stack, copy the volume's content
+  into `./data` (e.g. `docker run --rm -v outdoor-days-diary_data:/from
+  -v "$PWD/data":/to alpine cp -a /from/. /to/`), then start here. Or
+  restore a backup on the fresh start screen.
+
+The Portainer setup below stays available for hosts managed with Portainer.
 
 ## One-time setup
 
@@ -51,8 +84,9 @@ The package is private, like the repo. It appears under the repo's
 
 ### 2. A GitHub token for Portainer
 
-Portainer has to read the private repo (for the compose file) and pull the
-private image. Use a **classic** personal access token with scopes
+Only needed if the repo or package is private (both are public now):
+Portainer then has to read the repo (for the compose file) and pull the
+image. Use a **classic** personal access token with scopes
 **`repo`** and **`read:packages`** (GitHub → Settings → Developer settings →
 Personal access tokens → Tokens (classic)). An existing one with those
 scopes covers every repo of yours, so it can be reused. Fine-grained tokens
@@ -266,7 +300,7 @@ at the data, but they are not a restore format.
 ## Building locally (without CI)
 
 ```sh
-docker compose up -d --build     # http://localhost:3000, volume "data"
+docker compose -f docker-compose.build.yml up -d --build   # http://localhost:3000, volume "data"
 # or from source:
 cd backend && npm install && npm start
 ```
