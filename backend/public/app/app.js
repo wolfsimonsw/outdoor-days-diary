@@ -902,8 +902,8 @@ function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
 /*
  * Inputs with data-ac="location" | "summit" get a short list of suggestions
  * while typing (no long dropdown): your own entries first, then (location)
- * FTT resorts, then the ski areas and peaks of Austria, Switzerland, Italy
- * and France from data/places.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
+ * FTT resorts, then the ski areas (AT, CH, DE, IT, FR) and the peaks of the
+ * Alps from data/places.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
  * on first use. Matching ignores case, accents and punctuation ("kuhtai",
  * "st anton"); every typed word must occur, word starts rank first.
  */
@@ -930,8 +930,10 @@ function loadPlaces() {
   }
   return Places.loading;
 }
-/** The candidates of a field: own values, FTT names, ski areas, peaks. */
-function acCandidates(kind) {
+/** The candidates of a field: own values, FTT names, ski areas, peaks.
+    `only` ('resort' | 'peak', from the day form's activities) narrows the
+    place field to ski areas (resort day) or peaks (ski/splitboard tour). */
+function acCandidates(kind, only = '') {
   const own = (kind === 'location' ? topValues('location', 500) : topValues('summit', 500, { actKey: true }))
     .map((name) => {
       const key = acNorm(name);
@@ -939,17 +941,20 @@ function acCandidates(kind) {
       return { name, kind: 'own', key, ele: Places.data?.eleOf.get(key), lat: pos?.[0], lon: pos?.[1] };
     });
   const out = [own];
-  if (kind === 'location') out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
-  if (Places.data) out.push(...(kind === 'location' ? [Places.data.resorts, Places.data.peaks] : [Places.data.peaks]));
+  if (kind === 'location' && only !== 'peak') out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
+  if (Places.data) {
+    if (kind !== 'location') out.push(Places.data.peaks);
+    else out.push(...(only === 'resort' ? [Places.data.resorts] : only === 'peak' ? [Places.data.peaks] : [Places.data.resorts, Places.data.peaks]));
+  }
   return out;
 }
-function acMatches(kind, q) {
+function acMatches(kind, q, only = '') {
   const words = acNorm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const qs = words.join(' ');
   const hits = [];
   const seen = new Set();
-  acCandidates(kind).forEach((group, gi) => {
+  acCandidates(kind, only).forEach((group, gi) => {
     for (const c of group) {
       const k = c.key;
       if (!words.every((w) => k.includes(w))) continue;
@@ -985,7 +990,7 @@ function acPlace() {
 }
 function acRender() {
   const { input } = acBox;
-  const items = acMatches(input.dataset.ac, input.value);
+  const items = acMatches(input.dataset.ac, input.value, input.dataset.acOnly || '');
   // nothing to add: no match, or exactly what is typed
   if (!items.length || (items.length === 1 && items[0].name === input.value.trim())) { acBox.el.hidden = true; acBox.items = []; return; }
   acBox.items = items;
@@ -1203,7 +1208,13 @@ function openForm(existing, preset = {}) {
       card.querySelectorAll('[data-multi]').forEach((m) => { a.details[m.dataset.multi] = [...m.querySelectorAll('input:checked')].map((x) => x.value).join(','); });
     });
   };
-  const drawActs = () => { actsEl.innerHTML = acts.map(actCard).join(''); sync(); };
+  // what the place field suggests: only ski areas on a resort day, only peaks
+  // on a ski or splitboard tour, both for anything else or a mix
+  const placeFocus = () => {
+    const f = new Set(acts.map((a) => (a.sport !== 'ski' ? '' : a.type === 'resort' || a.type === 'snowboard' ? 'resort' : a.type === 'tour' || a.type === 'splitboard' ? 'peak' : '')));
+    return f.size === 1 ? [...f][0] : '';
+  };
+  const drawActs = () => { actsEl.innerHTML = acts.map(actCard).join(''); sync(); form.location.dataset.acOnly = placeFocus(); };
   const hasSkiResort = () => acts.some((a) => a.sport === 'ski' && a.type === 'resort');
 
   const sync = () => {

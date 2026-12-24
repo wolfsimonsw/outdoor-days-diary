@@ -69,10 +69,11 @@
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
 - **Suggestions while typing** a place or summit: your own entries, the
-  FTT resorts and ~1,000 ski areas and ~77,000 named peaks of Austria,
-  Switzerland, Italy and France (from OpenStreetMap, with heights and the
-  country) – a short list under the field, not a long
-  dropdown; accents and case don't matter. Picking a peak or ski area sets
+  FTT resorts, ~1,250 ski areas of Austria, Switzerland, Germany, Italy and
+  France and ~42,600 named peaks of the Alps (from OpenStreetMap, with
+  heights and the country) – a short list under the field, not a long
+  dropdown; accents and case don't matter. On a resort day the place field
+  suggests ski areas, on a ski or splitboard tour peaks. Picking a peak or ski area sets
   the map pin (never over a pin you placed yourself or one from a track).
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
@@ -193,7 +194,7 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 ## Credits
 
-- **Peaks and ski areas of Austria, Switzerland, Italy and France**
+- **Ski areas of Austria, Switzerland, Germany, Italy and France, peaks of the Alps**
   (suggestions while typing, automatic
   map pin): data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

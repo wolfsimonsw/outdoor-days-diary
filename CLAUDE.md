@@ -241,7 +241,11 @@ once a season.
 - Place/summit suggestions: inputs with `data-ac="location|summit"` (one
   delegated focusin handler, one fixed `.ac-box`; `acMatches` ranks own
   entries, FTT, ski areas, peaks). Data: `public/app/data/places.json`
-  (AT, CH, IT, FR; entries carry the country code, shown in the box),
+  (ski areas of AT, CH, DE, IT, FR; peaks only inside OSM's "Alps"
+  region; entries carry the country code, shown in the box). The day form
+  sets `data-ac-only` on the place field from its activities: 'resort'
+  (only Pistentag/Snowboard) → ski areas, 'peak' (only Skitour/Splitboard)
+  → peaks, else both (`placeFocus`),
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on
   first focus; the server sends it gzipped (index.js, compressed once).

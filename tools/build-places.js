@@ -1,6 +1,6 @@
-// Builds backend/public/app/data/places.json: the ski areas and named peaks
-// of Austria, Switzerland, Italy and France for the autocomplete of "Ort" and
-// "Gipfel / Ziel".
+// Builds backend/public/app/data/places.json: the ski areas of Austria,
+// Switzerland, Germany, Italy and France, and the named peaks of the Alps in
+// those countries, for the autocomplete of "Ort" and "Gipfel / Ziel".
 // Source: OpenStreetMap via the Overpass API – © OpenStreetMap contributors,
 // ODbL 1.0 (see backend/public/app/data/README.md). Run once a year or so:
 //
@@ -10,7 +10,7 @@
 //   node tools/build-places.js --save <dir>  fetch and keep the raw answers there
 //
 // Output: { source, built, resorts: [[name, lat, lon, cc]], peaks: [[name, ele, lat, lon, cc]] }
-// (coordinates rounded to 4 decimals ≈ 10 m; cc = AT|CH|IT|FR, e.g. CH/IT
+// (coordinates rounded to 4 decimals ≈ 10 m; cc = AT|CH|DE|IT|FR, e.g. CH/IT
 // for a peak on a border). Peaks
 // without a usable elevation are left out; names are cleaned of zero-width
 // characters.
@@ -21,13 +21,17 @@ const path = require('path');
 const COUNTRIES = {
   AT: 16239, //   Austria
   CH: 51701, //   Switzerland
+  DE: 51477, //   Germany
   IT: 365331, //  Italy
   FR: 1403916, // metropolitan France (with Corsica, without overseas)
 };
+// Peaks only inside the Alps: OpenStreetMap's region relation "Alps" (2698607).
+// Ski areas are taken from the whole country (Feldberg, Pyrenees, Apennines …).
+const ALPS = 2698607;
 const query = (cc, what) => {
   const area = `area(id:${3600000000 + COUNTRIES[cc]})->.a;`;
   return what === 'peaks'
-    ? `[out:json][timeout:300];${area}node["natural"="peak"]["name"](area.a);out body qt;`
+    ? `[out:json][timeout:300];${area}area(id:${3600000000 + ALPS})->.alps;node["natural"="peak"]["name"](area.a)(area.alps);out body qt;`
     : `[out:json][timeout:300];${area}nwr["landuse"="winter_sports"]["name"](area.a);out tags center qt;`;
 };
 // Well-known areas OpenStreetMap has no named winter_sports area for (names only)
@@ -70,7 +74,8 @@ function ele(tags) {
   if (opts.save) fs.mkdirSync(opts.save, { recursive: true });
   const peaks = [];
   const resorts = [];
-  const seenResort = new Set();
+  const seenResort = new Set(); // name|cc
+  const resortByOsm = new Map(); // node/way/relation id -> its row
   const seenPeak = new Map(); // name|lat|lon -> its row
   for (const cc of Object.keys(COUNTRIES)) {
     const peaksRaw = await load(cc, 'peaks', opts);
@@ -94,11 +99,17 @@ function ele(tags) {
     }
     for (const e of resortsRaw.elements) {
       const n = clean(e.tags.name);
-      const c = e.center || e;
+      if (!n) continue;
+      // an area across a border comes back for both countries: keep it once, as AT/DE
+      const row = resortByOsm.get(`${e.type}/${e.id}`);
+      if (row) { if (!row[3].split('/').includes(cc)) row[3] = [...row[3].split('/'), cc].sort().join('/'); continue; }
       const key = `${n.toLowerCase()}|${cc}`;
-      if (!n || seenResort.has(key)) continue;
+      if (seenResort.has(key)) continue;
       seenResort.add(key);
-      resorts.push([n, c.lat != null ? r4(c.lat) : null, c.lon != null ? r4(c.lon) : null, cc]);
+      const c = e.center || e;
+      const fresh = [n, c.lat != null ? r4(c.lat) : null, c.lon != null ? r4(c.lon) : null, cc];
+      resortByOsm.set(`${e.type}/${e.id}`, fresh);
+      resorts.push(fresh);
       r++;
     }
     console.log(`${cc}: ${r} ski areas, ${p} peaks`);
