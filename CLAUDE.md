@@ -200,7 +200,9 @@ once a season.
   fields are validated, so an older stored value that fits no choice
   doesn't block the edit). "Alle angezeigten auswählen" (above the list
   and in the bar, half-ticked for some) selects the filtered tours. `multi` fields render as a dropdown of checkboxes
-  (`multiPick`), `showIf` fields are hidden unless the other field matches.
+  (`multiPick`; `placeMultipick` keeps an open list inside the visual
+  viewport – opens upwards or scrolls – and closes the on-screen keyboard),
+  `showIf` fields are hidden unless the other field matches.
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Duplicates are found in the browser
   (`findDuplicates()`: days of one date; one sport twice on a day; same

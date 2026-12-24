@@ -668,6 +668,33 @@ function closeDrawer(silent = false) {
 }
 // an open multi-choice dropdown closes on a click elsewhere
 document.addEventListener('click', (e) => { document.querySelectorAll('.multipick[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
+/**
+ * Keeps an open multi-choice list on screen (phones): opening it closes the
+ * on-screen keyboard (a text field may still have focus), and the list opens
+ * upwards when there is no room below, else the page scrolls it into view.
+ * The visible height is the visual viewport (without the keyboard).
+ */
+function placeMultipick(m) {
+  const menu = m.querySelector('.multipick-menu');
+  if (!menu) return;
+  m.classList.remove('up');
+  const vv = window.visualViewport;
+  const top = vv ? vv.offsetTop : 0;
+  const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const s = m.querySelector('summary').getBoundingClientRect();
+  const h = menu.offsetHeight;
+  if (s.bottom + h + 8 > bottom && s.top - h - 8 >= top) m.classList.add('up');
+  else menu.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('toggle', (e) => {
+  const m = e.target;
+  if (!(m instanceof HTMLDetailsElement) || !m.classList.contains('multipick') || !m.open) return;
+  const a = document.activeElement;
+  if (a && a.matches('input:not([type=checkbox]), textarea')) a.blur();
+  placeMultipick(m);
+}, true); // toggle doesn't bubble
+// the keyboard going away (or coming back) changes the room: place again
+window.visualViewport?.addEventListener('resize', () => document.querySelectorAll('.multipick[open]').forEach(placeMultipick));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && App.drawer && !document.querySelector('.overlay.center')) requestClose(); });
 
 /* ---------------- day detail ---------------- */
