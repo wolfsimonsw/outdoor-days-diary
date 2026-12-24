@@ -37,7 +37,7 @@
     icon: 'skier',
     seasons: true, // statistics also by ski season (Aug 1 – Jul 31)
     types: [
-      { key: 'resort', label: { de: 'Pistentag', en: 'Resort day' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true },
+      { key: 'resort', label: { de: 'Skifahren', en: 'Skiing' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true },
       { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true },
       { key: 'snowboard', label: { de: 'Snowboard', en: 'Snowboarding' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--cat-yellow', icon: 'lift', assisted: true },
       { key: 'splitboard', label: { de: 'Splitboard', en: 'Splitboarding' }, hint: { de: 'Tour mit dem Board', en: 'Touring on a board' }, color: '--cat-violet', icon: 'peak', summit: true },

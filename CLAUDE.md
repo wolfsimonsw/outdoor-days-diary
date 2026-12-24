@@ -244,7 +244,7 @@ once a season.
   (ski areas of AT, CH, DE, IT, FR; peaks only inside OSM's "Alps"
   region; entries carry the country code, shown in the box). The day form
   sets `data-ac-only` on the place field from its activities: 'resort'
-  (only Pistentag/Snowboard) → ski areas, 'peak' (only Skitour/Splitboard)
+  (only Skifahren/Snowboard) → ski areas, 'peak' (only Skitour/Splitboard)
   → peaks, else both (`placeFocus`),
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on
