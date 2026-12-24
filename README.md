@@ -74,7 +74,8 @@ an existing Ski Season Stats data folder is converted on first start.
 - **Suggestions while typing** a place or summit: your own entries, the
   FTT resorts and ~290 ski areas and ~16,000 named peaks of Austria (from
   OpenStreetMap, with heights) – a short list under the field, not a long
-  dropdown; accents and case don't matter.
+  dropdown; accents and case don't matter. Picking a peak or ski area sets
+  the map pin (never over a pin you placed yourself or one from a track).
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
   or a Strava day shifted by one. Merge them with one click – tracks,
@@ -185,6 +186,22 @@ files.
   [OpenSnowMap](https://www.opensnowmap.org/).
 
 Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
+
+## Credits
+
+- **Peaks and ski areas of Austria** (suggestions while typing, automatic
+  map pin): data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+  The derived list `backend/public/app/data/places-at.json` is built with
+  `tools/build-places.js` and stays under the ODbL (see its
+  [README](backend/public/app/data/README.md)). The app credits it in the
+  suggestion list, next to the pin and under More → About.
+- **Map tiles** – OpenTopoMap, basemap.at, Esri, OpenStreetMap and
+  OpenSnowMap – are loaded by the browser straight from their providers,
+  under their own terms; each map shows their attribution.
+- **[Leaflet](https://leafletjs.com/)** 1.9.4, BSD-2-Clause.
+- Freizeitticket Tirol resort list: from
+  [freizeitticket.at](https://www.freizeitticket.at/winter/ski-snowboard/).
 
 ## License
 

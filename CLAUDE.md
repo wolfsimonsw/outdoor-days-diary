@@ -240,7 +240,10 @@ once a season.
   entries, FTT, ski areas, peaks). Data: `public/app/data/places-at.json`,
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on
-  first focus. Re-run the tool once a year or so.
+  first focus. Re-run the tool once a year or so. Picking one with a
+  position fires `ac-pick`; the day form sets the pin from it unless
+  `pinOrigin` is 'user' (placed in this form) or 'track', and a summit
+  wins over a place. Credits: README "Credits", Mehr → Über, the box.
 - Leaflet: a map needs a view before polylines are added (else
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make

@@ -481,6 +481,8 @@ const EN = {
   'Skigebiet': 'Ski area',
   'Gipfel': 'Summit',
   'Gipfel & Skigebiete: © OpenStreetMap-Mitwirkende': 'Summits & ski areas: © OpenStreetMap contributors',
+  'von „{name}“ (OpenStreetMap)': 'from “{name}” (OpenStreetMap)',
+  'Gipfel und Skigebiete für die Vorschläge beim Tippen: © {osm}, verfügbar unter der {odbl}.': 'Peaks and ski areas for the suggestions while typing: © {osm}, available under the {odbl}.',
   'Die Datei ist leer.': 'The file is empty.',
   'Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.': 'An account already exists – a backup can only be restored on the first start.',
   'Es läuft schon eine Wiederherstellung.': 'A restore is already running.',

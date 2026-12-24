@@ -52,6 +52,14 @@ function makeMap(el, opts = {}) {
   return map;
 }
 
+/** Fits a map to its box once the box is laid out – unless the map was
+    removed meanwhile (a view drawn twice in a row), where Leaflet would throw. */
+function sizeSoon(map) {
+  let gone = false;
+  map.once('unload', () => { gone = true; });
+  setTimeout(() => { if (!gone) map.invalidateSize(); }, 60);
+}
+
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 /** Leaflet draws on canvas/SVG attributes: turn "var(--x)" into its value. */
 const resolveColor = (c) => (String(c).startsWith('var(') ? cssVar(c.slice(4, -1)) : c);
@@ -176,7 +184,7 @@ function mountDayMap(el, day, tracks) {
     }
     L.marker([day.lat, day.lon], { icon: countPin(1, [{ value: 1, color: actColor(firstAct) }]) }).addTo(map);
   }
-  setTimeout(() => map.invalidateSize(), 60);
+  sizeSoon(map);
   return {
     map,
     setCursor(p) {
@@ -292,11 +300,13 @@ function mountPinPicker(el, { lat, lon, approx, color, onChange }) {
   if (lat != null) { map.setView([lat, lon], approx ? 11 : 13); if (!approx) set([lat, lon], false); else set([lat, lon], false); }
   else map.setView([47.2, 11.35], 9);
   map.on('click', (e) => set(e.latlng));
-  setTimeout(() => map.invalidateSize(), 60);
+  sizeSoon(map);
   return {
     clear() { set(null); },
+    /** Puts the pin there (a picked place or summit) and shows it. */
+    setPin(ll) { set(L.latLng(ll)); map.setView(ll, Math.max(map.getZoom(), 13), { animate: false }); },
     refreshIcon() { if (marker) marker.setIcon(countPin(1, [{ value: 1, color: color() }])); },
-    destroy() { map.remove(); },
+    destroy() { map.stop(); map.remove(); }, // stop: no pan still running on a removed map
     /** "Große Karte": the same picker almost full screen; "Übernehmen" copies its pin back. */
     expand() {
       openBigPinMap({
@@ -328,7 +338,7 @@ function openBigPinMap({ pin, center, zoom, color, onApply }) {
   map.setView(pin || center, pin ? Math.max(zoom, 14) : zoom);
   set(pin);
   map.on('click', (e) => set(e.latlng));
-  setTimeout(() => map.invalidateSize(), 60);
+  sizeSoon(map);
   const close = () => { map.remove(); ov.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);

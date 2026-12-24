@@ -920,6 +920,12 @@ function loadPlaces() {
       // height of the highest peak of a name, for own entries of that name
       Places.data.eleOf = new Map();
       for (const p of Places.data.peaks) if (!Places.data.eleOf.has(p.key)) Places.data.eleOf.set(p.key, p.ele);
+      // the position of a name, if only one ski area or peak has it (else null)
+      Places.data.posOf = new Map();
+      for (const p of [...Places.data.resorts, ...Places.data.peaks]) {
+        if (p.lat == null) continue;
+        Places.data.posOf.set(p.key, Places.data.posOf.has(p.key) ? null : [p.lat, p.lon]);
+      }
     }).catch(() => { Places.loading = null; }); // try again next time
   }
   return Places.loading;
@@ -927,7 +933,11 @@ function loadPlaces() {
 /** The candidates of a field: own values, FTT names, ski areas, peaks. */
 function acCandidates(kind) {
   const own = (kind === 'location' ? topValues('location', 500) : topValues('summit', 500, { actKey: true }))
-    .map((name) => ({ name, kind: 'own', key: acNorm(name), ele: Places.data?.eleOf.get(acNorm(name)) }));
+    .map((name) => {
+      const key = acNorm(name);
+      const pos = Places.data?.posOf.get(key);
+      return { name, kind: 'own', key, ele: Places.data?.eleOf.get(key), lat: pos?.[0], lon: pos?.[1] };
+    });
   const out = [own];
   if (kind === 'location') out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
   if (Places.data) out.push(...(kind === 'location' ? [Places.data.resorts, Places.data.peaks] : [Places.data.peaks]));
@@ -1006,6 +1016,8 @@ function acPick(i) {
   input.value = c.name;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
+  // the day form puts the pin there (see openForm)
+  if (c.lat != null) input.dispatchEvent(new CustomEvent('ac-pick', { bubbles: true, detail: { field: input.dataset.ac, name: c.name, lat: c.lat, lon: c.lon } }));
   acClose();
 }
 function acSetActive(i) {
@@ -1133,6 +1145,11 @@ function openForm(existing, preset = {}) {
   let rating = d.rating || null;
   let pin = d.coord_source && d.coord_source !== 'approx' && d.lat != null ? { lat: d.lat, lon: d.lon } : null;
   let pinTouched = false;
+  // where the pin comes from: 'track' / 'saved' (stored), 'user' (clicked or
+  // dragged here), 'summit' / 'location' (set from a picked suggestion)
+  let pinOrigin = d.coord_source === 'track' ? 'track' : pin ? 'saved' : null;
+  let pinFrom = '';
+  let autoPin = false;
   let picker = null;
 
   const detailInput = (a, f) => {
@@ -1200,7 +1217,7 @@ function openForm(existing, preset = {}) {
       ...saved.filter((c) => !names.has(c.toLowerCase())).map((c) => `<button type="button" class="fav" data-crew="${esc(c)}">+ ${esc(c)}</button>`),
       ...pastCrew.filter((c) => !names.has(c.toLowerCase())).map((c) => `<button type="button" data-crew="${esc(c)}">+ ${esc(c)}</button>`),
     ].join('');
-    el.querySelector('#pin-hint').textContent = pin ? `${pin.lat.toFixed(5)}, ${pin.lon.toFixed(5)}${d.coord_source === 'track' && !pinTouched ? ` · ${t('vom GPS-Track')}` : ''}` : d.coord_source === 'approx' ? t('Ungefähre Position aus dem Ortsnamen – klick auf die Karte für den genauen Punkt') : t('Klick auf die Karte, um den Ort zu markieren');
+    el.querySelector('#pin-hint').textContent = pin ? `${pin.lat.toFixed(5)}, ${pin.lon.toFixed(5)}${d.coord_source === 'track' && !pinTouched ? ` · ${t('vom GPS-Track')}` : pinFrom ? ` · ${t('von „{name}“ (OpenStreetMap)', { name: pinFrom })}` : ''}` : d.coord_source === 'approx' ? t('Ungefähre Position aus dem Ortsnamen – klick auf die Karte für den genauen Punkt') : t('Klick auf die Karte, um den Ort zu markieren');
     el.querySelector('#apply-wrap').hidden = !(pin && pinTouched && form.location.value.trim());
     picker?.refreshIcon();
   };
@@ -1287,11 +1304,28 @@ function openForm(existing, preset = {}) {
   });
   picker = mountPinPicker(el.querySelector('#pinmap'), {
     lat: d.lat, lon: d.lon, approx: d.coord_source === 'approx', color: () => actColor(acts[0]),
-    onChange: (ll) => { pin = ll ? { lat: ll.lat, lon: ll.lng } : null; pinTouched = true; sync(); },
+    onChange: (ll) => {
+      pin = ll ? { lat: ll.lat, lon: ll.lng } : null;
+      pinTouched = true;
+      if (!autoPin) { pinOrigin = ll ? 'user' : null; pinFrom = ''; }
+      sync();
+    },
   });
   cleanups.push(() => picker.destroy());
   el.querySelector('#pin-clear').addEventListener('click', () => picker.clear());
   el.querySelector('#pin-big').addEventListener('click', () => picker.expand());
+  // a picked peak or ski area places the pin – never over one set by hand
+  // here or one from a GPS track; a summit wins over a place
+  el.addEventListener('ac-pick', (e) => {
+    const { field, name, lat, lon } = e.detail;
+    if (pinOrigin === 'user' || pinOrigin === 'track' || (field === 'location' && pinOrigin === 'summit')) return;
+    autoPin = true;
+    picker.setPin([lat, lon]);
+    autoPin = false;
+    pinOrigin = field === 'summit' ? 'summit' : 'location';
+    pinFrom = name;
+    sync();
+  });
   drawActs();
 
   form.addEventListener('submit', async (e) => {
@@ -2191,6 +2225,10 @@ function viewSettings(main) {
       </section>` : ''}
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
         <p class="small muted" style="margin:0">${versionText()}. ${t('Karten: OpenTopoMap, basemap.at, Esri, OpenStreetMap, OpenSnowMap – die Kacheln lädt dein Browser direkt bei den Anbietern. Positionen aus Ortsnamen sind ungefähr.')}</p>
+        <p class="small muted" style="margin:8px 0 0">${t('Gipfel und Skigebiete für die Vorschläge beim Tippen: © {osm}, verfügbar unter der {odbl}.', {
+          osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>',
+          odbl: '<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL)</a>',
+        })}</p>
       </section>
     </div>`;
   wireInstall(main);
