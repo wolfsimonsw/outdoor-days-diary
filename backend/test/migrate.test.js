@@ -1,4 +1,4 @@
-// A Ski Season Stats data folder is converted to days with one ski activity.
+// An older ski-only data folder is converted to days with one ski activity.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');

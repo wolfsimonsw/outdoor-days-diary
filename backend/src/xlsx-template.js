@@ -1,4 +1,4 @@
-// Builds an empty ski log workbook (the "Ski Season Stats" format) that the Excel import reads
+// Builds an empty ski log workbook that the Excel import reads
 // back: one sheet named "YYYY-YYYY Ski Season", a totals block (formulas, so
 // the import preview can check the counts), a "Ski Resort Days" and a
 // "Ski Tours" section with the header names excel-import.js looks for.

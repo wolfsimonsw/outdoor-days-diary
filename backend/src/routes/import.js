@@ -1,7 +1,7 @@
 // Excel import. POST the .xlsx file as the raw request body.
 //   ?mode=preview  parse only, report what would happen
 //   ?mode=import   replace earlier Excel imports with this file
-// The workbook is the "Ski Season Stats" log: every row becomes a day with
+// The workbook is the Excel ski log: every row becomes a day with
 // one ski activity. Re-importing is safe: earlier Excel rows are replaced,
 // except days that were edited in the app or got a GPS track — those are
 // kept, and the matching row from the file is skipped (same season, type,

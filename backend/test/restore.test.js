@@ -1,6 +1,6 @@
 // Restoring a backup on a fresh start (POST /api/auth/restore): a real
 // archive made by backup.js in a child process, restored into a fresh data
-// folder through the route; plus an old Ski Season Stats backup, and the
+// folder through the route; plus an old ski-only backup, and the
 // cases that must not touch anything.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -108,7 +108,7 @@ test('a backup restores on a fresh start, and only then', async () => {
   assert.strictEqual(again.body.code, 'not_fresh');
 });
 
-test('an old Ski Season Stats backup is converted', () => {
+test('an old ski-only backup is converted', () => {
   const Database = require('better-sqlite3');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-restore-ski-'));
   const oldDb = path.join(dir, 'old.db');

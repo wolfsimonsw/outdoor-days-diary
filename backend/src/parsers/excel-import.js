@@ -1,4 +1,4 @@
-// Turns the "Ski Season Stats" workbook (exported from Numbers, one sheet per
+// Turns the Excel ski log workbook (exported from Numbers, one sheet per
 // season) into ski days. Each season sheet has a totals block, a "Ski Resort
 // Days" table and a "Ski Tours" table. The column layout changed over the
 // years, so columns are found by their header text, not their position:

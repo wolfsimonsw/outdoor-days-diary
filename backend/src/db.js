@@ -148,7 +148,7 @@ const SCHEMA = `
 `;
 
 /**
- * A data folder from Ski Season Stats (days with type resort|tour and the ski
+ * An older ski-only data folder (days with type resort|tour and the ski
  * fields as columns) is converted in place: each old day becomes a day with
  * one ski activity of the same id, its tracks move to that activity.
  */
@@ -181,7 +181,7 @@ function migrateFromSkiSeasonStats() {
     if (bad.length) throw new Error(`Migration left ${bad.length} broken references`);
   })();
   db.pragma('foreign_keys = ON');
-  console.log('[db] converted a Ski Season Stats database: every day now has one ski activity');
+  console.log('[db] converted an older ski-only database: every day now has one ski activity');
   return true;
 }
 
@@ -194,14 +194,14 @@ const MOVED_TYPES = [
 /**
  * Brings the database to the current schema: on every start, and again
  * after a backup was restored into it (restore.js) – the backup may be
- * from an older version or from Ski Season Stats.
+ * from an older version, including the ski-only layout.
  */
 function migrate() {
   if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
   db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
   // Columns added later (SCHEMA has them for new databases).
   const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
-  // the "Skisaison" tab (the Ski Season Stats view): shown unless switched off under Mehr
+  // the "Skisaison" tab (season overview for skiing): shown unless switched off under Mehr
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
   for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
     const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
