@@ -16,7 +16,7 @@
 #
 # Optional settings: one per line in a `.env` file next to this one
 # (e.g. `HOST_PORT=8080`), then `docker compose up -d` again.
-#   IMAGE_TAG (default: latest; or sha-1a2b3c4 / 0.5.14 to pin or roll back)
+#   IMAGE_TAG (default: latest; or sha-1a2b3c4 / 1.0.0 to pin or roll back)
 #   HOST_PORT (default: 3010)
 #   HOST_BIND (default: 0.0.0.0 = every interface of the host)
 #   TZ (default: Europe/Vienna)
