@@ -5,7 +5,7 @@ Guidance for Claude Code in this repository.
 ## What this is
 
 Outdoor Days Diary: a self-hosted logbook of outdoor days (skiing,
-paragliding, hiking, biking, climbing …), forked from Ski Season Stats. Node + Express + SQLite
+paragliding, hiking, biking, climbing …). Node + Express + SQLite
 (better-sqlite3) in one Docker image; the frontend is static files with no
 build step. Deployment model: Tailscale/LAN only, no HTTPS or rate
 limiting of its own, manual redeploys in Portainer. Repo `github.com/wolfsimonsw/outdoor-days-diary` (MIT),
@@ -14,7 +14,7 @@ image on ghcr.io, CI on GitHub Actions.
 ```
 backend/src/index.js          Express app, static serving, error handler
 backend/src/db.js             schema (users, sessions, days, activities, tracks, crew_members,
-                              settings); converts a Ski Season Stats database on start
+                              settings); converts an older ski-only database on start
 backend/src/auth.js           bearer-token sessions
 backend/src/days-store.js     day + activity validation/normalisation, coordinates, totals
                               from tracks, shared queries
@@ -30,7 +30,7 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends)
 backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26"
 backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no dependency)
-backend/src/parsers/excel-import.js  the "Ski Season Stats" workbook -> days (one ski activity each)
+backend/src/parsers/excel-import.js  the Excel ski log workbook -> days (one ski activity each)
 backend/src/parsers/strava.js the Strava account export: activities.csv (English or German
                               headers) + activities/* files; Strava type -> sport/type
 backend/src/parsers/fit.js    FIT reader (records + session), hand-written; full sport and
@@ -214,7 +214,7 @@ once a season.
   transaction (`mergeDays` / `mergeActivities` in days-store.js; the kept
   activity takes over tracks, empty numbers and the `external_id`). The
   Skisaison tab (`#/ski`) is `viewOverview(main, { ski: true })`: fixed to
-  skiing and seasons, no sport chips, the six tiles of Ski Season Stats; it
+  skiing and seasons, no sport chips, six fixed ski tiles; it
   is shown per account (`users.ski_tab`, default on, `PUT /api/auth/prefs
   { skiTab }`, sent as `user.skiTab`). Pass the sport/kind explicitly
   (`activePeriod(kind, sport)`, `inPeriod(days, p, kind)`,
