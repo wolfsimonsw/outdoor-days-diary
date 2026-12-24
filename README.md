@@ -18,9 +18,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
 </p>
 
-Forked from [Ski Season Stats](https://github.com/wolfsimonsw/ski-season-statistics);
-an existing Ski Season Stats data folder is converted on first start.
-
 ## Features
 
 - **Days with several activities.** A day has a place, weather, crew,
@@ -61,7 +58,7 @@ an existing Ski Season Stats data folder is converted on first start.
   crew, longest streak, a comparison with the same date last year, charts
   per year/season, month and weekday, cumulative progress next to earlier
   years, a calendar, and records. Every chart has a tooltip and a table view.
-- **A "Ski season" tab** with the season overview of Ski Season Stats –
+- **A "Ski season" tab** with a season overview for skiing –
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
 - **Tour log** (Tourenbuch): every ski and splitboard tour with summit,
@@ -108,8 +105,8 @@ an existing Ski Season Stats data folder is converted on first start.
   elevation profile.
 - **One map for everything:** a pin per place, all GPS tracks, a choice
   of base layers and an optional OpenSnowMap piste overlay.
-- **Excel ski log import and template** (the Ski Season Stats workbook,
-  one sheet per season), checked against the sheet's own totals.
+- **Excel ski log import and template** (one sheet per season), checked
+  against the sheet's own totals.
 - **Accounts** (each with its own diary), CSV export (one row per
   activity) and JSON export, and **built-in nightly backups**. On a fresh
   install the first screen can restore a backup instead of starting empty.
