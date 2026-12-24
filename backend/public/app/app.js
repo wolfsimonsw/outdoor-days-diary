@@ -898,6 +898,152 @@ function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
 }
 
+/* ---------------- place & summit suggestions ---------------- */
+/*
+ * Inputs with data-ac="location" | "summit" get a short list of suggestions
+ * while typing (no long dropdown): your own entries first, then (location)
+ * FTT resorts, then the ski areas and peaks of Austria from
+ * data/places-at.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
+ * on first use. Matching ignores case, accents and punctuation ("kuhtai",
+ * "st anton"); every typed word must occur, word starts rank first.
+ */
+const acNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
+  .replace(/\bsankt\b/g, 'st').replace(/[^a-z0-9]+/g, ' ').trim();
+const Places = { data: null, loading: null };
+function loadPlaces() {
+  if (!Places.loading) {
+    Places.loading = fetch('/app/data/places-at.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((d) => {
+      Places.data = {
+        resorts: d.resorts.map(([name, lat, lon]) => ({ name, kind: 'resort', key: acNorm(name), lat, lon })),
+        peaks: d.peaks.map(([name, ele, lat, lon]) => ({ name, kind: 'peak', ele, key: acNorm(name), lat, lon })),
+      };
+      // height of the highest peak of a name, for own entries of that name
+      Places.data.eleOf = new Map();
+      for (const p of Places.data.peaks) if (!Places.data.eleOf.has(p.key)) Places.data.eleOf.set(p.key, p.ele);
+    }).catch(() => { Places.loading = null; }); // try again next time
+  }
+  return Places.loading;
+}
+/** The candidates of a field: own values, FTT names, ski areas, peaks. */
+function acCandidates(kind) {
+  const own = (kind === 'location' ? topValues('location', 500) : topValues('summit', 500, { actKey: true }))
+    .map((name) => ({ name, kind: 'own', key: acNorm(name), ele: Places.data?.eleOf.get(acNorm(name)) }));
+  const out = [own];
+  if (kind === 'location') out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
+  if (Places.data) out.push(...(kind === 'location' ? [Places.data.resorts, Places.data.peaks] : [Places.data.peaks]));
+  return out;
+}
+function acMatches(kind, q) {
+  const words = acNorm(q).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const qs = words.join(' ');
+  const hits = [];
+  const seen = new Set();
+  acCandidates(kind).forEach((group, gi) => {
+    for (const c of group) {
+      const k = c.key;
+      if (!words.every((w) => k.includes(w))) continue;
+      const score = k.startsWith(qs) ? 0 : words.every((w) => k.startsWith(w) || k.includes(` ${w}`)) ? 1 : 2;
+      const dedupe = c.name.toLowerCase();
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      hits.push({ ...c, score, gi });
+    }
+  });
+  // word matches before substrings; own entries first (most used first), then FTT, ski areas, peaks (highest first)
+  hits.sort((a, b) => a.score - b.score || a.gi - b.gi || (a.kind === 'peak' && b.kind === 'peak' ? b.ele - a.ele : 0) || (a.kind === 'own' ? 0 : a.name.localeCompare(b.name)));
+  return hits.slice(0, 6);
+}
+const acBox = { el: null, input: null, items: [], active: -1 };
+function acClose() {
+  if (acBox.el) acBox.el.hidden = true;
+  acBox.input = null; acBox.items = []; acBox.active = -1;
+}
+function acPlace() {
+  const { el, input } = acBox;
+  if (!el || !input || el.hidden) return;
+  const r = input.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const top = vv ? vv.offsetTop : 0;
+  const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  el.style.left = `${r.left}px`;
+  el.style.width = `${r.width}px`;
+  const h = el.offsetHeight;
+  // below the field, or above it when the keyboard leaves no room below
+  const up = r.bottom + h + 6 > bottom && r.top - h - 6 >= top;
+  el.style.top = `${up ? r.top - h - 4 : r.bottom + 4}px`;
+}
+function acRender() {
+  const { input } = acBox;
+  const items = acMatches(input.dataset.ac, input.value);
+  // nothing to add: no match, or exactly what is typed
+  if (!items.length || (items.length === 1 && items[0].name === input.value.trim())) { acBox.el.hidden = true; acBox.items = []; return; }
+  acBox.items = items;
+  acBox.active = -1;
+  const words = acNorm(input.value).split(' ').filter(Boolean);
+  const mark = (name) => {
+    // highlight the typed words where they match letter for letter (accents aside)
+    const n = acNorm(name);
+    if (n.length !== name.length) return esc(name);
+    const on = new Array(name.length).fill(false);
+    for (const w of words) { let i = n.indexOf(w); while (i >= 0) { for (let j = i; j < i + w.length; j++) on[j] = true; i = n.indexOf(w, i + w.length); } }
+    let html = '';
+    for (let i = 0; i < name.length; i++) html += (on[i] && !on[i - 1] ? '<b>' : '') + esc(name[i]) + (on[i] && !on[i + 1] ? '</b>' : '');
+    return html;
+  };
+  const meta = (c) => (c.kind === 'own' ? `${t('schon eingetragen')}${c.ele ? ` · ${fmtInt(c.ele)} m` : ''}` : c.kind === 'ftt' ? `Freizeitticket Tirol${c.official !== c.name ? ` · ${esc(c.official)}` : ''}`
+    : c.kind === 'resort' ? t('Skigebiet') : `${t('Gipfel')} · ${fmtInt(c.ele)} m`);
+  const osm = items.some((c) => c.kind === 'resort' || c.kind === 'peak');
+  acBox.el.innerHTML = items.map((c, i) => `<button type="button" class="ac-item" data-i="${i}" role="option"><span class="ac-name">${mark(c.name)}</span><span class="ac-meta">${meta(c)}</span></button>`).join('')
+    + (osm ? `<div class="ac-src">${t('Gipfel & Skigebiete: © OpenStreetMap-Mitwirkende')}</div>` : '');
+  acBox.el.hidden = false;
+  acPlace();
+}
+function acPick(i) {
+  const c = acBox.items[i];
+  const input = acBox.input;
+  if (!c || !input) return;
+  input.value = c.name;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  acClose();
+}
+function acSetActive(i) {
+  acBox.active = i;
+  acBox.el.querySelectorAll('.ac-item').forEach((b, k) => b.classList.toggle('active', k === i));
+}
+document.addEventListener('focusin', (e) => {
+  const input = e.target;
+  if (!(input instanceof HTMLInputElement) || !input.dataset.ac) return;
+  if (!acBox.el) {
+    acBox.el = document.createElement('div');
+    acBox.el.className = 'ac-box';
+    acBox.el.setAttribute('role', 'listbox');
+    acBox.el.hidden = true;
+    document.body.appendChild(acBox.el);
+    // mousedown: pick before the input loses focus
+    acBox.el.addEventListener('mousedown', (ev) => { ev.preventDefault(); const b = ev.target.closest('.ac-item'); if (b) acPick(Number(b.dataset.i)); });
+  }
+  acBox.input = input;
+  loadPlaces().then(() => { if (acBox.input === input && document.activeElement === input && input.value.trim()) acRender(); });
+  if (input.dataset.acWired) return;
+  input.dataset.acWired = '1';
+  input.addEventListener('input', () => { if (acBox.input === input) acRender(); });
+  input.addEventListener('keydown', (ev) => {
+    if (acBox.input !== input || acBox.el.hidden || !acBox.items.length) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      const n = acBox.items.length;
+      acSetActive(((acBox.active + (ev.key === 'ArrowDown' ? 1 : -1)) % n + n) % n);
+    } else if (ev.key === 'Enter' && acBox.active >= 0) { ev.preventDefault(); acPick(acBox.active); }
+    else if (ev.key === 'Escape') { ev.stopPropagation(); acClose(); }
+  });
+  input.addEventListener('blur', () => setTimeout(() => { if (acBox.input === input && document.activeElement !== input) acClose(); }, 120));
+});
+window.addEventListener('resize', acPlace);
+window.visualViewport?.addEventListener('resize', acPlace);
+document.addEventListener('scroll', acPlace, true);
+
 /** The sport a new day starts with: the picked one, else the most recent. */
 function defaultSport() {
   if (activeSport() !== 'all') return activeSport();
@@ -951,7 +1097,7 @@ function openForm(existing, preset = {}) {
         <label class="field" data-show="month"><span>${t('Monat')}</span><input type="month" name="date_month" value="${d.date ? esc(d.date.slice(0, 7)) : ''}"></label>
         <label class="field" data-show="none"><span>${t('Jahr')}</span><input name="year" type="number" min="1900" max="2200" inputmode="numeric" value="${d.year ?? ''}" placeholder="${new Date().getFullYear()}"></label>
         <label class="field" data-show="none"><span>${t('Skisaison (optional)')}</span><select name="season"><option value="">–</option>${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-        <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input name="location" list="dl-loc" value="${esc(d.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
+        <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input name="location" data-ac="location" autocomplete="off" value="${esc(d.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
           <select id="ftt-pick" aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select></div></label>
 
         <div class="full acts-head"><h3>${t('Aktivitäten')}</h3><span class="hint">${t('Mehrere an einem Tag, z. B. Skitour am Vormittag und Flug am Nachmittag')}</span></div>
@@ -975,11 +1121,10 @@ function openForm(existing, preset = {}) {
         </div>
         <div class="error-text full" id="form-error" hidden></div>
       </form>
-      <datalist id="dl-loc">${[...new Set([...topValues('location', 200), ...FTT_RESORTS.map(([n]) => n)])].map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-cond">${topValues('conditions', 40, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-weather">${topValues('weather').map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-pass">${['FTT', ...topValues('pass', 40, { actKey: true })].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
-      ${['launch', 'landing', 'glider', 'summit'].map((k) => `<datalist id="dl-${k}">${topValues(k, 60, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
+      ${['launch', 'landing', 'glider'].map((k) => `<datalist id="dl-${k}">${topValues(k, 60, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
     </div>`, {
     onClose: () => { if (existing) openDay(existing.id); else closeDrawer(); },
   });
@@ -1000,7 +1145,8 @@ function openForm(existing, preset = {}) {
     }
     if (f.kind === 'multi') return multiPick(f, v);
     if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
-    const list = ['pass', 'launch', 'landing', 'glider', 'summit'].includes(f.key) ? ` list="dl-${f.key}"` : '';
+    if (f.key === 'summit') return `<input data-d="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" value="${esc(v)}"${ph}>`;
+    const list = ['pass', 'launch', 'landing', 'glider'].includes(f.key) ? ` list="dl-${f.key}"` : '';
     return `<input data-d="${f.key}" maxlength="${f.max || 200}" value="${esc(v)}"${list}${ph}>`;
   };
   const actCard = (a, i) => {
@@ -1795,7 +1941,7 @@ function bulkDialog(ids, done) {
   const editor = (f) => {
     if (f.kind === 'multi') return multiPick(f, '');
     if (f.kind === 'select') return `<select data-b="${f.key}"><option value="">${t('(leeren)')}</option>${f.options.map((o) => `<option value="${esc(o)}">${esc(optionLabel(f, o))}</option>`).join('')}</select>`;
-    return `<input data-b="${f.key}" maxlength="${f.max || 200}" ${f.key === 'summit' ? 'list="dl-bulk-summit"' : ''} placeholder="${esc(f.placeholder ? L10N(f.placeholder) : t('(leeren)'))}">`;
+    return `<input data-b="${f.key}" maxlength="${f.max || 200}" ${f.key === 'summit' ? 'data-ac="summit" autocomplete="off"' : ''} placeholder="${esc(f.placeholder ? L10N(f.placeholder) : t('(leeren)'))}">`;
   };
   const ov = document.createElement('div');
   ov.className = 'overlay center';
@@ -1805,7 +1951,6 @@ function bulkDialog(ids, done) {
     <div class="bulk-fields">${fields.map((f) => `<div class="bulk-row" data-key="${f.key}">
       <label class="check"><input type="checkbox" data-on="${f.key}">${esc(L10N(f.label))}</label>
       <div class="field bulk-editor">${editor(f)}</div></div>`).join('')}</div>
-    <datalist id="dl-bulk-summit">${topValues('summit', 60, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
     <div class="error-text" hidden></div>
     <div class="actions"><button class="btn" data-no>${t('Abbrechen')}</button><button class="btn primary" data-yes disabled>${t('Übernehmen')}</button></div></div>`;
   document.body.appendChild(ov);

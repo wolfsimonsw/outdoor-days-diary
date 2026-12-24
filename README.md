@@ -71,6 +71,10 @@ an existing Ski Season Stats data folder is converted on first start.
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
+- **Suggestions while typing** a place or summit: your own entries, the
+  FTT resorts and ~290 ski areas and ~16,000 named peaks of Austria (from
+  OpenStreetMap, with heights) – a short list under the field, not a long
+  dropdown; accents and case don't matter.
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
   or a Strava day shifted by one. Merge them with one click – tracks,
@@ -186,4 +190,7 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 [MIT](LICENSE). Leaflet, vendored under `backend/public/vendor/leaflet`,
 is BSD-2-Clause (its licence file is included). Map tiles come from their
-providers under their own terms.
+providers under their own terms. The list of Austrian ski areas and peaks
+(`backend/public/app/data/places-at.json`) is © OpenStreetMap
+contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/),
+see its [README](backend/public/app/data/README.md).

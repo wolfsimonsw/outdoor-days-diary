@@ -235,6 +235,12 @@ once a season.
   `openBigPinMap` (overlay, wheel zoom on) and copies its pin back on
   "Übernehmen". Overlays use `.overlay.center`, which keeps Escape from
   also closing the drawer.
+- Place/summit suggestions: inputs with `data-ac="location|summit"` (one
+  delegated focusin handler, one fixed `.ac-box`; `acMatches` ranks own
+  entries, FTT, ski areas, peaks). Data: `public/app/data/places-at.json`,
+  built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
+  keep the attribution line in the box and the data README); loaded on
+  first focus. Re-run the tool once a year or so.
 - Leaflet: a map needs a view before polylines are added (else
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make
