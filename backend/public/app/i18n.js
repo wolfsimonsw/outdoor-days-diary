@@ -268,6 +268,7 @@ const EN = {
   'Dieser Track hat keine Höhendaten.': 'This track has no elevation data.',
   'Abspielen': 'Play',
   'Fahr mit der Maus über das Profil': 'Move the mouse over the profile',
+  'Tippe aufs Profil oder wisch darüber': 'Tap or slide along the profile',
   'Stopp': 'Stop',
 
   // import

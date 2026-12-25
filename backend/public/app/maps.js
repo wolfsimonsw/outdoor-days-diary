@@ -203,7 +203,7 @@ function mountProfile(el, track, mapCtl, color = 'var(--accent)') {
   if (pts.length < 2) { el.innerHTML = `<p class="muted small">${t('Dieser Track hat keine Höhendaten.')}</p>`; return { destroy() {} }; }
   el.innerHTML = `<div class="profile-tools">
       <button class="btn sm" type="button" data-play>${icon('play')}<span>${t('Abspielen')}</span></button>
-      <span class="profile-readout" data-readout>${t('Fahr mit der Maus über das Profil')}</span>
+      <span class="profile-readout" data-readout>${matchMedia('(hover: none)').matches ? t('Tippe aufs Profil oder wisch darüber') : t('Fahr mit der Maus über das Profil')}</span>
     </div><div class="chart profile"><svg></svg></div>`;
   const svg = el.querySelector('.profile svg');
   const readout = el.querySelector('[data-readout]');

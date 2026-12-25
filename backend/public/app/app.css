@@ -262,6 +262,7 @@ table.data th { color: var(--text-2); font-weight: 600; }
 
 /* ---------- day list ---------- */
 .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.filters .seg { flex-wrap: wrap; max-width: 100%; } /* many sports: wrap instead of widening the page on phones */
 .search {
   flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 0 12px;
@@ -291,8 +292,8 @@ table.data th { color: var(--text-2); font-weight: 600; }
 .datebox .d { font-size: 20px; font-weight: 750; letter-spacing: -0.02em; }
 .datebox .w { font-size: 11px; color: var(--text-2); font-weight: 650; text-transform: uppercase; margin-top: 2px; }
 .datebox.vague .d { font-size: 13px; padding: 4px 0; }
-.dayrow .title { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15.5px; min-width: 0; }
-.dayrow .title .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dayrow .title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 650; font-size: 15.5px; min-width: 0; }
+.dayrow .title .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } /* badges wrap below instead of squeezing the place name */
 .dayrow .meta { color: var(--text-2); font-size: 13px; margin-top: 3px; display: flex; gap: 6px 14px; flex-wrap: wrap; }
 .dayrow .meta span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .dayrow .meta svg { width: 14px; height: 14px; flex: none; opacity: 0.75; }
@@ -377,6 +378,7 @@ a.badge { text-decoration: none; }
   display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--border);
   background: var(--surface); cursor: pointer; text-align: left; font-weight: 650;
 }
+.typepick button > span { min-width: 0; overflow-wrap: break-word; hyphens: auto; } /* long type names wrap inside the card */
 .typepick button small { display: block; font-weight: 500; color: var(--text-2); font-size: 12px; }
 .typepick button svg { width: 26px; height: 26px; flex: none; }
 .typepick button.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -509,14 +511,16 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
   .import-item { grid-template-columns: 1fr; }
   .import-item .pv { width: 100%; height: 160px; }
   .mapwrap { height: calc(100vh - 57px - 64px); }
-  .map-panel { width: auto; right: 14px; max-height: 45%; }
+  .map-panel { width: auto; right: 62px; max-height: 45%; } /* room for the zoom and layer buttons on the right */
   .map-panel.collapsed .collapsible { display: none; }
   .map-toggle { display: inline-flex; }
   .records { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 520px) {
+  .card-head { flex-wrap: wrap; } /* a control drops below a long title instead of squeezing it */
+  .typepick button { padding: 10px; gap: 8px; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dayrow { grid-template-columns: 48px 1fr; }
+  .dayrow { grid-template-columns: 48px minmax(0, 1fr); }
   .dayrow .right { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
   .brand small { display: none; }
 }
@@ -644,7 +648,7 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .tr-method ul { margin: 12px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .goals { display: flex; flex-direction: column; gap: 18px; }
 .goal-head { display: flex; align-items: center; gap: 10px; }
-.goal-title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; overflow-wrap: anywhere; } /* long names wrap (an ellipsis cannot work on a flex box) */
 .goal-title svg { width: 17px; height: 17px; color: var(--c); flex: none; }
 .goal-val { color: var(--text-2); font-size: 13.5px; white-space: nowrap; }
 .goal-val b { color: var(--text); font-size: 15px; }
@@ -718,8 +722,8 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .dup-compare-head > div { flex: 1; min-width: 0; }
 .dup-map { height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
 .dup-table-wrap { overflow-x: auto; margin-top: 14px; }
-.dup-table th[scope=row] { text-align: left; color: var(--text-2); font-weight: 550; white-space: nowrap; }
-.dup-table td, .dup-table thead th { white-space: pre-line; vertical-align: top; text-align: left; }
+table.dup-table th[scope=row] { text-align: left; color: var(--text-2); font-weight: 550; white-space: nowrap; }
+table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-align: top; text-align: left; }
 .dup-table tr.diff td { background: color-mix(in srgb, var(--warn) 16%, transparent); font-weight: 600; }
 .dup-table tr.same td { color: var(--text-2); }
 .dup-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
@@ -745,6 +749,7 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .summit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .summit-chips .chip b { color: var(--text-3); font-weight: 650; margin-left: 2px; }
 .tour-safety { align-items: center; }
+.tour-safety .badge.warn { flex: 0 1 auto; min-width: 0; } /* long alarm signs wrap inside the row */
 .badge.ok { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 .badge.turned { background: var(--surface-2); color: var(--text); white-space: normal; text-align: left; }
 .badge.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); white-space: normal; text-align: left; }
@@ -756,7 +761,11 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .tb-select { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; color: var(--text); font-weight: 600; font-size: 13.5px; }
 .tour-filters .chip b { color: var(--text-3); margin-left: 4px; }
 /* selecting tours for bulk edit */
-.tourrow.selecting { grid-template-columns: 26px 56px 1fr auto; }
+.tourrow.selecting { grid-template-columns: 26px 56px minmax(0, 1fr) auto; }
+@media (max-width: 520px) {
+  .tourrow.selecting { grid-template-columns: 22px 48px minmax(0, 1fr); gap: 10px; }
+  .tourrow.selecting .right { grid-column: 3; }
+}
 .tour-check { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--border-strong, var(--text-3)); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; }
 .tourrow.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 .tourrow.selected .tour-check { background: var(--accent); border-color: var(--accent); }
@@ -799,3 +808,15 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .ip-bar.indeterminate i { width: 35%; position: absolute; animation: ip-slide 1.3s ease-in-out infinite; }
 @keyframes ip-slide { from { left: -35%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .ip-bar i { transition: none; } .ip-bar.indeterminate i { animation: none; left: 0; width: 100%; opacity: 0.35; } }
+
+@media (pointer: coarse) {
+  /* bigger tap areas on touch screens; the negative margins keep the layout as it was */
+  .table-toggle { padding: 10px 8px; margin: -8px -4px; }
+  .lang-toggle { top: 4px; right: 6px; }
+  .lang-toggle button { padding: 10px 9px; }
+  .suggest { gap: 8px; }
+  .suggest button { padding: 8px 12px; font-size: 13.5px; }
+  .starpick button { font-size: 30px; padding: 4px 5px; }
+  .crewchip { padding-top: 2px; padding-bottom: 2px; }
+  .crewchip button { padding: 9px; margin: -4px -2px; }
+}

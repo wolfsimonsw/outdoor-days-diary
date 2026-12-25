@@ -346,3 +346,14 @@ once a season.
   `_clipPoints` crashes). Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make
   the header the containing block of the fixed bottom nav.
+- **Phones first-class (the user's rule):** every UI change must work well
+  on a phone. Before calling it done, render the changed view at 390×844
+  (mobile emulation) and check: no sideways scroll
+  (`documentElement.scrollWidth <= innerWidth`), nothing cut off, rows of
+  buttons wrap (`flex-wrap`), tables scroll inside their own box, overlays
+  fit the screen (full-screen under 600px like `.bigmap-dialog` /
+  `.dup-compare`), tap targets stay usable (bigger touch areas live in the
+  `@media (pointer: coarse)` block at the end of app.css; grid columns that
+  hold text are `minmax(0, 1fr)`, never a bare `1fr`). Check German and
+  English (longer words), light and dark. A sweep that visits every view and
+  dialog this way caught all of 1.0.13's fixes.
