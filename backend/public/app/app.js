@@ -1648,8 +1648,13 @@ function viewImport(main) {
   async function handleFiles(files, fromFolder = false) {
     const out = main.querySelector('#files-result');
     // from a folder only what the import reads (an unpacked Garmin export is mostly other JSON)
-    const wanted = files.filter((f) => /\.(zip|fit|gpx|tcx|igc|gz)$/i.test(f.name) || /summarizedActivities[^/]*\.json$/i.test(f.name));
-    if (!wanted.length) { out.innerHTML = `<p class="error-text">${t('Keine Aktivitätsdateien gefunden (.zip, .fit, .gpx, .tcx, .igc).')}</p>`; return; }
+    const matching = files.filter((f) => /\.(zip|fit|gpx|tcx|igc|gz)$/i.test(f.name) || /summarizedActivities[^/]*\.json$/i.test(f.name));
+    if (!matching.length) { out.innerHTML = `<p class="error-text">${t('Keine Aktivitätsdateien gefunden (.zip, .fit, .gpx, .tcx, .igc).')}</p>`; return; }
+    // exports (Suunto especially) contain 0-byte files for activities without data: skip them
+    const wanted = matching.filter((f) => f.size > 0);
+    let empty = matching.length - wanted.length;
+    const allEmpty = () => { out.innerHTML = `<p class="error-text">${tn(empty, '{n} Datei, aber sie ist leer.', '{n} Dateien, aber alle sind leer.')}</p>`; };
+    if (!wanted.length) { allEmpty(); return; }
     const total = wanted.reduce((a, f) => a + f.size, 0);
     let token = null;
     let sent = 0;
@@ -1657,13 +1662,19 @@ function viewImport(main) {
       for (const [i, f] of wanted.entries()) {
         out.innerHTML = `<p class="muted">${t('Lade hoch: Datei {i} von {n} ({done} von {size}) …', { i: i + 1, n: wanted.length, done: fmtBytes(sent), size: fmtBytes(total) })}</p>`;
         const name = fromFolder && f.webkitRelativePath ? f.webkitRelativePath.split('/').pop() : f.name;
-        const r = await Api.post(`/api/import/files/upload?name=${encodeURIComponent(name)}${token ? `&token=${token}` : ''}`, f, { headers: { 'Content-Type': 'application/octet-stream' } });
-        token = r.token;
+        try {
+          const r = await Api.post(`/api/import/files/upload?name=${encodeURIComponent(name)}${token ? `&token=${token}` : ''}`, f, { headers: { 'Content-Type': 'application/octet-stream' } });
+          token = r.token;
+        } catch (e) {
+          if (e.code !== 'empty') throw e;
+          empty++; // the browser reported a size but sent nothing: skip this one too
+        }
         sent += f.size;
       }
+      if (!token) { allEmpty(); return; }
       out.innerHTML = `<p class="muted">${t('Lese {n} Dateien … das kann bei einem großen Export ein paar Minuten dauern', { n: wanted.length })}</p>`;
       const r = await Api.post(`/api/import/files/${token}/scan`, {});
-      showFilesPreview(out, r);
+      showFilesPreview(out, { ...r, empty });
     } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; }
   }
 
@@ -1683,6 +1694,7 @@ function viewImport(main) {
       r.imported ? t('{n} davon sind schon importiert.', { n: r.imported }) : '',
       r.twins ? tn(r.twins, '{n} doppelte Datei (z. B. GPX neben FIT) wird übersprungen.', '{n} doppelte Dateien (z. B. GPX neben FIT) werden übersprungen.') : '',
       r.named ? tn(r.named, '{n} mit Namen aus Garmin.', '{n} mit Namen aus Garmin.') : '',
+      r.empty ? tn(r.empty, '{n} leere Datei wurde übersprungen.', '{n} leere Dateien wurden übersprungen.') : '',
     ].filter(Boolean).join(' ');
     out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit GPS.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withGps })} ${extra}</p>
       <div style="overflow-x:auto"><table class="data">
