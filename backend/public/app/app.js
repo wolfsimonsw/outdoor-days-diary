@@ -1545,7 +1545,7 @@ function viewImport(main) {
         <details class="howto"><summary>${t('So bekommst du den Export')}</summary>
           <p class="small"><b>Garmin</b></p>
           <ol class="small">
-            <li>${t('Im Browser in Garmin Connect: Einstellungen → <b>Kontoinformationen</b> ({link}) → dort den Export deiner Daten anfordern.', { link: '<a href="https://connect.garmin.com/app/settings/accountinformation" target="_blank" rel="noopener">connect.garmin.com ↗</a>' })}</li>
+            <li>${t('Im Browser mit deinem Garmin-Konto anmelden: {link} → <b>Export Your Data</b> → Export anfordern.', { link: '<a href="https://www.garmin.com/en-US/account/datamanagement/" target="_blank" rel="noopener">garmin.com/account/datamanagement ↗</a>' })}</li>
             <li>${t('Garmin schickt dir einen Download-Link per E-Mail – bei vielen Daten kann das Tage dauern.')}</li>
             <li>${t('Die ZIP-Datei hier ablegen – oder entpacken und den Ordner wählen. Die App sucht die Aktivitäten in allen ZIPs darin und übernimmt die Namen aus Garmin.')}</li>
           </ol>

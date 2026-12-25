@@ -184,9 +184,9 @@ few hours. If the ZIP is very large (photos), unpack it and zip only
 
 ### Getting your Garmin or Suunto export
 
-- **Garmin:** in Garmin Connect (in a browser), Settings → **Account
-  Information** (connect.garmin.com/app/settings/accountinformation) →
-  request the export of your data. Garmin emails
+- **Garmin:** sign in with your Garmin account in a browser at
+  www.garmin.com/en-US/account/datamanagement/ → **Export Your Data** →
+  request the export. Garmin emails
   a download link, which can take days for a large account. Drop the ZIP
   as it is, or unpack it and choose the folder.
 - **Suunto:** in the Suunto app, Profile → **Settings** → **Account

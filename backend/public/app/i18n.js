@@ -912,7 +912,7 @@ const EN = {
   'Alle Aktivitäten mit ihren Original-Dateien auf einmal – auch ein Ordner voller .fit/.gpx-Dateien': 'All activities with their original files at once – also a folder full of .fit/.gpx files',
   '<b>Export-ZIP oder Dateien auswählen</b> oder hierher ziehen': '<b>Choose the export ZIP or files</b> or drop them here',
   'Entpackten Ordner wählen': 'Choose an unpacked folder',
-  'Im Browser in Garmin Connect: Einstellungen → <b>Kontoinformationen</b> ({link}) → dort den Export deiner Daten anfordern.': 'In Garmin Connect in a browser: Settings → <b>Account Information</b> ({link}) → request the export of your data there.',
+  'Im Browser mit deinem Garmin-Konto anmelden: {link} → <b>Export Your Data</b> → Export anfordern.': 'Sign in with your Garmin account in a browser: {link} → <b>Export Your Data</b> → request the export.',
   'Garmin schickt dir einen Download-Link per E-Mail – bei vielen Daten kann das Tage dauern.': 'Garmin emails you a download link – with a lot of data this can take days.',
   'Die ZIP-Datei hier ablegen – oder entpacken und den Ordner wählen. Die App sucht die Aktivitäten in allen ZIPs darin und übernimmt die Namen aus Garmin.': 'Drop the ZIP file here – or unpack it and choose the folder. The app finds the activities in every ZIP inside and takes their names from Garmin.',
   'In der Suunto-App: Profil → <b>Einstellungen</b> → <b>Kontoeinstellungen</b> → <b>Daten exportieren</b>.': 'In the Suunto app: Profile → <b>Settings</b> → <b>Account settings</b> → <b>Export data</b>.',
