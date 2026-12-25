@@ -120,6 +120,7 @@ async function scanUploads(dir, uploads, { onProgress = () => {} } = {}) {
   const open = (rel) => { if (!zips.has(rel)) zips.set(rel, openZipFile(path.join(dir, rel))); return zips.get(rel); };
   const items = [];
   let unreadable = 0;
+  let notActivities = 0;
   try {
     let n = 0;
     for (const c of candidates) {
@@ -132,6 +133,8 @@ async function scanUploads(dir, uploads, { onProgress = () => {} } = {}) {
         if (!c.probe.fitKey) c.fileKey = `file:${crypto.createHash('sha1').update(buf).digest('hex').slice(0, 20)}`;
         items.push(c);
       } catch (e) {
+        // device, settings and monitoring FIT files: not an activity, not an error
+        if (e.code === 'not_activity') { notActivities++; continue; }
         unreadable++;
         note(`${c.name}: ${e.message}`);
       }
@@ -170,7 +173,7 @@ async function scanUploads(dir, uploads, { onProgress = () => {} } = {}) {
     }
   }
   kept.sort((a, b) => String(a.probe.start).localeCompare(String(b.probe.start)));
-  return { items: kept, twins, unreadable, summaries: summaries.length, errors };
+  return { items: kept, twins, unreadable, notActivities, summaries: summaries.length, errors };
 }
 
 /** The bytes of a scanned file. `open(rel)` returns an open zip. */

@@ -240,7 +240,10 @@ function parseFit(buf) {
     const off = Math.round((activityMsg[5] - activityMsg[253]) / 900) * 15;
     if (Math.abs(off) <= 14 * 60) utcOffsetMin = off;
   }
-  return { points, summary: summary || {}, name: null, fileId: id, utcOffsetMin };
+  // file_id.type: 4 = activity; device, settings, sport profile, workout,
+  // course and monitoring files also end in .fit (Garmin exports hold many)
+  const fileType = fileId && fileId[0] !== undefined ? fileId[0] : null;
+  return { points, summary: summary || {}, name: null, fileId: id, utcOffsetMin, fileType };
 }
 
 module.exports = { parseFit, FIT_EPOCH };

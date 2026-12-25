@@ -21,7 +21,7 @@ function buildFit(points, opts = {}) {
   // file_id: type, manufacturer, product, serial_number (uint32z), time_created
   def(0, 0, [[0, 1, 0x00], [1, 2, 0x84], [2, 2, 0x84], [3, 4, 0x8c], [4, 4, 0x86]]);
   const fid = Buffer.alloc(14);
-  fid[0] = 0; fid[1] = 4; fid.writeUInt16LE(opts.manufacturer ?? 1, 2); fid.writeUInt16LE(3, 4);
+  fid[0] = 0; fid[1] = opts.fileType ?? 4; fid.writeUInt16LE(opts.manufacturer ?? 1, 2); fid.writeUInt16LE(3, 4);
   fid.writeUInt32LE(opts.serial ?? 3999999999, 6); fid.writeUInt32LE((opts.created ?? start) - FIT_EPOCH, 10);
   chunks.push(fid);
   if (points.length) {

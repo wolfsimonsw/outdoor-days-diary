@@ -14,7 +14,7 @@
 const crypto = require('crypto');
 const { db } = require('./db');
 const store = require('./days-store');
-const { suggestSport } = require('./parsers/track');
+const { suggestSport, probeTrack } = require('./parsers/track');
 const { saveTrack, linkTrack } = require('./routes/tracks');
 const { fillDay } = require('./place-guess');
 
@@ -46,14 +46,18 @@ function createImporter(userId, { tz = 0 } = {}) {
   /** An activity of the user has this id, or a track with this FIT id. */
   const known = (id) => !!(id && (hasExt.get(userId, id) || (id.startsWith('fit:') && fitTrack.get(userId, id))));
   const findDay = db.prepare("SELECT id FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1");
-  const nearTrack = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL AND start_time BETWEEN ? AND ? LIMIT 1');
+  const nearTrack = db.prepare("SELECT id FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL AND (start_time BETWEEN ? AND ? OR json_extract(summary, '$.rec_start') BETWEEN ? AND ?) LIMIT 1");
   const err = (label, msg) => { if (report.errors.length < 30) report.errors.push(`${label}: ${msg}`); };
 
   /** A track of the user starting within two minutes of `iso`? */
-  function startsNear(iso) {
-    const t = Date.parse(iso || '');
-    if (!Number.isFinite(t)) return false;
-    return !!nearTrack.get(userId, new Date(t - DUP_WINDOW_MS).toISOString(), new Date(t + DUP_WINDOW_MS).toISOString());
+  function startsNear(...isos) {
+    return isos.some((iso) => {
+      const t = Date.parse(iso || '');
+      if (!Number.isFinite(t)) return false;
+      const from = new Date(t - DUP_WINDOW_MS).toISOString();
+      const to = new Date(t + DUP_WINDOW_MS).toISOString();
+      return !!nearTrack.get(userId, from, to, from, to);
+    });
   }
 
   /**
@@ -84,6 +88,7 @@ function createImporter(userId, { tz = 0 } = {}) {
         track = saveTrack(userId, o.filename || 'track', o.buf, { tz, hint: o.hint || '', fileTz: true });
       } catch (e) {
         if (e.code === 'no_gps') noGps = true;
+        else if (e.code === 'not_activity') { report.skipped++; return 'skipped'; }
         else { err(label, e.message); return 'error'; }
       }
     }
@@ -104,7 +109,16 @@ function createImporter(userId, { tz = 0 } = {}) {
     const p = o.probe || {};
     const t = o.totals || {};
     const start = track?.start_time || p.start || t.start || null;
-    if (track && startsNear(track.start_time)) { dropTrack(); report.duplicates++; return 'duplicate'; }
+    if (track && startsNear(track.start_time, track.rec_start)) { dropTrack(); report.duplicates++; return 'duplicate'; }
+
+    // no position and no sport label (Sports Tracker's GPX twin of an indoor
+    // session: every point 0°/0°, no <type>): nothing to import – it would
+    // only become a guessed "ski tour" next to the real FIT activity
+    if (!o.mapped && !track && !o.totals && !(p.label || o.hint)) {
+      let label = null;
+      if (!o.probe && o.buf) { try { label = probeTrack(o.filename || 'track', o.buf).label; } catch { /* unreadable: decided below */ } }
+      if (!label) { report.skipped++; return 'skipped'; }
+    }
 
     let mapped = o.mapped || null;
     if (!mapped) {

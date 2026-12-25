@@ -68,6 +68,8 @@ app.use((err, req, res, next) => {
 });
 
 tracks.cleanupUnattached();
+// data of imports before 1.0.11: 0°/0° tracks, Sports Tracker GPX twins
+try { const repair = require('./repair'); repair.repairNullIsland(); repair.repairGpxTwins(); } catch (e) { console.error('[repair]', e); }
 require('./backup').init();
 setInterval(() => { tracks.cleanupUnattached(); strava.cleanupUploads(); }, 3600 * 1000).unref();
 // Garmin sync: every 15 minutes look for accounts whose last run is older

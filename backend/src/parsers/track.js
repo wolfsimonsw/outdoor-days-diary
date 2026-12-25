@@ -45,6 +45,24 @@ function unpack(filename, buf) {
 
 const PARSERS = { fit: parseFit, gpx: parseGpx, igc: parseIgc, tcx: parseTcx };
 
+/**
+ * A point with a real position. Some indoor recordings write 0°/0° instead
+ * of leaving the position out; that spot in the Gulf of Guinea ("Null
+ * Island") is never a real track point.
+ */
+const hasFix = (p) => p.lat !== null && p.lon !== null && !(Math.abs(p.lat) < 1e-5 && Math.abs(p.lon) < 1e-5);
+
+/** Parses a file; a FIT file that is no activity (settings, workout, monitoring …) throws code 'not_activity'. */
+function parseFile(format, buf) {
+  const parsed = PARSERS[format](buf);
+  if (format === 'fit' && parsed.fileType !== null && parsed.fileType !== undefined && parsed.fileType !== 4) {
+    const e = new Error(`Keine Aktivität (FIT-Dateityp ${parsed.fileType})`);
+    e.code = 'not_activity';
+    throw e;
+  }
+  return parsed;
+}
+
 /** "fit:<serial>:<created>" for a FIT file that names its device, else null. */
 function fitKey(fileId) {
   return fileId && fileId.serial != null && fileId.created != null ? `fit:${fileId.serial}:${fileId.created}` : null;
@@ -60,14 +78,14 @@ function probeTrack(originalName, original) {
   const { filename, buf } = unpack(originalName, original);
   const format = detectFormat(filename, buf);
   if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit, .gpx, .igc oder .tcx');
-  const parsed = PARSERS[format](buf);
+  const parsed = parseFile(format, buf);
   const s = parsed.summary || {};
   let first = null;
   let last = null;
   let gps = 0;
   for (const p of parsed.points) {
     if (p.t != null) { if (first === null || p.t < first) first = p.t; if (last === null || p.t > last) last = p.t; }
-    if (p.lat !== null && p.lon !== null) gps++;
+    if (hasFix(p)) gps++;
   }
   const start = s.start || first;
   return {
@@ -142,8 +160,8 @@ function processTrack(originalName, original, hint = '') {
   const { filename, buf } = unpack(originalName, original);
   const format = detectFormat(filename, buf);
   if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit, .gpx, .igc oder .tcx');
-  const parsed = PARSERS[format](buf);
-  const raw = parsed.points.filter((p) => p.lat !== null && p.lon !== null);
+  const parsed = parseFile(format, buf);
+  const raw = parsed.points.filter(hasFix);
   if (raw.length < 2) {
     // e.g. a treadmill or strength session: the activity is fine, it just has no track
     const e = new Error('Die Datei enthält keine GPS-Punkte');
@@ -196,6 +214,9 @@ function processTrack(originalName, original, hint = '') {
     name: parsed.name || null,
     sport: [s.sport, s.subSport].filter(Boolean).join(' / ') || null,
     start_time: t0 ? new Date(t0).toISOString() : (s.start ? new Date(s.start).toISOString() : null),
+    // the recording's own start (FIT session); the first point may come minutes
+    // later, at the GPS fix – duplicate checks compare both
+    rec_start: s.start ? new Date(s.start).toISOString() : null,
     end_time: t1 ? new Date(t1).toISOString() : null,
     duration_s: s.elapsed ? Math.round(s.elapsed) : (timed ? Math.round((t1 - t0) / 1000) : null),
     moving_s: timed ? Math.round(moving) : (s.timer ? Math.round(s.timer) : null),
@@ -317,4 +338,4 @@ function suggestSport(labels, format, summary) {
   return { sport: 'ski', type: 'tour' };
 }
 
-module.exports = { processTrack, probeTrack, fitKey, suggestSport, sportFromLabel, haversine, climbs, legs, unpack, detectFormat };
+module.exports = { hasFix, processTrack, probeTrack, fitKey, suggestSport, sportFromLabel, haversine, climbs, legs, unpack, detectFormat };

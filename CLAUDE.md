@@ -41,6 +41,8 @@ backend/src/activity-import.js  one activity file -> activity of its day, with t
                               checks; shared by routes/files.js (bulk) and garmin.js (sync)
 backend/src/garmin.js         Garmin Personal API client + sync (scheduler in index.js);
                               routes/garmin.js
+backend/src/repair.js         start-up repairs of older imports (0°/0° tracks, GPX twins);
+                              each finds nothing once done
 backend/src/place-guess.js    place names and summits from tracks for empty fields (after every
                               import; proposals for older days: /api/days/place-proposals)
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
@@ -203,6 +205,16 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   between calls; 429/401 end the run with `last_error`. Tests use a local
   stand-in (`GARMIN_API_BASE`, `GARMIN_PAUSE_MS=0`). The key is never
   sent back to the browser (only its last 4 characters).
+
+- Positions at 0°/0° are no position (`hasFix` in parsers/track.js):
+  Sports Tracker (Suunto) writes its GPX of an indoor session with every
+  point at 0/0 and no <type>. Such a file (no fix, no sport label) is
+  skipped on import – it would only become a guessed "ski tour" beside the
+  FIT activity. FIT files whose file_id type is not 4 (activity) throw
+  `not_activity` and are skipped too (device, sport profile, workout,
+  monitoring files). A FIT track starts at the first fix, often minutes
+  after the recording: `summary.rec_start` holds the session start and
+  the 2-minute duplicate check compares both.
 
 - Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
   overflows the call stack at ~120k points (a 1 s recording over 33 h);
