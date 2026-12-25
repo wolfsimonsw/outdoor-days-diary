@@ -97,6 +97,19 @@ test('many days at once: set fields, add crew, conditions, delete', () => {
   assert.throws(() => store.bulkEditDays(user, { days: [a], activities: [hikes[1]], conditions: 'x' }), /not one of these days/);
   assert.throws(() => store.bulkEditDays(user, { days: [a, 999999], set: { weather: 'Regen' } }), /not found/);
   assert.strictEqual(get(a).weather, 'Föhn');
+  // type change: only the given activities; details that don't fit are dropped
+  const tour = store.createDay(user, store.normalizeDay({ date: '2026-07-03', location: 'C' }),
+    [store.normalizeActivity({ sport: 'ski', type: 'tour', details: { summit: 'Gipfel', avy: '2' } }), store.normalizeActivity({ sport: 'hiking', type: 'hike' })]);
+  const skiAct = get(tour).activities[0].id;
+  store.bulkEditDays(user, { days: [tour], retype: { sport: 'ski', type: 'resort', activities: [skiAct] } });
+  assert.deepStrictEqual(get(tour).activities.map((x) => `${x.sport}:${x.type}`), ['ski:resort', 'hiking:hike']);
+  assert.ok(!('summit' in get(tour).activities[0].details));
+  store.bulkEditDays(user, { days: [tour], retype: { sport: 'running', type: 'road', activities: [skiAct] } });
+  assert.strictEqual(get(tour).activities[0].sport, 'running');
+  assert.throws(() => store.bulkEditDays(user, { days: [tour], retype: { sport: 'running', type: 'nope', activities: [skiAct] } }), /Unknown type/);
+  assert.throws(() => store.bulkEditDays(user, { days: [a], retype: { sport: 'ski', type: 'resort', activities: [skiAct] } }), /not one of these days/);
+  assert.throws(() => store.bulkEditDays(user, { days: [tour], retype: { sport: 'ski', type: 'resort', activities: [] } }), /retype needs/);
+  store.bulkDeleteDays(user, [tour]);
   // delete: someone else's day or a missing one stops all
   assert.throws(() => store.bulkDeleteDays(other, [a]), /not found/);
   assert.throws(() => store.bulkDeleteDays(user, [a, 999999]), /not found/);

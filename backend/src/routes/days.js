@@ -10,7 +10,8 @@
 //   POST   /api/days/bulk-details        { activities: [ids], details: { field: value } } – the
 //                                         same detail values on many activities ('' clears)
 //   POST   /api/days/bulk-edit           { days: [ids], set: { location, weather, squad, rating,
-//                                         notes }, addSquad, activities: [ids], conditions } (Tage)
+//                                         notes }, addSquad, activities: [ids], conditions,
+//                                         retype: { sport, type, activities: [ids] } } (Tage)
 //   POST   /api/days/bulk-delete         { days: [ids] } – with activities and track files
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one

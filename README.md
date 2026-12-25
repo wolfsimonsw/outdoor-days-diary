@@ -70,7 +70,10 @@
   **bulk edit**: select tours and set any tour field on all of them at once.
 - **Edit several days at once** in the Days list: select days (or all
   shown after a search or filter) and set place, weather, crew (replace, or
-  add a person), rating, conditions or notes on all of them – or delete them.
+  add a person), rating, conditions, notes or the sport/type (e.g. all trail
+  runs → road runs) on all of them – or delete them.
+- **Lists show vertical and distance side by side**, road and track runs
+  their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the
   FTT resorts, ~1,250 ski areas of Austria, Switzerland, Germany, Italy and
   France and ~42,600 named peaks of the Alps (from OpenStreetMap, with

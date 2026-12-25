@@ -544,6 +544,34 @@ function versionText() {
 /* ---------------- day list ---------------- */
 /** d = a projected day (see project()); its row shows the activities of the view. */
 /** The date square of a row; { year: true } shows the year instead of the weekday. */
+/** Types that show a pace (min/km). */
+const PACE_TYPES = new Set(['running:road', 'running:track']);
+/** Pace in seconds per km over the road/track runs among `acts`: moving time (else duration) over distance; null if none. */
+function paceOf(acts) {
+  let dist = 0;
+  let time = 0;
+  for (const a of acts) {
+    if (!PACE_TYPES.has(`${a.sport}:${a.type}`)) continue;
+    const trs = a.tracks || [];
+    const tsum = (k) => trs.reduce((x, tr) => x + (tr[k] || 0), 0);
+    const dm = a.distance_m || tsum('distance_m');
+    const ts = tsum('moving_s') || a.duration_s || tsum('duration_s');
+    if (dm >= 100 && ts) { dist += dm; time += ts; }
+  }
+  return dist ? time / (dist / 1000) : null;
+}
+const fmtPace = (secPerKm) => { const x = Math.round(secPerKm); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+/** The numbers on the right of a list row: vertical and distance where there are any, then flight time, runs, pace. */
+function rowNumbers({ vertical = 0, distance = 0, air = 0, runs = 0, pace = null }) {
+  const n = [];
+  if (vertical) n.push(`${fmtInt(vertical)} <small>${t('hm')}</small>`);
+  if (distance) n.push(`${fmtKm(distance)} <small>km</small>`);
+  if (air) n.push(`${fmtDuration(air * 60)} <small>${t('Flug')}</small>`);
+  if (runs) n.push(`${runs} <small>${runs === 1 ? t('Abfahrt') : t('Abfahrten')}</small>`);
+  if (pace) n.push(`${fmtPace(pace)} <small>/km</small>`);
+  return n.length ? `<div class="vert">${n.map((x) => `<span>${x}</span>`).join('')}</div>` : '';
+}
+
 function dateBoxHtml(d, { year = false } = {}) {
   const dt = d.date ? parseYMD(d.date) : null;
   if (!d.date) return `<div class="datebox vague"><div class="d">?</div><div class="w">${t('ohne')}</div></div>`;
@@ -561,10 +589,7 @@ function dayRowHtml(d, sel = null) {
   const hasTrack = d.tracks.length > 0;
   const runs = d.tracks.filter((tr) => tr.act.sport === 'ski' && tr.act.type === 'resort').reduce((a, tr) => a + (tr.runs || 0), 0);
   const air = d.acts.reduce((a, x) => a + (Number(x.details?.airtime_min) || 0), 0);
-  const big = d.vertical ? `<div class="vert">${fmtInt(d.vertical)} <small>${t('hm')}</small></div>`
-    : air ? `<div class="vert">${fmtDuration(air * 60)} <small>${t('Flug')}</small></div>`
-      : runs ? `<div class="vert">${runs} <small>${runs === 1 ? t('Abfahrt') : t('Abfahrten')}</small></div>`
-        : d.distance ? `<div class="vert">${fmtKm(d.distance)} <small>km</small></div>` : '';
+  const big = rowNumbers({ vertical: d.vertical, distance: d.distance, air, runs, pace: paceOf(d.acts) });
   const others = d.activities.length - d.acts.length;
   const avy = d.acts.map((a) => a.details?.avy).find(Boolean);
   return `<div class="dayrow${sel === null ? '' : ' selecting'}${sel ? ' selected' : ''}" style="--c:${actColor(d.acts[0])}" data-day="${d.id}" tabindex="0" role="${sel === null ? 'button' : 'checkbox'}"${sel === null ? '' : ` aria-checked="${sel}"`}>
@@ -640,7 +665,8 @@ function viewDays(main) {
     }
     const total = days.reduce((a, d) => a + (d.day_count || 1), 0);
     const vert = days.reduce((a, d) => a + d.vertical, 0);
-    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${daysWord(sport, total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}</div>` + groups.map((g) => {
+    const dist = days.reduce((a, d) => a + (d.distance || 0), 0);
+    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${daysWord(sport, total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}${dist ? ` · ${fmtKm(dist)} km` : ''}</div>` + groups.map((g) => {
       const n = g.days.reduce((a, d) => a + (d.day_count || 1), 0);
       const title = g.key.startsWith('x-') ? g.label : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
       return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map((d) => dayRowHtml(d, DS.select ? DS.sel.has(d.id) : null)).join('')}</div>`;
@@ -674,8 +700,8 @@ function viewDays(main) {
     bulk.querySelector('[data-none]').addEventListener('click', () => { DS.sel.clear(); draw(); });
     bulk.querySelector('[data-edit]').addEventListener('click', () => {
       const ids = [...DS.sel];
-      // conditions go to the activities shown under the sport chips
-      const acts = ids.flatMap((id) => (pool.get(id)?.acts || []).map((a) => a.id));
+      // conditions and type changes go to the activities shown under the sport chips
+      const acts = ids.flatMap((id) => pool.get(id)?.acts || []);
       dayBulkDialog(ids, acts, sport, () => { DS.sel.clear(); route(); });
     });
     bulk.querySelector('[data-del]').addEventListener('click', async () => {
@@ -796,6 +822,7 @@ function activityStats(a) {
     stat('down', t('Abstieg'), fmtInt(sum('descent_m')), t('hm'));
     stat('route', t('Distanz'), fmtKm(sum('distance_m')), 'km');
     stat('clock', t('Dauer'), fmtDuration(sum('duration_s')));
+    if (paceOf([a])) stat('speed', t('Pace'), fmtPace(paceOf([a])), '/km');
     stat('peak', t('Höchster Punkt'), fmtInt(max('max_ele')), 'm');
     if (max('max_speed')) stat('speed', t('Top-Speed'), fmtInt(max('max_speed') * 3.6), 'km/h');
     if (a.sport === 'ski' && a.type === 'resort' && sum('runs')) stat('skier', t('Abfahrten'), fmtInt(sum('runs')));
@@ -807,6 +834,7 @@ function activityStats(a) {
     if (a.vertical_m) stat('up', isAssisted(a) ? t('Höhenmeter') : t('Aufstieg'), fmtInt(a.vertical_m), t('hm'));
     if (a.distance_m) stat('route', t('Distanz'), fmtKm(a.distance_m), 'km');
     if (a.duration_s) stat('clock', t('Dauer'), fmtDuration(a.duration_s));
+    if (paceOf([a])) stat('speed', t('Pace'), fmtPace(paceOf([a])), '/km');
   }
   return items;
 }
@@ -2298,7 +2326,7 @@ function viewTourbook(main) {
         ${safety.length ? `<div class="meta tour-safety">${safety.join('')}</div>` : ''}
         ${TB.incomplete && missing.length ? `<div class="meta"><span class="small muted">${t('Fehlt')}: ${missing.map((k) => esc(L10N(skiField(k).label))).join(', ')}</span></div>` : ''}
       </div>
-      <div class="right">${v ? `<div class="vert">${fmtInt(v)} <small>${t('hm')}</small></div>` : ''}${a.tracks.length ? `<div class="icons"><span title="${t('GPS-Track')}" class="has">${icon('route')}</span></div>` : ''}</div>
+      <div class="right">${rowNumbers({ vertical: v, distance: a.distance_m || a.tracks.reduce((x, tr) => x + (tr.distance_m || 0), 0) })}${a.tracks.length ? `<div class="icons"><span title="${t('GPS-Track')}" class="has">${icon('route')}</span></div>` : ''}</div>
     </div>`;
   };
   const hay = ({ d, a }) => [tourGoal({ d, a }), d.location, d.squad, a.conditions, d.notes, a.details?.turn_reason].filter(Boolean).join(' ').toLowerCase();
@@ -2515,7 +2543,12 @@ function bulkDialog(ids, done) {
 }
 
 /** "Werte setzen" for days (Tage → "Mehrere bearbeiten"): only ticked fields change, empty clears. */
-function dayBulkDialog(ids, actIds, sport, done) {
+function dayBulkDialog(ids, acts, sport, done) {
+  const actIds = acts.map((a) => a.id);
+  // types among the selected activities, most frequent first ("von")
+  const present = new Map();
+  for (const a of acts) present.set(`${a.sport}:${a.type}`, (present.get(`${a.sport}:${a.type}`) || 0) + 1);
+  const typeName = (k) => { const [sp, ty] = k.split(':'); return `${sportLabel(sp)} – ${typeLabel(sp, ty)}`; };
   const dl = (id, values) => `<datalist id="${id}">${values.map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
   const clear = esc(t('(leeren)'));
   const rows = [
@@ -2526,6 +2559,10 @@ function dayBulkDialog(ids, actIds, sport, done) {
     ['rating', t('Bewertung'), `<select data-b="rating"><option value="">${clear}</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select>`],
     ...(actIds.length ? [['conditions', t('Bedingungen'), `<input data-b="conditions" maxlength="300" list="ds-dl-cond" placeholder="${clear}">${dl('ds-dl-cond', topValues('conditions', 40, { actKey: true }))}
       <small class="muted">${sport === 'all' ? t('Für alle Aktivitäten dieser Tage') : t('Nur für die Aktivitäten der Sportart „{sport}“', { sport: sportLabel(sport) })}</small>`]] : []),
+    ...(acts.length ? [['type', t('Sportart / Art'), `<div class="retype">
+      <label><span class="small muted">${t('Von')}</span><select data-from><option value="*">${t('Alle Aktivitäten ({n})', { n: acts.length })}</option>${[...present].sort((x, y) => y[1] - x[1]).map(([k, n]) => `<option value="${k}">${esc(typeName(k))} (${n})</option>`).join('')}</select></label>
+      <label><span class="small muted">${t('Nach')}</span><select data-b="type"><option value="">${t('– wählen –')}</option>${SPORTS.map((sp) => `<optgroup label="${esc(sportLabel(sp.key))}">${sp.types.map((x) => `<option value="${sp.key}:${x.key}">${esc(typeLabel(sp.key, x.key))}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
+      <small class="muted">${t('Felder, die es bei der neuen Art nicht gibt (z. B. Gipfel oder Lawinenlage), werden entfernt.')}</small>`]] : []),
     ['notes', t('Notizen'), `<textarea data-b="notes" rows="3" maxlength="5000" placeholder="${clear}"></textarea>`],
   ];
   const ov = document.createElement('div');
@@ -2574,6 +2611,12 @@ function dayBulkDialog(ids, actIds, sport, done) {
         if (!value) { err.textContent = t('Wen soll ich zur Crew hinzufügen? Trag einen Namen ein.'); err.hidden = false; return; }
         body.addSquad = value;
       } else if (key === 'conditions') { body.conditions = value; body.activities = actIds; }
+      else if (key === 'type') {
+        if (!value) { err.textContent = t('Wähle die neue Sportart / Art.'); err.hidden = false; return; }
+        const from = r.querySelector('[data-from]').value;
+        const [sp, ty] = value.split(':');
+        body.retype = { sport: sp, type: ty, activities: acts.filter((a) => from === '*' || `${a.sport}:${a.type}` === from).map((a) => a.id) };
+      }
       else body.set[key] = value;
     }
     yes.disabled = true;

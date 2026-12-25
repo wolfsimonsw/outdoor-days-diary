@@ -268,7 +268,10 @@ once a season.
   app is open; `dayRowHtml(d, sel)` renders the tick box): `dayBulkDialog`
   sends only the ticked fields to `POST /api/days/bulk-edit` (`bulkEditDays`:
   location, weather, squad, rating, notes; `addSquad` adds names without
-  doubles; `conditions` only on the activities shown under the sport chips);
+  doubles; `conditions` only on the activities shown under the sport chips;
+  `retype` { sport, type, activities } switches activities – the dialog offers
+  "von" (types among the selection) → "nach"; details the new type lacks are
+  dropped by normalizeActivity);
   "Löschen …" → `POST /api/days/bulk-delete` (one transaction, then the
   track files). Both refuse everything if one id is not the user's.
   Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
@@ -310,6 +313,10 @@ once a season.
   { skiTab }`, sent as `user.skiTab`). Pass the sport/kind explicitly
   (`activePeriod(kind, sport)`, `inPeriod(days, p, kind)`,
   `setPeriod(p, kind)`) – their defaults follow the sport chips.
+- List rows show their numbers via `rowNumbers()`: vertical and distance
+  wherever there are any (the user's rule), then flight time, runs, pace.
+  Pace (`paceOf`, `PACE_TYPES`: road and track runs) = moving time, else
+  duration, over distance; also a stat in the day view.
 - Activity times: `actSpan(a)` (app.js): hand-entered `time_from`/`time_to`
   (activities columns, 'HH:MM' local, both optional, end after start) win;
   the tracks (`trackSpan`: earliest `rec_start`/`start_time` to latest

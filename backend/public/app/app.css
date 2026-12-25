@@ -300,6 +300,7 @@ table.data th { color: var(--text-2); font-weight: 600; }
 .dayrow .right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .dayrow .vert { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
 .dayrow .vert small { color: var(--text-2); font-weight: 600; font-size: 12px; }
+.dayrow .vert { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; } /* hm · km · pace side by side */
 .icons { display: flex; gap: 6px; color: var(--text-3); }
 .icons svg { width: 16px; height: 16px; }
 .icons .has { color: var(--tour); }
@@ -522,6 +523,7 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dayrow { grid-template-columns: 48px minmax(0, 1fr); }
   .dayrow .right { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
+  .dayrow .vert { justify-content: flex-start; }
   .brand small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -790,6 +792,10 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
 .bulkbar .tb-selall { margin: 0; }
 .crew-mode { margin-bottom: 6px; align-self: flex-start; }
 .bulk-editor small { margin-top: 4px; }
+.retype { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.retype label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.retype select { width: 100%; min-width: 0; }
+@media (max-width: 520px) { .retype { grid-template-columns: 1fr; } }
 .multipick.up .multipick-menu { top: auto; bottom: calc(100% + 4px); }
 /* place & summit suggestions while typing */
 .ac-box { position: fixed; z-index: 2500; /* above drawers and dialogs (1000), below tooltips */ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; max-height: min(330px, 45vh); overflow-y: auto; overscroll-behavior: contain; }

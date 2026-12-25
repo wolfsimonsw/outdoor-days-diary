@@ -416,17 +416,20 @@ const BULK_DAY_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes'];
  * ticked day fields (location, weather, squad, rating, notes; '' clears);
  * `addSquad` adds names to each day's crew (no doubles, any case);
  * `conditions` (when given, '' clears) goes to `activities`, which must
- * belong to those days. One transaction: one bad id changes nothing.
+ * belong to those days; `retype` { sport, type, activities } switches those
+ * activities to another sport/type (details that don't fit it are dropped,
+ * as in the day form). One transaction: one bad id changes nothing.
  */
 const bulkEditDays = db.transaction((userId, body) => {
-  const { days, set = {}, addSquad, activities = [], conditions } = body || {};
+  const { days, set = {}, addSquad, activities = [], conditions, retype } = body || {};
   if (!Array.isArray(days) || !days.length || days.length > 5000) throw new InputError('days must be a list of 1 to 5000 ids');
   if (!set || typeof set !== 'object' || Array.isArray(set)) throw new InputError('set must be an object');
   const bad = Object.keys(set).find((k) => !BULK_DAY_FIELDS.includes(k));
   if (bad) throw new InputError(`${bad} cannot be set on many days`);
   const add = text(addSquad, 300);
   if (add && has(set, 'squad')) throw new InputError('Either set or add the crew');
-  if (!Object.keys(set).length && !add && conditions === undefined) throw new InputError('Nothing to change');
+  if (!Object.keys(set).length && !add && conditions === undefined && !retype) throw new InputError('Nothing to change');
+  if (retype && (typeof retype !== 'object' || !Array.isArray(retype.activities) || !retype.activities.length || !retype.sport || !retype.type)) throw new InputError('retype needs sport, type and activities');
   if (conditions !== undefined && (!Array.isArray(activities) || !activities.length)) throw new InputError('conditions need the activities');
   const ids = [...new Set(days.map(Number))];
   for (const id of ids) {
@@ -442,13 +445,24 @@ const bulkEditDays = db.transaction((userId, body) => {
     }
     if (Object.keys(patch).length) updateDay(day.id, normalizeDay(patch, day));
   }
+  const inDays = new Set(ids);
+  const own = (aid) => {
+    const a = getActivity(userId, aid);
+    if (!a || !inDays.has(a.day_id)) throw new InputError(`Activity ${aid} is not one of these days`);
+    return a;
+  };
   if (conditions !== undefined) {
-    const inDays = new Set(ids);
     const value = text(conditions, 300);
     for (const aid of new Set(activities.map(Number))) {
-      const a = getActivity(userId, aid);
-      if (!a || !inDays.has(a.day_id)) throw new InputError(`Activity ${aid} is not one of these days`);
+      const a = own(aid);
       updateActivity(a.id, { ...a, details: JSON.parse(a.details || '{}'), conditions: value });
+      touchDay(a.day_id);
+    }
+  }
+  if (retype) {
+    for (const aid of new Set(retype.activities.map(Number))) {
+      const a = own(aid);
+      updateActivity(a.id, normalizeActivity({ sport: String(retype.sport), type: String(retype.type) }, a));
       touchDay(a.day_id);
     }
   }
