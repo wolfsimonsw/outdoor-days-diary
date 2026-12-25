@@ -26,7 +26,7 @@ const row = (id, date, name, type, desc, km, file, elev) => [id, `"${date}"`, `"
 const CSV = [
   HEADER,
   row(101, 'Jan 10, 2026, 8:00:00 AM', 'Skitour Rosskogel', 'Backcountry Ski', 'Pulver, "super"\nzweite Zeile', 7.5, 'activities/101.gpx.gz', 1100),
-  row(102, 'Jan 10, 2026, 1:30:00 PM', 'Gleitschirm Flug Rangger', 'Workout', '', 0, '', 0),
+  row(102, 'Jan 10, 2026, 1:30:00 PM', 'Gleitschirm Flug Hausberg', 'Workout', '', 0, '', 0),
   row(103, 'Jul 4, 2026, 6:00:00 AM', 'Morning Ride', 'Mountain Bike Ride', '', 42.3, 'activities/103.tcx.gz', 1250),
   row(104, 'Jul 5, 2026, 6:00:00 PM', 'Yoga', 'Yoga', '', 0, '', 0),
   row(105, 'Feb 1, 2026, 9:00:00 AM', 'Broken', 'Hike', '', 5, 'activities/105.fit.gz', 300),
@@ -113,7 +113,7 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.strictEqual(tour.tracks.length, 1);
   assert.strictEqual(tour.tracks[0].format, 'gpx');
   assert.match(days[0].notes, /Skitour Rosskogel/);
-  assert.match(days[0].notes, /Gleitschirm Flug Rangger/);
+  assert.match(days[0].notes, /Gleitschirm Flug Hausberg/);
   // a description without a name still reaches the notes of an existing day
   assert.match(days[1].notes, /Laufband, locker/);
   assert.strictEqual(days[0].source, 'strava');
