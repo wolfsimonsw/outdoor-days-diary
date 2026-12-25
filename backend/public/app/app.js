@@ -2381,11 +2381,29 @@ const dupIgnored = () => new Set(JSON.parse(localStorage.getItem(DUP_IGNORE_KEY)
 
 /**
  * What may have been logged twice: several days on one date, the same
- * sport twice on one day (typically by hand and from Strava), and the same
+ * sport twice on one day (typically by hand and from Strava) – when both
+ * have recorded times only if those overlap, and the same
  * sport at the same place on consecutive dates with one of them from
  * Strava (its dates are UTC, so a day can be off by one). Pairs marked
  * "Kein Duplikat" are remembered in this browser.
  */
+/** When an activity happened, from its tracks: { start, end } in ms, or null without a timed track. */
+const hhmm = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+
+function actSpan(a) {
+  let start = Infinity;
+  let end = -Infinity;
+  for (const tr of a.tracks || []) {
+    const s = tr.start_time ? Date.parse(tr.start_time) : NaN;
+    if (Number.isNaN(s)) continue;
+    const dur = tr.duration_s || tr.elapsed_s || (a.tracks.length === 1 ? a.duration_s : 0) || 0;
+    start = Math.min(start, s);
+    end = Math.max(end, s + dur * 1000);
+  }
+  if (start === Infinity) return null;
+  return { start, end: Math.max(end, start + 60000) }; // at least a minute, so a track without duration still overlaps itself
+}
+
 function findDuplicates() {
   const ign = dupIgnored();
   const out = [];
@@ -2401,9 +2419,15 @@ function findDuplicates() {
     const bySport = new Map();
     for (const a of d.activities) bySport.set(a.sport, [...(bySport.get(a.sport) || []), a]);
     for (const acts of bySport.values()) {
-      for (let i = 1; i < acts.length; i++) {
-        const key = `a:${acts[0].id},${acts[i].id}`;
-        if (!ign.has(key)) out.push({ kind: 'acts', key, date: d.date, day: d, acts: [acts[0], acts[i]] });
+      for (let i = 0; i < acts.length; i++) {
+        for (let j = i + 1; j < acts.length; j++) {
+          // two rides on one day are normal: with both times known only overlapping ones count
+          const x = actSpan(acts[i]);
+          const y = actSpan(acts[j]);
+          if (x && y && !(x.start < y.end && y.start < x.end)) continue;
+          const key = `a:${acts[i].id},${acts[j].id}`;
+          if (!ign.has(key)) out.push({ kind: 'acts', key, date: d.date, day: d, acts: [acts[i], acts[j]] });
+        }
       }
     }
   }
@@ -2424,6 +2448,8 @@ function findDuplicates() {
 function viewDuplicates(main) {
   const actLine = (a) => {
     const bits = [esc(actLabel(a))];
+    const span = actSpan(a);
+    if (span) bits.push(`${hhmm(span.start)}–${hhmm(span.end)}`);
     if (a.duration_s) bits.push(fmtDuration(a.duration_s));
     if (a.vertical_m) bits.push(`${fmtInt(a.vertical_m)} ${t('hm')}`);
     if (a.distance_m) bits.push(`${fmtKm(a.distance_m)} km`);
@@ -2440,7 +2466,7 @@ function viewDuplicates(main) {
     const ignoredCount = dupIgnored().size;
     main.innerHTML = `
       <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Duplikate')}</h1></div>
-      <p class="muted small" style="margin:-6px 0 16px">${t('Mehrere Tage an einem Datum, dieselbe Sportart zweimal an einem Tag (z. B. selbst eingetragen und von Strava) und dieselbe Sportart am selben Ort an aufeinanderfolgenden Tagen, wenn einer davon von Strava kommt.')}</p>
+      <p class="muted small" style="margin:-6px 0 16px">${t('Mehrere Tage an einem Datum, dieselbe Sportart zweimal an einem Tag (z. B. selbst eingetragen und von Strava; mit aufgezeichneten Zeiten nur, wenn sie sich überschneiden) und dieselbe Sportart am selben Ort an aufeinanderfolgenden Tagen, wenn einer davon von Strava kommt.')}</p>
       ${list.length ? list.map((g, i) => `<section class="card dup" data-i="${i}">
         <div class="card-head"><div><h2>${g.kind === 'days' ? tn(g.days.length, '{n} Tag am selben Datum', '{n} Tage am selben Datum') : g.kind === 'acts' ? t('{sport} zweimal an einem Tag', { sport: esc(sportLabel(g.acts[0].sport)) }) : t('Vielleicht derselbe Tag (Strava-Datum um einen Tag verschoben?)')}</h2>
           <div class="card-sub">${g.kind === 'acts' ? `${esc(g.day.location || t('Ohne Ort'))} · ${esc(fmtDayDate(g.day, { long: false }))}` : ''}</div></div></div>

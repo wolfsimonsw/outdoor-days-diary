@@ -88,7 +88,8 @@
   Older days get the same as proposals to pick from (More → Import →
   Fill in places and summits).
 - **Find duplicates** (More → Duplicates): several days on one date, the
-  same sport twice on one day (logged by hand *and* imported from Strava),
+  same sport twice on one day (logged by hand *and* imported from Strava;
+  two recorded rides only when their times overlap),
   or a Strava day shifted by one. Merge them with one click – tracks,
   missing numbers and notes are kept, and so is the Strava link, so a
   re-import doesn't bring the duplicate back.

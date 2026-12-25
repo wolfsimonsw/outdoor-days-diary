@@ -271,7 +271,8 @@ once a season.
   (`settingsHead`: Einstellungen | Admin → `#/admin`, `viewAdmin`:
   accounts and backups); the logout button sits in that head on both, not
   in the topbar (kept uncluttered). Duplicates are found in the browser
-  (`findDuplicates()`: days of one date; one sport twice on a day; same
+  (`findDuplicates()`: days of one date; one sport twice on a day – if
+  both have timed tracks only when the times overlap (`actSpan`); same
   sport + place on consecutive dates with a Strava side; "Kein Duplikat"
   in `localStorage.odd_dup_ignore`) and merged on the server in one
   transaction (`mergeDays` / `mergeActivities` in days-store.js; the kept

@@ -399,7 +399,7 @@ const EN = {
   'selbst eingetragen': 'logged by hand',
   'Öffnen': 'Open',
   'Duplikate': 'Duplicates',
-  'Mehrere Tage an einem Datum, dieselbe Sportart zweimal an einem Tag (z. B. selbst eingetragen und von Strava) und dieselbe Sportart am selben Ort an aufeinanderfolgenden Tagen, wenn einer davon von Strava kommt.': 'Several days on one date, the same sport twice on one day (e.g. logged by hand and from Strava), and the same sport at the same place on consecutive days when one of them comes from Strava.',
+  'Mehrere Tage an einem Datum, dieselbe Sportart zweimal an einem Tag (z. B. selbst eingetragen und von Strava; mit aufgezeichneten Zeiten nur, wenn sie sich überschneiden) und dieselbe Sportart am selben Ort an aufeinanderfolgenden Tagen, wenn einer davon von Strava kommt.': 'Several days on one date, the same sport twice on one day (e.g. logged by hand and from Strava; with recorded times only when they overlap), and the same sport at the same place on consecutive days when one of them comes from Strava.',
   '{n} Tag am selben Datum': '{n} day on the same date',
   '{n} Tage am selben Datum': '{n} days on the same date',
   '{sport} zweimal an einem Tag': '{sport} twice on one day',
