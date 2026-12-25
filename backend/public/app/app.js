@@ -1471,6 +1471,69 @@ function viewMap(main) {
 const STRAVA_MAP_KEY = 'odd_strava_map';
 const FILES_MAP_KEY = 'odd_files_map';
 
+/** A progress bar with a line of text and a rough time left; call update() as often as you like. */
+function progressBox(el) {
+  el.innerHTML = `<div class="import-progress"><div class="ip-label"></div><div class="ip-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="ip-extra small muted"></div></div>`;
+  const label = el.querySelector('.ip-label');
+  const track = el.querySelector('.ip-bar');
+  const bar = track.querySelector('i');
+  const extra = el.querySelector('.ip-extra');
+  el.firstElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // below the drop zone: keep it in sight
+  let stage = null;
+  let t0 = 0;
+  let d0 = 0;
+  return {
+    update({ stage: st = '', text, done = 0, total = 0, more = '' }) {
+      const now = Date.now();
+      if (st !== stage) { stage = st; t0 = now; d0 = done; } // the time left is per stage
+      const pct = total ? Math.min(100, (done / total) * 100) : null;
+      track.classList.toggle('indeterminate', pct == null);
+      bar.style.width = pct == null ? '' : `${pct}%`;
+      if (pct == null) track.removeAttribute('aria-valuenow'); else track.setAttribute('aria-valuenow', String(Math.round(pct)));
+      track.setAttribute('aria-label', text);
+      label.textContent = text;
+      let eta = '';
+      const rate = (done - d0) / (now - t0);
+      if (total && done < total && now - t0 > 4000 && rate > 0) {
+        const left = (total - done) / rate / 1000;
+        eta = left < 60 ? t('noch weniger als eine Minute') : t('noch etwa {n} min', { n: Math.round(left / 60) });
+      }
+      extra.textContent = [more, eta].filter(Boolean).join(' · ');
+    },
+  };
+}
+
+/** Polls the bulk import's progress while its scan or import request runs; returns stop(). */
+function pollFilesProgress(token, onData) {
+  let stopped = false;
+  let timer = 0;
+  const tick = async () => {
+    try {
+      const p = await Api.get(`/api/import/files/${token}/progress`);
+      if (!stopped) onData(p);
+    } catch { /* not started yet, or already gone */ }
+    if (!stopped) timer = setTimeout(tick, 700);
+  };
+  timer = setTimeout(tick, 300);
+  return () => { stopped = true; clearTimeout(timer); };
+}
+
+/** One line for the scan/import progress the server reports. */
+function filesProgressView(p) {
+  if (p.stage === 'unpack') {
+    return { stage: 'unpack', text: t('Entpacke und suche Aktivitäten …'), done: p.done, total: p.total, more: p.found ? tn(p.found, '{n} Datei gefunden', '{n} Dateien gefunden') : '' };
+  }
+  if (p.stage === 'probe') return { stage: 'probe', text: t('Lese Datei {i} von {n}', { i: Math.min(p.done + 1, p.total), n: p.total }), done: p.done, total: p.total };
+  const more = [
+    p.imported ? tn(p.imported, '{n} neu', '{n} neu') : '',
+    p.already ? t('{n} schon da', { n: p.already }) : '',
+    p.duplicates ? tn(p.duplicates, '{n} doppelt', '{n} doppelt') : '',
+    p.skipped ? tn(p.skipped, '{n} übersprungen', '{n} übersprungen') : '',
+    p.errors ? tn(p.errors, '{n} Fehler', '{n} Fehler') : '',
+  ].filter(Boolean).join(' · ');
+  return { stage: 'import', text: t('Importiere {i} von {n}', { i: Math.min(p.done + 1, p.total), n: p.total }), done: p.done, total: p.total, more };
+}
+
 /** What an import (bulk files or Garmin sync) did, as HTML. */
 function importReport(res) {
   const extra = [
@@ -1658,12 +1721,21 @@ function viewImport(main) {
     const total = wanted.reduce((a, f) => a + f.size, 0);
     let token = null;
     let sent = 0;
+    const box = progressBox(out);
+    let stop = () => {};
     try {
       for (const [i, f] of wanted.entries()) {
-        out.innerHTML = `<p class="muted">${t('Lade hoch: Datei {i} von {n} ({done} von {size}) …', { i: i + 1, n: wanted.length, done: fmtBytes(sent), size: fmtBytes(total) })}</p>`;
+        const show = (loaded) => box.update({
+          stage: 'upload',
+          text: t('Lade hoch: Datei {i} von {n}', { i: i + 1, n: wanted.length }),
+          done: sent + loaded,
+          total,
+          more: t('{done} von {size}', { done: fmtBytes(sent + loaded), size: fmtBytes(total) }),
+        });
+        show(0);
         const name = fromFolder && f.webkitRelativePath ? f.webkitRelativePath.split('/').pop() : f.name;
         try {
-          const r = await Api.post(`/api/import/files/upload?name=${encodeURIComponent(name)}${token ? `&token=${token}` : ''}`, f, { headers: { 'Content-Type': 'application/octet-stream' } });
+          const r = await Api.upload(`/api/import/files/upload?name=${encodeURIComponent(name)}${token ? `&token=${token}` : ''}`, f, show);
           token = r.token;
         } catch (e) {
           if (e.code !== 'empty') throw e;
@@ -1672,10 +1744,12 @@ function viewImport(main) {
         sent += f.size;
       }
       if (!token) { allEmpty(); return; }
-      out.innerHTML = `<p class="muted">${t('Lese {n} Dateien … das kann bei einem großen Export ein paar Minuten dauern', { n: wanted.length })}</p>`;
+      box.update({ stage: 'unpack', text: t('Entpacke und suche Aktivitäten …') });
+      stop = pollFilesProgress(token, (p) => box.update(filesProgressView(p)));
       const r = await Api.post(`/api/import/files/${token}/scan`, {});
+      stop();
       showFilesPreview(out, { ...r, empty });
-    } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; }
+    } catch (e) { stop(); out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; }
   }
 
   function showFilesPreview(out, r) {
@@ -1702,7 +1776,7 @@ function viewImport(main) {
         <tbody>${r.groups.map((g, i) => `<tr><td>${esc(labelText(g))}</td><td class="num">${g.count}${g.imported ? ` <span class="muted small">(${t('{n} schon da', { n: g.imported })})</span>` : ''}</td><td class="map-cell"><i class="swatch" data-fsw="${i}"></i>${select(g, i)}</td></tr>`).join('')}</tbody></table></div>
       ${r.unreadable ? `<details class="howto"><summary>${tn(r.unreadable, '{n} Datei ließ sich nicht lesen', '{n} Dateien ließen sich nicht lesen')}</summary><ul class="warnlist">${r.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
       <p class="small muted" style="margin:10px 0">${t('„Automatisch erkennen“ nimmt die Sportart, die die Uhr gespeichert hat. Indoor-Sportarten (Krafttraining, Laufband …) werden anfangs nicht importiert. Deine Auswahl wird fürs nächste Mal gemerkt.')}</p>
-      <button class="btn primary" id="files-go">${icon('upload')}${t('Jetzt importieren')}</button>`;
+      <button class="btn primary" id="files-go">${icon('upload')}${t('Jetzt importieren')}</button><div id="files-progress"></div>`;
     const paint = () => out.querySelectorAll('[data-fmap-i]').forEach((sel) => {
       const [sport, type] = sel.value.split(':');
       out.querySelector(`[data-fsw="${sel.dataset.fmapI}"]`).style.background = type ? typeColor(sport, type) : 'transparent';
@@ -1710,8 +1784,12 @@ function viewImport(main) {
     out.addEventListener('change', (e) => { if (e.target.matches('[data-fmap-i]')) paint(); });
     paint();
     out.querySelector('#files-go').addEventListener('click', async (e) => {
-      e.target.disabled = true;
-      e.target.textContent = t('Importiere … das kann bei vielen Aktivitäten ein paar Minuten dauern');
+      const btn = e.currentTarget;
+      btn.hidden = true;
+      out.querySelectorAll('[data-fmap-i]').forEach((sel) => { sel.disabled = true; });
+      const box = progressBox(out.querySelector('#files-progress'));
+      box.update({ stage: 'import', text: t('Importiere {i} von {n}', { i: 1, n: r.total }), done: 0, total: r.total });
+      const stop = pollFilesProgress(r.token, (p) => { if (p.stage === 'import') box.update(filesProgressView(p)); });
       const map = {};
       r.groups.forEach((g, i) => {
         const v = out.querySelector(`[data-fmap-i="${i}"]`).value;
@@ -1721,12 +1799,17 @@ function viewImport(main) {
       localStorage.setItem(FILES_MAP_KEY, JSON.stringify(saved));
       try {
         const res = await Api.post(`/api/import/files/${r.token}/import`, { map, tz: new Date().getTimezoneOffset() });
+        stop();
+        box.update({ stage: 'done', text: t('Lade deine Tage neu …'), done: 1, total: 1 });
         await loadDays();
         out.innerHTML = `${importReport(res)}<a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;
         toast(t('Import fertig'));
       } catch (ex) {
+        stop();
         toast(ex.code === 'expired' ? t('Der Upload ist abgelaufen – bitte die Dateien nochmal ablegen.') : ex.message, true);
-        e.target.disabled = false;
+        out.querySelector('#files-progress').innerHTML = '';
+        out.querySelectorAll('[data-fmap-i]').forEach((sel) => { sel.disabled = false; });
+        btn.hidden = false;
       }
     });
   }

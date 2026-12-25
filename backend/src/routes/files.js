@@ -30,6 +30,22 @@ const sessionDir = (userId, token) => path.join(TMP_DIR, `files-${userId}-${toke
 const validToken = (t) => /^[0-9a-f]{24}$/.test(String(t || ''));
 const MANUFACTURER_SOURCE = { 1: 'garmin', 23: 'suunto' };
 
+// How far a session's scan or import has got, for GET /:token/progress (the
+// browser polls it while the long request runs). In memory only: one process,
+// and a restart ends the running request anyway. The last state stays a
+// minute so the final poll still finds it.
+const progress = new Map();
+const progressKey = (userId, token) => `${userId}:${token}`;
+const setProgress = (key, p) => progress.set(key, { ...p, at: Date.now() });
+const endProgress = (key) => setTimeout(() => progress.delete(key), 60 * 1000).unref();
+
+router.get('/:token/progress', (req, res) => {
+  if (!validToken(req.params.token)) return res.status(404).json({ error: 'Not found' });
+  const p = progress.get(progressKey(req.user.id, req.params.token));
+  if (!p) return res.status(404).json({ error: 'Not found' });
+  res.json(p);
+});
+
 /** The uploads of a session: [{ file, name }] in upload order. */
 function uploadsOf(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'uploads.json'), 'utf8')); } catch { return []; }
@@ -75,7 +91,9 @@ router.post('/:token/scan', (req, res, next) => {
   const dir = sessionDir(req.user.id, req.params.token);
   const uploads = uploadsOf(dir);
   if (!uploads.length) return res.status(404).json({ error: 'Upload expired', code: 'expired' });
-  scanUploads(dir, uploads).then((scan) => {
+  const key = progressKey(req.user.id, req.params.token);
+  setProgress(key, { stage: 'unpack', done: 0, total: uploads.length, found: 0 });
+  scanUploads(dir, uploads, { onProgress: (p) => setProgress(key, p) }).finally(() => endProgress(key)).then((scan) => {
     fs.writeFileSync(path.join(dir, 'scan.json'), JSON.stringify(scan));
     const known = knownIds(req.user.id);
     const groups = new Map();
@@ -140,6 +158,12 @@ async function runImport(req, res) {
   }
   const tz = Number.isFinite(Number(req.body?.tz)) ? Number(req.body.tz) : 0;
   const imp = createImporter(req.user.id, { tz });
+  const key = progressKey(req.user.id, req.params.token);
+  const report = (done) => setProgress(key, {
+    stage: 'import', done, total: scan.items.length, imported: imp.report.imported, already: imp.report.alreadyImported,
+    duplicates: imp.report.duplicates, skipped: imp.report.skipped, errors: imp.report.errors.length,
+  });
+  report(0);
   const zips = new Map();
   const open = (rel) => { if (!zips.has(rel)) zips.set(rel, openZipFile(path.join(work, rel))); return zips.get(rel); };
   try {
@@ -150,6 +174,7 @@ async function runImport(req, res) {
         const now = new Date();
         fs.utimesSync(work, now, now); // the hourly cleanup goes by age
       }
+      report(n - 1);
       const choice = map.has(it.probe.label || '') ? map.get(it.probe.label || '') : 'auto';
       if (choice === '') { imp.report.skipped++; continue; }
       let buf;
@@ -169,9 +194,11 @@ async function runImport(req, res) {
         source: it.garmin ? 'garmin' : (MANUFACTURER_SOURCE[it.probe.manufacturer] || 'track'),
       });
     }
+    report(scan.items.length);
   } finally {
     for (const z of zips.values()) z.close();
     fs.rmSync(work, { recursive: true, force: true });
+    endProgress(key);
   }
   res.json({ ...imp.report, twins: scan.twins, unreadable: scan.unreadable });
 }

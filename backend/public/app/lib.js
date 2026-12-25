@@ -41,6 +41,25 @@ const Api = {
     }
     return data;
   },
+  /** POST a File/Blob as the raw body with upload progress (fetch can't report it). onProgress(loadedBytes). */
+  upload(path, blob, onProgress = () => {}) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', path);
+      if (this.token) xhr.setRequestHeader('Authorization', `Bearer ${this.token}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (e) => onProgress(e.loaded);
+      xhr.onerror = () => reject(new ApiError(t('Keine Verbindung zum Server.'), 0));
+      xhr.onload = () => {
+        let data = null;
+        try { data = xhr.responseText ? JSON.parse(xhr.responseText) : null; } catch { data = null; }
+        if (xhr.status >= 200 && xhr.status < 300) { resolve(data); return; }
+        if (xhr.status === 401) { this.setToken(null); window.dispatchEvent(new Event('odd:logout')); }
+        reject(new ApiError(apiMessage(path, xhr.status, data), xhr.status, data?.code));
+      };
+      xhr.send(blob);
+    });
+  },
   get(p) { return this.req('GET', p); },
   post(p, b, o) { return this.req('POST', p, b, o); },
   put(p, b) { return this.req('PUT', p, b); },

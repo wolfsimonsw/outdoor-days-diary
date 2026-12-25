@@ -158,7 +158,10 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   into one session folder `DATA_DIR/tmp/files-<user>-<token>/`, then
   `scan` (preview grouped by the device's sport label, written to
   scan.json) and `import` ({ label: "sport:type" | "auto" | "" }; the
-  browser keeps them in `localStorage.odd_files_map`). Neither export
+  browser keeps them in `localStorage.odd_files_map`). Progress: uploads
+  report bytes (`Api.upload`, an XHR); while scan or import runs, the
+  browser polls `GET :token/progress` (in-memory state in routes/files.js:
+  stage unpack/probe/import, done/total, counts; kept a minute after). Neither export
   layout is documented: every ZIP is opened (3 levels, inner ZIPs streamed
   to disk with `extractTo`, ZIP64 read), every .fit/.gpx/.tcx/.igc(.gz) is
   a candidate; the same recording twice (Suunto ships FIT + GPX) keeps the

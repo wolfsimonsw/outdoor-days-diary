@@ -70,9 +70,11 @@ function readGarminSummaries(text) {
  * ZIPs are extracted next to them. Returns
  *   { items: [{ src: { file } | { zip, entry }, name, probe, ... }], twins,
  *     unreadable, errors }
- * with paths relative to `dir`.
+ * with paths relative to `dir`. onProgress gets { stage: 'unpack', done,
+ * total, found } per upload (and every 50 files found) and { stage: 'probe',
+ * done, total } per file read.
  */
-async function scanUploads(dir, uploads) {
+async function scanUploads(dir, uploads, { onProgress = () => {} } = {}) {
   const candidates = [];
   const summaries = [];
   const errors = [];
@@ -85,7 +87,10 @@ async function scanUploads(dir, uploads) {
     try {
       for (const name of zip.names()) {
         if (/(^|\/)(__MACOSX|\.)/.test(name)) continue; // macOS resource forks, hidden files
-        if (TRACK_RE.test(name)) candidates.push({ src: { zip: rel, entry: name }, name: path.basename(name) });
+        if (TRACK_RE.test(name)) {
+          candidates.push({ src: { zip: rel, entry: name }, name: path.basename(name) });
+          if (candidates.length % 50 === 0) onProgress({ stage: 'unpack', done: uploadsDone, total: uploads.length, found: candidates.length });
+        }
         else if (SUMMARY_RE.test(name) && (zip.sizeOf(name) || 0) < 300 * 1024 * 1024) {
           try { summaries.push(...readGarminSummaries(zip.read(name))); } catch (e) { note(`${name}: ${e.message}`); }
         } else if (/\.zip$/i.test(name) && depth < MAX_DEPTH) {
@@ -99,7 +104,9 @@ async function scanUploads(dir, uploads) {
     } finally { zip.close(); }
   }
 
+  let uploadsDone = 0;
   for (const u of uploads) {
+    onProgress({ stage: 'unpack', done: uploadsDone++, total: uploads.length, found: candidates.length });
     const full = path.join(dir, u.file);
     if (isZip(full)) await scanZip(u.file, 1);
     else if (TRACK_RE.test(u.name)) candidates.push({ src: { file: u.file }, name: u.name });
@@ -116,6 +123,7 @@ async function scanUploads(dir, uploads) {
   try {
     let n = 0;
     for (const c of candidates) {
+      onProgress({ stage: 'probe', done: n, total: candidates.length });
       if (++n % 25 === 0) await pause();
       try {
         const buf = readSource(dir, c.src, open);
