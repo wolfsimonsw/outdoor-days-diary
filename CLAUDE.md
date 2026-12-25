@@ -82,8 +82,9 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   (named volumes). Repo and image are public: pulling needs no login.
   CI `.github/workflows/image.yml` runs the tests, then builds
   `ghcr.io/wolfsimonsw/outdoor-days-diary` for amd64 + arm64
-  (`:latest`, `:sha-…`, `:X.Y.Z` on `vX.Y.Z` tags) with the workflow's
-  own `GITHUB_TOKEN` – no secrets.
+  (`:latest`, `:sha-…`; a push to main with a new version also gets
+  `:X.Y.Z` + `:X.Y`, and the workflow creates the git tag `vX.Y.Z` itself –
+  never tag by hand) with the workflow's own `GITHUB_TOKEN` – no secrets.
   Setup, release, rollback and backup steps: `docs/DEPLOYMENT.md` – keep it
   current when the workflow, compose file or data layout changes.
 - **One version number:** `"version"` in `backend/package.json` (+ the two

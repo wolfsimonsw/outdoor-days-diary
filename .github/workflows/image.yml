@@ -1,8 +1,11 @@
 # Builds the Docker image and pushes it to GitHub's container registry
 # (private, like the repo). Deploying is manual: in Portainer, "Pull and
 # redeploy" the stack (deploy/compose.yml). Setup: docs/DEPLOYMENT.md.
-#   push to main  -> :latest, :sha-<short>
-#   tag v1.2.3    -> :1.2.3, :1.2, :sha-<short>
+#   push to main  -> :latest, :sha-<short>, and for a new version in
+#                    backend/package.json also :1.2.3 + :1.2 and the git
+#                    tag v1.2.3 (created here, so releases need no manual tag)
+#   tag v1.2.3    -> :1.2.3, :1.2, :sha-<short> (a tag pushed by hand still
+#                    works; it must match package.json)
 name: Image
 
 on:
@@ -15,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # creating the version tag (image job)
   packages: write
 
 concurrency:
@@ -53,6 +56,18 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match backend/package.json version $version"; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "major_minor=${version%.*}" >> "$GITHUB_OUTPUT"
+          # main: version tags only while v<version> is new or already on this
+          # commit, so a later commit without a version bump never overwrites
+          # the image of a released version
+          release=false
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            tagged=$(git ls-remote origin "refs/tags/v$version^{}" | cut -f1)
+            [[ -z "$tagged" ]] && tagged=$(git ls-remote origin "refs/tags/v$version" | cut -f1)
+            if [[ -z "$tagged" || "$tagged" == "$GITHUB_SHA" ]]; then release=true
+            else echo "::notice::v$version is already released from $tagged – no version tags for this build (bump backend/package.json)"; fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -68,6 +83,8 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ steps.version.outputs.release }}
+            type=raw,value=${{ steps.version.outputs.major_minor }},enable=${{ steps.version.outputs.release }}
             type=sha,prefix=sha-
       - uses: docker/build-push-action@v6
         with:
@@ -81,3 +98,14 @@ jobs:
             REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # the git tag for the version just published (a tag pushed with the
+      # workflow's own token starts no second run)
+      - name: Tag the release
+        if: steps.version.outputs.release == 'true'
+        run: |
+          v="v${{ steps.version.outputs.version }}"
+          if git ls-remote --exit-code origin "refs/tags/$v" >/dev/null; then echo "$v exists"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$v" -m "$v" "$GITHUB_SHA"
+          git push origin "$v"
