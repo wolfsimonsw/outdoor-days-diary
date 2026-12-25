@@ -289,7 +289,10 @@ once a season.
   (`findDuplicates()`: days of one date; one sport twice on a day – if
   both have timed tracks only when the times overlap (`actSpan`); same
   sport + place on consecutive dates with a Strava side; "Kein Duplikat"
-  in `localStorage.odd_dup_ignore`; clicking a pair or "Vergleichen" opens
+  in `localStorage.odd_dup_ignore`; each side shows a small still map of
+  its tracks (`mountMiniTrackMap`, from GET /api/tracks/previews, mounted
+  when scrolled into view, removed via `App.cleanup`) and its values;
+  clicking a pair or "Vergleichen" opens
   `openDupCompare`: map with all sides' tracks, A solid and the others dashed
   on top, and a value table with differing rows highlighted) and merged on the server in one
   transaction (`mergeDays` / `mergeActivities` in days-store.js; the kept
@@ -300,6 +303,9 @@ once a season.
   { skiTab }`, sent as `user.skiTab`). Pass the sport/kind explicitly
   (`activePeriod(kind, sport)`, `inPeriod(days, p, kind)`,
   `setPeriod(p, kind)`) – their defaults follow the sport chips.
+- Activity times: `actSpan(a)` (app.js) = earliest `rec_start`/`start_time`
+  to latest `end_time` (or start + duration) of its tracks; the day view
+  shows it in each activity's title, the duplicate check and cards use it.
 - Every view is filtered by the sport chips and the period chips: calendar
   year, or ski season for skiing (`periodKind()`). `project(day, sport)`
   narrows a day to that sport's activities and totals; `computeStats`

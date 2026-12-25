@@ -767,7 +767,7 @@ async function openDay(id) {
       a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
     ].join('');
     return `<section class="act-section" style="--c:${actColor(a)}">
-      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${hhmm(sp2.start)}–${hhmm(sp2.end)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
       <div class="act-tracks">
@@ -2470,18 +2470,22 @@ const dupIgnored = () => new Set(JSON.parse(localStorage.getItem(DUP_IGNORE_KEY)
  * Strava (its dates are UTC, so a day can be off by one). Pairs marked
  * "Kein Duplikat" are remembered in this browser.
  */
-/** When an activity happened, from its tracks: { start, end } in ms, or null without a timed track. */
 const hhmm = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
+/** When an activity happened, from its tracks: { start, end } in ms, or null without a timed track.
+    Start is the recording's start (rec_start: a FIT session often starts minutes before the first fix). */
 function actSpan(a) {
   let start = Infinity;
   let end = -Infinity;
   for (const tr of a.tracks || []) {
-    const s = tr.start_time ? Date.parse(tr.start_time) : NaN;
-    if (Number.isNaN(s)) continue;
+    const fix = tr.start_time ? Date.parse(tr.start_time) : NaN;
+    const rec = tr.rec_start ? Date.parse(tr.rec_start) : NaN;
+    const s = Math.min(Number.isNaN(fix) ? Infinity : fix, Number.isNaN(rec) ? Infinity : rec);
+    if (s === Infinity) continue;
     const dur = tr.duration_s || tr.elapsed_s || (a.tracks.length === 1 ? a.duration_s : 0) || 0;
+    const e = tr.end_time ? Date.parse(tr.end_time) : NaN;
     start = Math.min(start, s);
-    end = Math.max(end, s + dur * 1000);
+    end = Math.max(end, s + dur * 1000, Number.isNaN(e) ? -Infinity : e);
   }
   if (start === Infinity) return null;
   return { start, end: Math.max(end, start + 60000) }; // at least a minute, so a track without duration still overlaps itself
@@ -2650,11 +2654,66 @@ function viewDuplicates(main) {
     bits.push(esc(actSource(a)));
     return bits.join(' · ');
   };
-  const dayBox = (d, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}"><b>${esc(d.location || t('Ohne Ort'))}</b> <span class="muted small">${esc(fmtDayDate(d, { long: false }))}</span>
-    ${d.activities.map((a) => `<div class="small">${actLine(a)}</div>`).join('')}
-    ${d.notes ? `<div class="small muted">${esc(d.notes.slice(0, 120))}</div>` : ''}
-    <div class="dup-actions" style="justify-content:flex-start;margin-top:6px"><button class="btn sm" data-keepday="${k}">${t('Diesen behalten, den anderen einfügen')}</button><a class="btn sm ghost" href="#/day/${d.id}">${t('Öffnen')}</a></div></div>`;
+  const letter = (k) => String.fromCharCode(65 + k);
+  const sideHead = (k, main, sub) => `<div class="dup-head"><span class="dup-swatch" style="background:${DUP_COLORS[k % DUP_COLORS.length]}"></span><b>${letter(k)}</b><span class="dup-head-main">${main}</span>${sub ? `<span class="muted small">${sub}</span>` : ''}</div>`;
+  // a small map of the item's tracks (filled in later from the previews), or a note without one
+  const mini = (trackIds, k) => (trackIds.length
+    ? `<div class="dup-mini" data-tracks="${trackIds.join(',')}" data-side="${k}"></div>`
+    : `<div class="dup-mini none">${t('Kein Track')}</div>`);
+  const kv = (rows) => {
+    const html = rows.filter(([, v]) => v).map(([l, v]) => `<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`).join('');
+    return html ? `<dl class="dup-kv">${html}</dl>` : '';
+  };
+  const actRows = (a) => {
+    const span = actSpan(a);
+    const hr = a.tracks.find((tr) => tr.avg_hr);
+    const maxHr = Math.max(0, ...a.tracks.map((tr) => tr.max_hr || 0));
+    return [
+      [t('Zeit'), span ? `${hhmm(span.start)}–${hhmm(span.end)}` : ''],
+      [t('Dauer'), a.duration_s ? fmtDuration(a.duration_s) : ''],
+      [t('Distanz'), a.distance_m ? `${fmtKm(a.distance_m)} km` : ''],
+      [t('Höhenmeter'), a.vertical_m ? `${fmtInt(a.vertical_m)} ${t('hm')}` : ''],
+      [t('Puls Ø / max'), hr ? `${hr.avg_hr}${maxHr ? ` / ${maxHr}` : ''}` : ''],
+      [t('Bedingungen'), a.conditions || ''],
+      [t('Datei'), a.tracks.map((tr) => tr.filename).filter(Boolean).join(', ')],
+    ];
+  };
+  const dayBox = (d, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}">
+    ${sideHead(k, esc(d.location || t('Ohne Ort')), esc(fmtDayDate(d, { long: false })))}
+    ${mini(d.activities.flatMap((a) => a.tracks.map((tr) => tr.id)), k)}
+    <ul class="dup-acts">${d.activities.map((a) => `<li>${actLine(a)}</li>`).join('')}</ul>
+    ${d.notes ? `<div class="small muted">${esc(d.notes.slice(0, 160))}</div>` : ''}
+    <div class="dup-actions" style="justify-content:flex-start"><button class="btn sm" data-keepday="${k}">${t('Diesen behalten, den anderen einfügen')}</button><a class="btn sm ghost" href="#/day/${d.id}">${t('Öffnen')}</a></div></div>`;
+  const actBox = (a, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}">
+    ${sideHead(k, esc(actLabel(a)), esc(actSource(a)))}
+    ${mini(a.tracks.map((tr) => tr.id), k)}
+    ${kv(actRows(a))}
+    <button class="btn sm" data-keep="${k}">${t('Diese behalten, die andere einfügen')}</button></div>`;
+  // track previews for the small maps: one request for all, loaded once per visit
+  let previews = null;
+  let minis = [];
+  const dropMinis = () => { for (const m of minis) m.destroy(); minis = []; };
+  App.cleanup.push(dropMinis);
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { observer.unobserve(e.target); mountMini(e.target); }
+  }, { rootMargin: '200px' }) : null;
+  App.cleanup.push(() => observer?.disconnect());
+  function mountMini(el) {
+    if (!previews || el.dataset.mounted || !document.body.contains(el)) return;
+    const lines = el.dataset.tracks.split(',').map((id) => previews.get(Number(id))).filter((p) => p && p.length > 1);
+    if (!lines.length) { el.classList.add('none'); el.textContent = t('Keine Vorschau'); return; }
+    el.dataset.mounted = '1';
+    minis.push(mountMiniTrackMap(el, lines, resolveColor(DUP_COLORS[Number(el.dataset.side) % DUP_COLORS.length])));
+  }
+  const mountMinis = () => main.querySelectorAll('.dup-mini[data-tracks]').forEach((el) => (observer ? observer.observe(el) : mountMini(el)));
+  if (findDuplicates().some((g) => (g.kind === 'acts' ? g.acts : g.days.flatMap((d) => d.activities)).some((a) => a.tracks.length))) {
+    Api.get('/api/tracks/previews').then((p) => {
+      previews = new Map(p.map((x) => [x.id, x.preview]));
+      if (App.view === 'duplicates') mountMinis();
+    }).catch((e) => toast(e.message, true));
+  }
   const draw = () => {
+    dropMinis();
     const list = findDuplicates();
     const ignoredCount = dupIgnored().size;
     main.innerHTML = `
@@ -2664,8 +2723,7 @@ function viewDuplicates(main) {
         <div class="card-head"><div><h2>${g.kind === 'days' ? tn(g.days.length, '{n} Tag am selben Datum', '{n} Tage am selben Datum') : g.kind === 'acts' ? t('{sport} zweimal an einem Tag', { sport: esc(sportLabel(g.acts[0].sport)) }) : t('Vielleicht derselbe Tag (Strava-Datum um einen Tag verschoben?)')}</h2>
           <div class="card-sub">${g.kind === 'acts' ? `${esc(g.day.location || t('Ohne Ort'))} · ${esc(fmtDayDate(g.day, { long: false }))}` : ''}</div></div></div>
         ${g.kind === 'acts'
-          ? `<div class="dup-grid">${g.acts.map((a, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}"><div class="small">${actLine(a)}</div>${a.conditions ? `<div class="small muted">${esc(a.conditions)}</div>` : ''}
-              <button class="btn sm" data-keep="${k}">${t('Diese behalten, die andere einfügen')}</button></div>`).join('')}</div>`
+          ? `<div class="dup-grid">${g.acts.map(actBox).join('')}</div>`
           : `<div class="dup-grid">${g.days.map(dayBox).join('')}</div>`}
         <div class="dup-actions"><button class="btn sm" data-compare-btn>${icon('list')}${t('Vergleichen')}</button><button class="btn sm ghost" data-ignore>${t('Kein Duplikat')}</button></div>
       </section>`).join('')
@@ -2704,6 +2762,7 @@ function viewDuplicates(main) {
       }));
     });
     main.querySelector('#dup-reset')?.addEventListener('click', () => { localStorage.removeItem(DUP_IGNORE_KEY); draw(); });
+    mountMinis();
   };
   draw();
 }

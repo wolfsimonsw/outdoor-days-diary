@@ -346,3 +346,18 @@ function openBigPinMap({ pin, center, zoom, color, onApply }) {
   ov.querySelector('[data-no]').addEventListener('click', close);
   ov.querySelector('[data-yes]').addEventListener('click', () => { const ll = marker ? marker.getLatLng() : null; const z = map.getZoom(); close(); onApply(ll, z); });
 }
+
+/** A small, still map of track previews (duplicate cards): no controls, no
+    dragging or zooming, so a click goes to the card. lines: [[[lat, lon], …], …]. */
+function mountMiniTrackMap(el, lines, color) {
+  const map = L.map(el, {
+    zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+    boxZoom: false, keyboard: false, touchZoom: false, tap: false,
+  });
+  const bases = baseLayers();
+  (bases[localStorage.getItem(LAYER_KEY)] || bases.Topo).addTo(map);
+  map.fitBounds(lines.flat(), { padding: [14, 14], maxZoom: 15 }); // a view before the lines
+  for (const pts of lines) casedLine(pts, color, 3).addTo(map);
+  sizeSoon(map);
+  return { destroy() { map.remove(); } };
+}
