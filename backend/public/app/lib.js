@@ -90,6 +90,8 @@ function apiMessage(path, status, data) {
   if (code === 'not_configured') return t('Garmin ist noch nicht verbunden.');
   if (code === 'running') return t('Die Synchronisierung läuft gerade – warte, bis sie fertig ist.');
   if (code === 'expired') return t('Der Upload ist abgelaufen – bitte nochmal ablegen.');
+  if (detail === 'End time must be after start time') return t('Die Endzeit muss nach der Startzeit liegen.');
+  if (/^time_(from|to) must be a time/.test(detail)) return t('Bitte eine Uhrzeit wie 14:30 eintragen.');
   if (/^Invalid start date/.test(detail)) return t('Das Startdatum ist ungültig (nicht in der Zukunft).');
   if (/^(API key missing|Invalid API key)/.test(detail)) return t('Bitte einen gültigen Schlüssel eintragen.');
   if (code === 'bad_backup') {

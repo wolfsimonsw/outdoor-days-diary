@@ -107,15 +107,24 @@ function normalizeDay(body, existing = null) {
 
 /**
  * Builds an activity row from a request body ({ sport, type, conditions,
- * vertical_m, distance_m, duration_s, details }), on top of `existing`.
+ * vertical_m, distance_m, duration_s, time_from, time_to, details }), on top of `existing`.
  * Details are checked against the sport's fields in sports.js; fields that
  * don't apply to the sport or type are dropped.
  */
+/** 'H:MM' / 'HH:MM' (also 'HH.MM') -> 'HH:MM', empty -> null. */
+function hhmmOrNull(v, key) {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(s);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new InputError(`${key} must be a time like 14:30`);
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
 function normalizeActivity(body, existing = null) {
   const b = body || {};
   const out = existing
     ? { ...existing, details: typeof existing.details === 'string' ? JSON.parse(existing.details) : { ...(existing.details || {}) } }
-    : { sport: 'ski', type: 'resort', conditions: null, vertical_m: null, distance_m: null, duration_s: null, details: {} };
+    : { sport: 'ski', type: 'resort', conditions: null, vertical_m: null, distance_m: null, duration_s: null, time_from: null, time_to: null, details: {} };
   delete out.tracks;
   if (has(b, 'sport')) out.sport = String(b.sport || '');
   const sport = sportOf(out.sport);
@@ -129,6 +138,9 @@ function normalizeActivity(body, existing = null) {
   if (has(b, 'vertical_m')) out.vertical_m = intOrNull(b.vertical_m, 0, 20000);
   if (has(b, 'distance_m')) out.distance_m = intOrNull(b.distance_m, 0, 2000000);
   if (has(b, 'duration_s')) out.duration_s = intOrNull(b.duration_s, 0, 7 * 86400);
+  if (has(b, 'time_from')) out.time_from = hhmmOrNull(b.time_from, 'time_from');
+  if (has(b, 'time_to')) out.time_to = hhmmOrNull(b.time_to, 'time_to');
+  if (out.time_from && out.time_to && out.time_to <= out.time_from) throw new InputError('End time must be after start time');
 
   const given = b.details && typeof b.details === 'object' ? b.details : {};
   const details = {};
@@ -157,7 +169,7 @@ function normalizeActivity(body, existing = null) {
 
 const DAY_COLUMNS = ['date', 'date_precision', 'year', 'season', 'location', 'squad', 'weather', 'day_count', 'notes',
   'rating', 'lat', 'lon', 'coord_source', 'source', 'sort_key'];
-const ACT_COLUMNS = ['sport', 'type', 'position', 'conditions', 'vertical_m', 'distance_m', 'duration_s', 'details', 'external_id'];
+const ACT_COLUMNS = ['sport', 'type', 'position', 'conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'details', 'external_id'];
 
 const actValues = (a) => ACT_COLUMNS.map((c) => (c === 'details' ? JSON.stringify(a.details || {}) : a[c] ?? null));
 
@@ -349,7 +361,7 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   if (!keep || !drop || keep.id === drop.id || keep.day_id !== drop.day_id) throw new InputError('Two different activities of the same day are needed');
   db.prepare('UPDATE tracks SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
   const out = { ...keep, details: { ...JSON.parse(drop.details || '{}'), ...JSON.parse(keep.details || '{}') } };
-  for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
+  for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
   const ext = empty(out.external_id) ? drop.external_id : out.external_id;
   db.prepare('DELETE FROM activities WHERE id = ?').run(drop.id); // frees its external_id
   updateActivity(keep.id, { ...out, external_id: ext });

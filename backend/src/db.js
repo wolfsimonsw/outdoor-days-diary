@@ -70,6 +70,8 @@ const SCHEMA = `
     vertical_m INTEGER,
     distance_m INTEGER,
     duration_s INTEGER,
+    time_from TEXT,            -- 'HH:MM' local, typed by hand (tracks carry their own times)
+    time_to TEXT,
     details TEXT NOT NULL DEFAULT '{}',
     external_id TEXT,          -- 'strava:<id>', 'garmin:<id>', 'fit:<serial>:<created>', 'file:<sha1>': skips re-imports
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -229,6 +231,9 @@ function migrate() {
   const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   // the "Skisaison" tab (season overview for skiing): shown unless switched off under Mehr
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
+  const actCols = db.prepare('PRAGMA table_info(activities)').all().map((c) => c.name);
+  // hand-entered start and end time of an activity (1.0.14)
+  if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');
   for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
     const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
     if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);

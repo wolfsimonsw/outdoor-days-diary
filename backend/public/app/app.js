@@ -767,7 +767,7 @@ async function openDay(id) {
       a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
     ].join('');
     return `<section class="act-section" style="--c:${actColor(a)}">
-      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${hhmm(sp2.start)}–${hhmm(sp2.end)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
       <div class="act-tracks">
@@ -1095,6 +1095,7 @@ function openForm(existing, preset = {}) {
   const acts = d.activities.map((a) => ({
     id: a.id, sport: a.sport, type: a.type || sportDef(a.sport).types[0].key, conditions: a.conditions || '',
     vertical_m: a.vertical_m ?? '', distance_km: a.distance_m ? Math.round(a.distance_m / 100) / 10 : '', duration: fmtHm(a.duration_s),
+    time_from: a.time_from || '', time_to: a.time_to || '',
     details: { ...(a.details || {}) }, trackCount: (a.tracks || []).length,
   }));
   const dateMode = d.date_precision === 'day' ? 'day' : d.date_precision === 'month' ? 'month' : 'none';
@@ -1191,6 +1192,7 @@ function openForm(existing, preset = {}) {
         <label class="field"><span>${isAssisted(a) ? t('Höhenmeter (optional)') : t('Höhenmeter (Aufstieg)')}</span><input data-k="vertical_m" type="number" min="0" max="20000" step="1" inputmode="numeric" value="${esc(a.vertical_m)}"></label>
         <label class="field"><span>${t('Distanz (km)')}</span><input data-k="distance_km" type="number" min="0" max="2000" step="0.1" inputmode="decimal" value="${esc(a.distance_km)}"></label>
         <label class="field"><span>${t('Dauer (h:mm)')}</span><input data-k="duration" value="${esc(a.duration)}" placeholder="2:30"></label>
+        <div class="field act-times"><span>${t('Uhrzeit (optional)')}</span><div class="time-pair"><input data-k="time_from" type="time" step="60" value="${esc(a.time_from)}" aria-label="${t('Start')}" title="${t('Start')}"><span aria-hidden="true">–</span><input data-k="time_to" type="time" step="60" value="${esc(a.time_to)}" aria-label="${t('Ende')}" title="${t('Ende')}"></div>${a.trackCount ? `<small class="muted">${t('Leer lassen: kommt aus dem Track')}</small>` : ''}</div>
         ${fields.map((f) => {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
           const tag = f.kind === 'multi' ? 'div' : 'label';
@@ -1355,13 +1357,18 @@ function openForm(existing, preset = {}) {
     for (const a of acts) {
       const duration = parseHm(a.duration);
       if (Number.isNaN(duration)) { fail(t('Die Dauer bitte als h:mm eingeben, z. B. 2:30.')); return; }
+      if (a.time_from && a.time_to && a.time_to <= a.time_from) { fail(t('Die Endzeit muss nach der Startzeit liegen.')); return; }
+      // both times, no duration and no track: the duration is the time between them
+      const mins = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+      const fromTimes = duration == null && a.time_from && a.time_to && !a.trackCount ? (mins(a.time_to) - mins(a.time_from)) * 60 : null;
       const details = Object.fromEntries(Object.entries(a.details).filter(([, v]) => v !== '' && v != null));
       activities.push({
         ...(a.id ? { id: a.id } : {}),
         sport: a.sport, type: a.type, conditions: a.conditions, details,
         vertical_m: a.vertical_m === '' ? null : Number(a.vertical_m),
         distance_m: a.distance_km === '' ? null : Math.round(Number(a.distance_km) * 1000),
-        duration_s: duration,
+        duration_s: duration ?? fromTimes,
+        time_from: a.time_from || null, time_to: a.time_to || null,
       });
     }
     const body = {
@@ -2472,9 +2479,36 @@ const dupIgnored = () => new Set(JSON.parse(localStorage.getItem(DUP_IGNORE_KEY)
  */
 const hhmm = (ms) => new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
-/** When an activity happened, from its tracks: { start, end } in ms, or null without a timed track.
-    Start is the recording's start (rec_start: a FIT session often starts minutes before the first fix). */
+/** When an activity happened: { start, end } in ms (plus fromKnown/toKnown), or null.
+    Hand-entered times (time_from/time_to, 'HH:MM' on the day's date) win; the
+    tracks fill in what is missing. A missing end is start + duration if there
+    is one, else unknown (shown as "ab 09:00"). */
 function actSpan(a) {
+  const tr = trackSpan(a);
+  const date = a.date || App.days.find((d) => d.id === a.day_id)?.date;
+  const at = (hm) => (hm && /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? new Date(`${date}T${hm}:00`).getTime() : NaN);
+  const f = at(a.time_from);
+  const to = at(a.time_to);
+  if (Number.isNaN(f) && Number.isNaN(to)) return tr;
+  const dur = (a.duration_s || 0) * 1000;
+  const fromKnown = !Number.isNaN(f) || !!tr || !!dur;
+  const toKnown = !Number.isNaN(to) || !!tr || !!dur;
+  const start = !Number.isNaN(f) ? f : tr ? tr.start : to - (dur || 60000);
+  let end = !Number.isNaN(to) ? to : tr ? tr.end : start + (dur || 60000);
+  if (end <= start) end = start + 60000;
+  return { start, end, fromKnown, toKnown };
+}
+
+/** "09:00–11:30", "ab 09:00" or "bis 17:00" for an actSpan(). */
+function spanText(s) {
+  if (s.fromKnown === false) return t('bis {time}', { time: hhmm(s.end) });
+  if (s.toKnown === false) return t('ab {time}', { time: hhmm(s.start) });
+  return `${hhmm(s.start)}–${hhmm(s.end)}`;
+}
+
+/** From the tracks alone: { start, end } in ms, or null without a timed track.
+    Start is the recording's start (rec_start: a FIT session often starts minutes before the first fix). */
+function trackSpan(a) {
   let start = Infinity;
   let end = -Infinity;
   for (const tr of a.tracks || []) {
@@ -2509,9 +2543,13 @@ function findDuplicates() {
       for (let i = 0; i < acts.length; i++) {
         for (let j = i + 1; j < acts.length; j++) {
           // two rides on one day are normal: with both times known only overlapping ones count
+          // (apart only when certain: the earlier one's end and the later one's start are known)
           const x = actSpan(acts[i]);
           const y = actSpan(acts[j]);
-          if (x && y && !(x.start < y.end && y.start < x.end)) continue;
+          if (x && y) {
+            const [p, q] = x.start <= y.start ? [x, y] : [y, x];
+            if (p.toKnown !== false && q.fromKnown !== false && p.end <= q.start) continue;
+          }
           const key = `a:${acts[i].id},${acts[j].id}`;
           if (!ign.has(key)) out.push({ kind: 'acts', key, date: d.date, day: d, acts: [acts[i], acts[j]] });
         }
@@ -2562,7 +2600,7 @@ function openDupCompare(g, actions) {
     const fields = (sp.fields || []).filter((f) => items.some((a) => (!f.types || f.types.includes(a.type)) && detailText(a, f)));
     rows = [
       [t('Art'), (a) => actLabel(a)],
-      [t('Zeit'), (a) => { const s = actSpan(a); return s ? `${hhmm(s.start)}–${hhmm(s.end)}` : ''; }],
+      [t('Zeit'), (a) => { const s = actSpan(a); return s ? spanText(s) : ''; }],
       [t('Dauer'), (a) => (a.duration_s ? fmtDuration(a.duration_s) : '')],
       [t('Bewegungszeit'), (a) => { const v = sum(a.tracks, 'moving_s'); return v ? fmtDuration(v) : ''; }],
       [t('Distanz'), (a) => (a.distance_m ? `${fmtKm(a.distance_m)} km` : '')],
@@ -2581,7 +2619,7 @@ function openDupCompare(g, actions) {
     rows = [
       [t('Datum'), (d) => fmtDayDate(d, { long: false })],
       [t('Ort'), (d) => d.location || ''],
-      [t('Aktivitäten'), (d) => d.activities.map((a) => [actLabel(a), (() => { const s = actSpan(a); return s ? `${hhmm(s.start)}–${hhmm(s.end)}` : ''; })(), a.duration_s ? fmtDuration(a.duration_s) : '', a.distance_m ? `${fmtKm(a.distance_m)} km` : ''].filter(Boolean).join(' · ')).join('\n')],
+      [t('Aktivitäten'), (d) => d.activities.map((a) => [actLabel(a), (() => { const s = actSpan(a); return s ? spanText(s) : ''; })(), a.duration_s ? fmtDuration(a.duration_s) : '', a.distance_m ? `${fmtKm(a.distance_m)} km` : ''].filter(Boolean).join(' · ')).join('\n')],
       [t('Wetter'), (d) => d.weather || ''],
       [t('Crew'), (d) => d.squad || ''],
       [t('Bewertung'), (d) => (d.rating ? '★'.repeat(d.rating) : '')],
@@ -2993,6 +3031,8 @@ function exportCsv() {
     [t('Ort'), (d) => d.location], [t('Bedingungen'), (d, a) => a.conditions], [t('Wetter'), (d) => d.weather], [t('Crew'), (d) => d.squad],
     [t('Höhenmeter'), (d, a) => a.vertical_m], [t('Distanz km'), (d, a) => (a.distance_m ? dec((a.distance_m / 1000).toFixed(1)) : '')],
     [t('Dauer'), (d, a) => fmtHm(a.duration_s)],
+    [t('Start'), (d, a) => { const sp = actSpan({ ...a, date: d.date }); return sp && sp.fromKnown !== false ? hhmm(sp.start) : ''; }],
+    [t('Ende'), (d, a) => { const sp = actSpan({ ...a, date: d.date }); return sp && sp.toKnown !== false ? hhmm(sp.end) : ''; }],
     ...detailCols.map((f) => [L10N(f.label), (d, a) => { const v = a.details?.[f.key]; return v == null ? '' : f.kind === 'num' ? dec(v) : f.optionLabels ? detailText(a, f) : v; }]),
     [t('Tage'), (d) => d.day_count], [t('Bewertung'), (d) => d.rating], [t('Notizen'), (d) => d.notes],
     [t('Breite'), (d) => d.lat], [t('Länge'), (d) => d.lon],

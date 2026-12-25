@@ -47,3 +47,22 @@ test('undated days keep a year or a season', () => {
 test('a default type is chosen when none is given', () => {
   assert.strictEqual(store.normalizeActivity({ sport: 'bike' }).type, 'mtb');
 });
+
+test('start and end time are optional, alone or together', () => {
+  // none, only a start, only an end, both – all fine
+  assert.strictEqual(store.normalizeActivity({ sport: 'hiking', type: 'hike' }).time_from, null);
+  assert.strictEqual(store.normalizeActivity({ sport: 'hiking', type: 'hike', time_from: '', time_to: '' }).time_to, null);
+  assert.strictEqual(store.normalizeActivity({ sport: 'hiking', type: 'hike', time_from: '9:05' }).time_from, '09:05');
+  assert.strictEqual(store.normalizeActivity({ sport: 'hiking', type: 'hike', time_to: '17.30' }).time_to, '17:30');
+  const both = store.normalizeActivity({ sport: 'hiking', type: 'hike', time_from: '08:00', time_to: '12:15' });
+  assert.deepStrictEqual([both.time_from, both.time_to], ['08:00', '12:15']);
+  // only a wrong time or an end before the start is refused
+  assert.throws(() => store.normalizeActivity({ sport: 'hiking', type: 'hike', time_from: '25:00' }), /time like 14:30/);
+  assert.throws(() => store.normalizeActivity({ sport: 'hiking', type: 'hike', time_from: '12:00', time_to: '11:00' }), /End time must be after/);
+  // stored and read back; clearing works
+  const id = store.createDay(user, store.normalizeDay({ date: '2026-06-01', location: 'Times' }), [both]);
+  const a = store.dayWithActivities(store.getDay(user, id)).activities[0];
+  assert.deepStrictEqual([a.time_from, a.time_to], ['08:00', '12:15']);
+  const cleared = store.normalizeActivity({ time_from: '', time_to: '' }, a);
+  assert.deepStrictEqual([cleared.time_from, cleared.time_to], [null, null]);
+});

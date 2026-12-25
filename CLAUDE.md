@@ -303,9 +303,14 @@ once a season.
   { skiTab }`, sent as `user.skiTab`). Pass the sport/kind explicitly
   (`activePeriod(kind, sport)`, `inPeriod(days, p, kind)`,
   `setPeriod(p, kind)`) – their defaults follow the sport chips.
-- Activity times: `actSpan(a)` (app.js) = earliest `rec_start`/`start_time`
-  to latest `end_time` (or start + duration) of its tracks; the day view
-  shows it in each activity's title, the duplicate check and cards use it.
+- Activity times: `actSpan(a)` (app.js): hand-entered `time_from`/`time_to`
+  (activities columns, 'HH:MM' local, both optional, end after start) win;
+  the tracks (`trackSpan`: earliest `rec_start`/`start_time` to latest
+  `end_time` or start + duration) fill in what is missing. Without an end
+  and duration the end is unknown (`toKnown: false`, shown "ab 09:00" by
+  `spanText`); the duplicate check calls two activities apart only when the
+  gap is certain. Both times and no duration: the form fills the duration.
+  The day view shows it in each activity's title, the CSV has Start/Ende.
 - Every view is filtered by the sport chips and the period chips: calendar
   year, or ski season for skiing (`periodKind()`). `project(day, sport)`
   narrows a day to that sport's activities and totals; `computeStats`
