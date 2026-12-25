@@ -66,11 +66,11 @@ test('repair: 0/0 tracks of earlier imports, their guessed ski tours and the spr
     fs.writeFileSync(store.trackFile({ id: tid, format: 'gpx' }), buf);
     return { dayId, tid };
   };
-  const a = mkDay('2026-02-04', 'Rangger · Rosshütte');
-  const b = mkDay('2026-02-06', 'Rangger · Rosshütte');
+  const a = mkDay('2026-02-04', 'Testhütte');
+  const b = mkDay('2026-02-06', 'Testhütte');
   // a real tour whose recording began at 0/0 before the GPS fix: kept, pin moves
   const tourPts = line('2026-02-03T08:00:00Z', 40);
-  const tourDay = store.insertDay(uid, { ...store.normalizeDay({ date: '2026-02-03', location: 'Rangger Köpfl' }), source: 'suunto' });
+  const tourDay = store.insertDay(uid, { ...store.normalizeDay({ date: '2026-02-03', location: 'Testgipfel' }), source: 'suunto' });
   db.prepare("UPDATE days SET lat = 0, lon = 0, coord_source = 'track' WHERE id = ?").run(tourDay);
   const tourAct = store.insertActivity(uid, tourDay, { ...store.normalizeActivity({ sport: 'ski', type: 'tour' }), position: 0, external_id: 'file:tour' });
   const tourBuf = Buffer.from(gpx(tourPts.map((p, i) => (i < 5 ? { ...p, lat: 0, lon: 0 } : p))));
@@ -88,7 +88,7 @@ test('repair: 0/0 tracks of earlier imports, their guessed ski tours and the spr
     assert.ok(!db.prepare('SELECT 1 FROM tracks WHERE id = ?').get(tid));
   }
   const t = db.prepare('SELECT * FROM days WHERE id = ?').get(tourDay);
-  assert.strictEqual(t.location, 'Rangger Köpfl');
+  assert.strictEqual(t.location, 'Testgipfel');
   assert.ok(t.lat > 47 && t.lon > 11, 'pinned on the real track');
   assert.ok(!db.prepare('SELECT points FROM tracks WHERE id = ?').get(tourTrack).points.includes('[0,0,'));
 
