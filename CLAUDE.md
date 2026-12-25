@@ -266,7 +266,10 @@ once a season.
   Mehr has a "Garmin Connect" card (`mountGarmin`: set up with key and
   start date, status, sync now, polls while running).
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
-  highlight the Mehr tab). Duplicates are found in the browser
+  highlight the Mehr tab). Admins get a second tab inside Mehr
+  (`settingsHead`: Einstellungen | Admin → `#/admin`, `viewAdmin`:
+  accounts and backups); the logout button sits in that head on both, not
+  in the topbar (kept uncluttered). Duplicates are found in the browser
   (`findDuplicates()`: days of one date; one sport twice on a day; same
   sport + place on consecutive dates with a Strava side; "Kein Duplikat"
   in `localStorage.odd_dup_ignore`) and merged on the server in one

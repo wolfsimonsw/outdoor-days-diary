@@ -245,13 +245,13 @@ function renderView(view) {
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, settings: viewSettings }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -2471,7 +2471,7 @@ function viewDuplicates(main) {
 function viewSettings(main) {
   const isAdmin = App.user.role === 'admin';
   main.innerHTML = `
-    <div class="page-head"><h1>${t('Mehr')}</h1></div>
+    ${settingsHead('settings')}
     <div class="settings grid">
       <section class="card">
         <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, Strava-, Garmin- und Suunto-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
@@ -2492,7 +2492,7 @@ function viewSettings(main) {
         <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Konto')}</h2><div class="card-sub">${t('Angemeldet als <b>{user}</b>', { user: esc(App.user.username) })}${isAdmin ? ` · ${t('Admin')}` : ''}</div></div><div class="spacer"></div><button class="btn sm" id="logout">${icon('logout')}${t('Abmelden')}</button></div>
+        <div class="card-head"><div><h2>${t('Konto')}</h2><div class="card-sub">${t('Angemeldet als <b>{user}</b>', { user: esc(App.user.username) })}${isAdmin ? ` · ${t('Admin')}` : ''}</div></div></div>
         <form id="pw-form" class="form">
           <label class="field"><span>${t('Aktuelles Passwort')}</span><input type="password" name="cur" autocomplete="current-password" required></label>
           <label class="field"><span>${t('Neues Passwort')}</span><input type="password" name="new" autocomplete="new-password" minlength="8" required></label>
@@ -2520,20 +2520,6 @@ function viewSettings(main) {
         <form id="crew-form" class="crew-add"><input name="name" maxlength="60" placeholder="${t('Name, z. B. Anna')}" required><button class="btn" type="submit">${icon('plus')}${t('Hinzufügen')}</button></form>
         <div class="suggest" id="crew-from-days" style="margin-top:10px"></div>
       </section>
-      ${isAdmin ? `<section class="card">
-        <div class="card-head"><div><h2>${t('Benutzer')}</h2><div class="card-sub">${t('Jedes Konto führt sein eigenes Tagebuch')}</div></div></div>
-        <div id="users"></div>
-        <form id="user-form" class="form" style="margin-top:14px">
-          <label class="field"><span>${t('Benutzername')}</span><input name="username" required></label>
-          <label class="field"><span>${t('Passwort')}</span><input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
-          <label class="check"><input type="checkbox" name="admin">${t('Admin')}</label>
-          <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn" type="submit">${icon('plus')}${t('Konto anlegen')}</button><span class="error-text" id="user-error" hidden></span></div>
-        </form>
-      </section>` : ''}
-      ${isAdmin ? `<section class="card">
-        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Tage und Tracks auf einen eigenen Speicher')}</div></div><div class="spacer"></div><button class="btn sm" id="bk-download" title="${t('Erstellt jetzt ein Backup und lädt es direkt herunter')}">${icon('download')}${t('Backup herunterladen')}</button></div>
-        <div id="backups"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
-      </section>` : ''}
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
         <p class="small muted" style="margin:0">${versionText()}. ${t('Karten: OpenTopoMap, basemap.at, Esri, OpenStreetMap, OpenSnowMap – die Kacheln lädt dein Browser direkt bei den Anbietern. Positionen aus Ortsnamen sind ungefähr.')}</p>
         <p class="small muted" style="margin:8px 0 0">${t('Gipfel und Skigebiete für die Vorschläge beim Tippen: © {osm}, verfügbar unter der {odbl}.', {
@@ -2553,13 +2539,7 @@ function viewSettings(main) {
     } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
   });
   main.querySelectorAll('#lang-seg [data-lang]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
-  main.querySelector('#logout').addEventListener('click', async () => {
-    try { await Api.post('/api/auth/logout'); } catch { /* token may be gone already */ }
-    Api.setToken(null);
-    App.user = null;
-    location.hash = '';
-    showLogin();
-  });
+  wireSettingsHead(main);
   main.querySelector('#pw-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target; const err = main.querySelector('#pw-error');
@@ -2607,51 +2587,96 @@ function viewSettings(main) {
     } catch (e) { toast(e.message, true); }
   });
   mountGarmin(main.querySelector('#garmin'));
-  if (isAdmin) {
-    mountBackups(main.querySelector('#backups'));
-    // a fresh archive straight to this browser (also without BACKUP_DIR)
-    main.querySelector('#bk-download').addEventListener('click', async (e) => {
-      const b = e.currentTarget;
-      b.disabled = true;
-      try {
-        const { url } = await Api.post('/api/backups/now/download-ticket');
-        const a = document.createElement('a');
-        a.href = url;
-        document.body.appendChild(a); a.click(); a.remove();
-        toast(t('Backup wird erstellt – der Download startet gleich'));
-      } catch (ex) { toast(ex.message, true); }
-      setTimeout(() => { b.disabled = false; }, 3000);
-    });
-  }
-  if (isAdmin) {
-    const drawUsers = async () => {
-      const users = await Api.get('/api/users');
-      main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${u.role === 'admin' ? `${t('Admin')} · ` : ''}${tn(u.days, '{n} Tag', '{n} Tage')}</span></span>
-        <button class="btn sm" data-reset="${u.id}" data-name="${esc(u.username)}">${t('Passwort setzen')}</button>
-        ${u.id === App.user.id ? '' : `<button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">${icon('trash')}</button>`}</div>`).join('');
-      main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-        if (!(await confirmDialog(t('Konto löschen?'), t('{name} und alle Tage und Tracks dieses Kontos werden gelöscht.', { name: b.dataset.name }), t('Löschen')))) return;
-        try { await Api.del(`/api/users/${b.dataset.del}`); drawUsers(); } catch (e) { toast(e.message, true); }
-      }));
-      main.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
-        const pw = prompt(t('Neues Passwort für {name} (mind. 8 Zeichen):', { name: b.dataset.name }));
-        if (!pw) return;
-        try { await Api.put(`/api/users/${b.dataset.reset}/password`, { password: pw }); toast(t('Passwort gesetzt')); } catch (e) { toast(e.message, true); }
-      }));
-    };
-    drawUsers().catch((e) => toast(e.message, true));
-    main.querySelector('#user-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const f = e.target; const err = main.querySelector('#user-error');
-      err.hidden = true;
-      try {
-        await Api.post('/api/users', { username: f.username.value, password: f.password.value, role: f.admin.checked ? 'admin' : 'user' });
-        f.reset();
-        drawUsers();
-        toast(t('Konto angelegt'));
-      } catch (ex) { err.textContent = ex.message; err.hidden = false; }
-    });
-  }
+}
+
+/* ---------------- admin (a tab of Mehr, admins only) ---------------- */
+
+/** The head of Mehr and Admin: their tabs (only admins have two) and a big logout. */
+function settingsHead(active) {
+  const isAdmin = App.user.role === 'admin';
+  return `<div class="page-head"><h1>${active === 'admin' ? t('Admin') : t('Mehr')}</h1>
+    ${isAdmin ? `<div class="seg" role="tablist" aria-label="${t('Bereich')}">
+      <button type="button" role="tab" data-go="#/settings" class="${active === 'settings' ? 'active' : ''}" aria-selected="${active === 'settings'}">${icon('settings')}${t('Einstellungen')}</button>
+      <button type="button" role="tab" data-go="#/admin" class="${active === 'admin' ? 'active' : ''}" aria-selected="${active === 'admin'}">${icon('users')}${t('Admin')}</button>
+    </div>` : ''}
+    <div class="spacer"></div>
+    <button class="btn danger" id="logout">${icon('logout')}${t('Abmelden')}</button></div>`;
+}
+
+function wireSettingsHead(main) {
+  main.querySelectorAll('.page-head [data-go]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.go; }));
+  main.querySelector('#logout').addEventListener('click', async () => {
+    try { await Api.post('/api/auth/logout'); } catch { /* token may be gone already */ }
+    Api.setToken(null);
+    App.user = null;
+    location.hash = '';
+    showLogin();
+  });
+}
+
+/** Accounts and backups: only for admins (others land on Mehr). */
+function viewAdmin(main) {
+  if (App.user.role !== 'admin') { location.hash = '#/settings'; return; }
+  main.innerHTML = `
+    ${settingsHead('admin')}
+    <div class="settings grid">
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Benutzer')}</h2><div class="card-sub">${t('Jedes Konto führt sein eigenes Tagebuch')}</div></div></div>
+        <div id="users"></div>
+        <form id="user-form" class="form" style="margin-top:14px">
+          <label class="field"><span>${t('Benutzername')}</span><input name="username" required></label>
+          <label class="field"><span>${t('Passwort')}</span><input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="check"><input type="checkbox" name="admin">${t('Admin')}</label>
+          <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn" type="submit">${icon('plus')}${t('Konto anlegen')}</button><span class="error-text" id="user-error" hidden></span></div>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Backups')}</h2><div class="card-sub">${t('Sicherung aller Konten, Tage und Tracks auf einen eigenen Speicher')}</div></div><div class="spacer"></div><button class="btn sm" id="bk-download" title="${t('Erstellt jetzt ein Backup und lädt es direkt herunter')}">${icon('download')}${t('Backup herunterladen')}</button></div>
+        <div id="backups"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
+      </section>
+    </div>`;
+  wireSettingsHead(main);
+  mountBackups(main.querySelector('#backups'));
+  // a fresh archive straight to this browser (also without BACKUP_DIR)
+  main.querySelector('#bk-download').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try {
+      const { url } = await Api.post('/api/backups/now/download-ticket');
+      const a = document.createElement('a');
+      a.href = url;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast(t('Backup wird erstellt – der Download startet gleich'));
+    } catch (ex) { toast(ex.message, true); }
+    setTimeout(() => { b.disabled = false; }, 3000);
+  });
+  const drawUsers = async () => {
+    const users = await Api.get('/api/users');
+    main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${u.role === 'admin' ? `${t('Admin')} · ` : ''}${tn(u.days, '{n} Tag', '{n} Tage')}</span></span>
+      <button class="btn sm" data-reset="${u.id}" data-name="${esc(u.username)}">${t('Passwort setzen')}</button>
+      ${u.id === App.user.id ? '' : `<button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">${icon('trash')}</button>`}</div>`).join('');
+    main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await confirmDialog(t('Konto löschen?'), t('{name} und alle Tage und Tracks dieses Kontos werden gelöscht.', { name: b.dataset.name }), t('Löschen')))) return;
+      try { await Api.del(`/api/users/${b.dataset.del}`); drawUsers(); } catch (e) { toast(e.message, true); }
+    }));
+    main.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+      const pw = prompt(t('Neues Passwort für {name} (mind. 8 Zeichen):', { name: b.dataset.name }));
+      if (!pw) return;
+      try { await Api.put(`/api/users/${b.dataset.reset}/password`, { password: pw }); toast(t('Passwort gesetzt')); } catch (e) { toast(e.message, true); }
+    }));
+  };
+  drawUsers().catch((e) => toast(e.message, true));
+  main.querySelector('#user-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const err = main.querySelector('#user-error');
+    err.hidden = true;
+    try {
+      await Api.post('/api/users', { username: f.username.value, password: f.password.value, role: f.admin.checked ? 'admin' : 'user' });
+      f.reset();
+      drawUsers();
+      toast(t('Konto angelegt'));
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  });
 }
 
 /** CSV for Excel, one row per activity: German uses ";" and a decimal comma

@@ -998,4 +998,7 @@ const EN = {
   '{n} Ort aus dem Track benannt': '{n} place named from the track',
   '{n} Orte aus dem Track benannt': '{n} places named from the track',
   '{n} Gipfel erkannt': 'Summits recognised: {n}',
+  // Mehr / Admin tabs
+  'Einstellungen': 'Settings',
+  'Bereich': 'Section',
 };
