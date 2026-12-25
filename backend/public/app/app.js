@@ -2445,6 +2445,116 @@ function findDuplicates() {
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
+/** Where an activity came from, by its external_id. */
+function actSource(a) {
+  const id = a.external_id || '';
+  if (id.startsWith('strava:')) return 'Strava';
+  if (id.startsWith('garmin:')) return 'Garmin Connect';
+  if (id.startsWith('fit:') || id.startsWith('file:')) return t('Datei-Import');
+  return t('selbst eingetragen');
+}
+const daySource = (d) => ({ manual: t('selbst eingetragen'), xlsx: t('Excel-Import'), track: t('Track'), strava: 'Strava', garmin: 'Garmin', suunto: 'Suunto' }[d.source] || d.source || '');
+const DUP_COLORS = ['var(--cat-blue)', 'var(--cat-yellow)', 'var(--cat-magenta)', 'var(--cat-aqua)'];
+
+/**
+ * A duplicate group side by side: one map with every side's tracks (the
+ * first solid, the others dashed on top, so one recording twice looks like
+ * one line) and a table of all values, rows that differ highlighted.
+ * actions: [{ label, run }] – the card's own buttons.
+ */
+function openDupCompare(g, actions) {
+  const items = g.kind === 'acts' ? g.acts : g.days;
+  const tracksOf = (it) => (g.kind === 'acts' ? it.tracks : it.activities.flatMap((a) => a.tracks.map((tr) => ({ ...tr, act: a }))));
+  const sum = (trs, k) => { const v = trs.map((tr) => tr[k]).filter((x) => x != null); return v.length ? v.reduce((s, x) => s + x, 0) : null; };
+  const max = (trs, k) => { const v = trs.map((tr) => tr[k]).filter((x) => x != null); return v.length ? Math.max(...v) : null; };
+  const created = (it) => (it.created_at ? new Date(`${it.created_at.replace(' ', 'T')}Z`).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+  const unit = (v, u) => (v == null || v === '' ? '' : `${v} ${u}`);
+  let rows;
+  if (g.kind === 'acts') {
+    const sp = sportDef(g.acts[0].sport);
+    const fields = (sp.fields || []).filter((f) => items.some((a) => (!f.types || f.types.includes(a.type)) && detailText(a, f)));
+    rows = [
+      [t('Art'), (a) => actLabel(a)],
+      [t('Zeit'), (a) => { const s = actSpan(a); return s ? `${hhmm(s.start)}–${hhmm(s.end)}` : ''; }],
+      [t('Dauer'), (a) => (a.duration_s ? fmtDuration(a.duration_s) : '')],
+      [t('Bewegungszeit'), (a) => { const v = sum(a.tracks, 'moving_s'); return v ? fmtDuration(v) : ''; }],
+      [t('Distanz'), (a) => (a.distance_m ? `${fmtKm(a.distance_m)} km` : '')],
+      [t('Höhenmeter'), (a) => (a.vertical_m ? unit(fmtInt(a.vertical_m), t('hm')) : '')],
+      [t('Höchster Punkt'), (a) => { const v = max(a.tracks, 'max_ele'); return v == null ? '' : `${fmtInt(v)} m`; }],
+      [t('Ø Puls'), (a) => { const v = a.tracks.find((tr) => tr.avg_hr)?.avg_hr; return v ? `${fmtInt(v)} bpm` : ''; }],
+      [t('Max. Puls'), (a) => { const v = max(a.tracks, 'max_hr'); return v ? `${fmtInt(v)} bpm` : ''; }],
+      [t('Kalorien'), (a) => { const v = sum(a.tracks, 'calories'); return v ? `${fmtInt(v)} kcal` : ''; }],
+      [t('Bedingungen'), (a) => a.conditions || ''],
+      ...fields.map((f) => [L10N(f.label), (a) => detailText(a, f)]),
+      [t('Quelle'), (a) => actSource(a)],
+      [t('Tracks'), (a) => a.tracks.map((tr) => tr.filename || tr.format).join(', ')],
+      [t('Eingetragen am'), created],
+    ];
+  } else {
+    rows = [
+      [t('Datum'), (d) => fmtDayDate(d, { long: false })],
+      [t('Ort'), (d) => d.location || ''],
+      [t('Aktivitäten'), (d) => d.activities.map((a) => [actLabel(a), (() => { const s = actSpan(a); return s ? `${hhmm(s.start)}–${hhmm(s.end)}` : ''; })(), a.duration_s ? fmtDuration(a.duration_s) : '', a.distance_m ? `${fmtKm(a.distance_m)} km` : ''].filter(Boolean).join(' · ')).join('\n')],
+      [t('Wetter'), (d) => d.weather || ''],
+      [t('Crew'), (d) => d.squad || ''],
+      [t('Bewertung'), (d) => (d.rating ? '★'.repeat(d.rating) : '')],
+      [t('Tage'), (d) => (d.day_count > 1 ? String(d.day_count) : '')],
+      [t('Tracks'), (d) => { const n = tracksOf(d).length; return n ? String(n) : ''; }],
+      [t('Quelle'), (d) => daySource(d)],
+      [t('Notizen'), (d) => d.notes || ''],
+      [t('Eingetragen am'), created],
+    ];
+  }
+  const letter = (k) => String.fromCharCode(65 + k);
+  const table = rows.map(([label, get]) => {
+    const vals = items.map((it) => String(get(it) ?? ''));
+    if (vals.every((v) => !v)) return '';
+    const differs = new Set(vals).size > 1;
+    return `<tr class="${differs ? 'diff' : 'same'}"><th scope="row">${esc(label)}</th>${vals.map((v) => `<td>${v ? esc(v) : '<span class="muted">–</span>'}</td>`).join('')}</tr>`;
+  }).join('');
+  const heads = items.map((it, k) => `<th scope="col"><span class="dup-swatch" style="background:${DUP_COLORS[k % DUP_COLORS.length]}"></span>${letter(k)} · ${esc(g.kind === 'acts' ? actSource(it) : daySource(it))}</th>`).join('');
+  const anyTracks = items.some((it) => tracksOf(it).length);
+  const title = g.kind === 'acts' ? t('{sport} zweimal an einem Tag', { sport: sportLabel(g.acts[0].sport) }) : t('Tage vergleichen');
+  const ov = document.createElement('div');
+  ov.className = 'overlay center';
+  ov.innerHTML = `<div class="dialog dup-compare" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="dup-compare-head"><div><h2>${esc(title)}</h2><div class="muted small">${esc(g.kind === 'acts' ? `${g.day.location || t('Ohne Ort')} · ${fmtDayDate(g.day, { long: false })}` : '')}</div></div>
+      <button class="btn sm ghost" data-close aria-label="${t('Schließen')}">${icon('x')}</button></div>
+    ${anyTracks ? `<div class="dup-map"></div><p class="muted small" style="margin:6px 0 0">${t('A durchgezogen, die anderen gestrichelt darüber – liegen die Linien aufeinander, ist es dieselbe Aufzeichnung.')}</p>` : ''}
+    <div class="dup-table-wrap"><table class="data dup-table"><thead><tr><th></th>${heads}</tr></thead><tbody>${table}</tbody></table></div>
+    <p class="muted small" style="margin:8px 0 0">${t('Hervorgehoben: Werte, die sich unterscheiden.')}</p>
+    <div class="actions">${actions.map((a, k) => `<button class="btn ${a.ghost ? 'ghost' : ''}" data-act="${k}">${esc(a.label)}</button>`).join('')}<div class="spacer"></div><button class="btn" data-close>${t('Schließen')}</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  let map = null;
+  const close = () => { if (map) map.remove(); ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+  ov.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+  ov.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { close(); actions[Number(b.dataset.act)].run(); }));
+  if (!anyTracks) return;
+  Promise.all(items.map((it) => Promise.all(tracksOf(it).map((tr) => Api.get(`/api/tracks/${tr.id}`)))))
+    .then((sides) => {
+      if (!document.body.contains(ov)) return;
+      const bounds = sides.flat().flatMap((tr) => tr.points.map((p) => [p[0], p[1]]));
+      if (!bounds.length) return;
+      map = makeMap(ov.querySelector('.dup-map'), { scrollWheelZoom: true });
+      map.fitBounds(bounds, { padding: [20, 20] }); // a view before any polyline
+      sides.forEach((trs, k) => {
+        const color = resolveColor(DUP_COLORS[k % DUP_COLORS.length]);
+        for (const tr of trs) {
+          const pts = tr.points.map((p) => [p[0], p[1]]);
+          if (k === 0) casedLine(pts, color, 6).addTo(map);
+          else L.polyline(pts, { color, weight: 3, dashArray: '8 8', lineJoin: 'round' }).addTo(map);
+          L.circleMarker(pts[0], { radius: 5, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }).addTo(map).bindTooltip(`${letter(k)} · ${t('Start')}${tr.start_time ? ` ${hhmm(Date.parse(tr.start_time))}` : ''}`);
+        }
+      });
+      sizeSoon(map);
+    })
+    .catch((e) => toast(e.message, true));
+}
+
 function viewDuplicates(main) {
   const actLine = (a) => {
     const bits = [esc(actLabel(a))];
@@ -2454,10 +2564,10 @@ function viewDuplicates(main) {
     if (a.vertical_m) bits.push(`${fmtInt(a.vertical_m)} ${t('hm')}`);
     if (a.distance_m) bits.push(`${fmtKm(a.distance_m)} km`);
     if (a.tracks.length) bits.push(tn(a.tracks.length, '{n} Track', '{n} Tracks'));
-    bits.push((a.external_id || '').startsWith('strava:') ? 'Strava' : t('selbst eingetragen'));
+    bits.push(esc(actSource(a)));
     return bits.join(' · ');
   };
-  const dayBox = (d, k) => `<div class="dup-item"><b>${esc(d.location || t('Ohne Ort'))}</b> <span class="muted small">${esc(fmtDayDate(d, { long: false }))}</span>
+  const dayBox = (d, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}"><b>${esc(d.location || t('Ohne Ort'))}</b> <span class="muted small">${esc(fmtDayDate(d, { long: false }))}</span>
     ${d.activities.map((a) => `<div class="small">${actLine(a)}</div>`).join('')}
     ${d.notes ? `<div class="small muted">${esc(d.notes.slice(0, 120))}</div>` : ''}
     <div class="dup-actions" style="justify-content:flex-start;margin-top:6px"><button class="btn sm" data-keepday="${k}">${t('Diesen behalten, den anderen einfügen')}</button><a class="btn sm ghost" href="#/day/${d.id}">${t('Öffnen')}</a></div></div>`;
@@ -2471,15 +2581,25 @@ function viewDuplicates(main) {
         <div class="card-head"><div><h2>${g.kind === 'days' ? tn(g.days.length, '{n} Tag am selben Datum', '{n} Tage am selben Datum') : g.kind === 'acts' ? t('{sport} zweimal an einem Tag', { sport: esc(sportLabel(g.acts[0].sport)) }) : t('Vielleicht derselbe Tag (Strava-Datum um einen Tag verschoben?)')}</h2>
           <div class="card-sub">${g.kind === 'acts' ? `${esc(g.day.location || t('Ohne Ort'))} · ${esc(fmtDayDate(g.day, { long: false }))}` : ''}</div></div></div>
         ${g.kind === 'acts'
-          ? `<div class="dup-grid">${g.acts.map((a, k) => `<div class="dup-item"><div class="small">${actLine(a)}</div>${a.conditions ? `<div class="small muted">${esc(a.conditions)}</div>` : ''}
+          ? `<div class="dup-grid">${g.acts.map((a, k) => `<div class="dup-item" data-compare title="${t('Klicken zum Vergleichen')}"><div class="small">${actLine(a)}</div>${a.conditions ? `<div class="small muted">${esc(a.conditions)}</div>` : ''}
               <button class="btn sm" data-keep="${k}">${t('Diese behalten, die andere einfügen')}</button></div>`).join('')}</div>`
           : `<div class="dup-grid">${g.days.map(dayBox).join('')}</div>`}
-        <div class="dup-actions"><button class="btn sm ghost" data-ignore>${t('Kein Duplikat')}</button></div>
+        <div class="dup-actions"><button class="btn sm" data-compare-btn>${icon('list')}${t('Vergleichen')}</button><button class="btn sm ghost" data-ignore>${t('Kein Duplikat')}</button></div>
       </section>`).join('')
       : `<div class="card empty-state"><h2>${t('Keine Duplikate gefunden')}</h2><p>${t('Alles nur einmal eingetragen.')}</p></div>`}
       ${ignoredCount ? `<p class="muted small">${tn(ignoredCount, '{n} Paar als „Kein Duplikat“ markiert', '{n} Paare als „Kein Duplikat“ markiert')} · <button class="linkbtn" id="dup-reset">${t('wieder anzeigen')}</button></p>` : ''}`;
     main.querySelectorAll('.dup').forEach((card) => {
       const g = list[Number(card.dataset.i)];
+      const compare = () => {
+        const letter = (k) => String.fromCharCode(65 + k);
+        const actions = g.kind === 'acts'
+          ? g.acts.map((_, k) => ({ label: t('{a} behalten, {b} einfügen', { a: letter(k), b: letter(1 - k) }), run: () => card.querySelector(`[data-keep="${k}"]`).click() }))
+          : g.days.map((_, k) => ({ label: t('{a} behalten, die anderen einfügen', { a: letter(k) }), run: () => card.querySelector(`[data-keepday="${k}"]`).click() }));
+        actions.push({ label: t('Kein Duplikat'), ghost: true, run: () => card.querySelector('[data-ignore]').click() });
+        openDupCompare(g, actions);
+      };
+      card.querySelector('[data-compare-btn]').addEventListener('click', compare);
+      card.querySelectorAll('[data-compare]').forEach((el) => el.addEventListener('click', (e) => { if (!e.target.closest('button, a')) compare(); }));
       card.querySelector('[data-ignore]').addEventListener('click', () => {
         localStorage.setItem(DUP_IGNORE_KEY, JSON.stringify([...dupIgnored(), g.key]));
         draw();

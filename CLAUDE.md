@@ -274,7 +274,9 @@ once a season.
   (`findDuplicates()`: days of one date; one sport twice on a day – if
   both have timed tracks only when the times overlap (`actSpan`); same
   sport + place on consecutive dates with a Strava side; "Kein Duplikat"
-  in `localStorage.odd_dup_ignore`) and merged on the server in one
+  in `localStorage.odd_dup_ignore`; clicking a pair or "Vergleichen" opens
+  `openDupCompare`: map with all sides' tracks, A solid and the others dashed
+  on top, and a value table with differing rows highlighted) and merged on the server in one
   transaction (`mergeDays` / `mergeActivities` in days-store.js; the kept
   activity takes over tracks, empty numbers and the `external_id`). The
   Skisaison tab (`#/ski`) is `viewOverview(main, { ski: true })`: fixed to

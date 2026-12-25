@@ -698,7 +698,21 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .dup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .dup-item { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .dup-item .btn { margin-top: 6px; }
-.dup-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.dup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.dup-item[data-compare] { cursor: pointer; transition: border-color 0.15s; }
+.dup-item[data-compare]:hover { border-color: var(--text-2); }
+.dialog.dup-compare { width: min(980px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.dup-compare-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.dup-compare-head > div { flex: 1; min-width: 0; }
+.dup-map { height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+.dup-table-wrap { overflow-x: auto; margin-top: 14px; }
+.dup-table th[scope=row] { text-align: left; color: var(--text-2); font-weight: 550; white-space: nowrap; }
+.dup-table td, .dup-table thead th { white-space: pre-line; vertical-align: top; text-align: left; }
+.dup-table tr.diff td { background: color-mix(in srgb, var(--warn) 16%, transparent); font-weight: 600; }
+.dup-table tr.same td { color: var(--text-2); }
+.dup-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.dup-compare .actions { flex-wrap: wrap; }
+@media (max-width: 600px) { .overlay.center:has(.dup-compare) { padding: 0; } .dialog.dup-compare { max-height: none; height: 100vh; height: 100dvh; border-radius: 0; padding: 14px; } .dup-map { height: 240px; } }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
 
 /* multi-choice dropdown (day form) */
