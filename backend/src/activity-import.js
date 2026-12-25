@@ -16,6 +16,7 @@ const { db } = require('./db');
 const store = require('./days-store');
 const { suggestSport } = require('./parsers/track');
 const { saveTrack, linkTrack } = require('./routes/tracks');
+const { fillDay } = require('./place-guess');
 
 const DUP_WINDOW_MS = 2 * 60 * 1000;
 
@@ -29,7 +30,7 @@ function dateAt(iso, offsetMin) {
 const isIndoor = (mapped) => !!store.SPORTS.find((s) => s.key === mapped?.sport)?.indoor;
 
 function newReport() {
-  return { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, noGps: 0, alreadyImported: 0, duplicates: 0, skipped: 0, errors: [] };
+  return { imported: 0, daysCreated: 0, daysAdded: 0, tracks: 0, noGps: 0, alreadyImported: 0, duplicates: 0, skipped: 0, placesNamed: 0, summitsFound: 0, errors: [] };
 }
 
 /**
@@ -119,9 +120,10 @@ function createImporter(userId, { tz = 0 } = {}) {
     const date = o.date || track?.local_date || (offset != null ? dateAt(start, offset) : dateAt(start, -tz));
     if (!date) { dropTrack(); err(label, 'kein Datum'); return 'error'; }
 
+    let dayId;
     try {
       db.transaction(() => {
-        let dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
+        dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
         const note = [o.name, o.description].filter(Boolean).join('\n');
         if (!dayId) {
           const day = store.normalizeDay({ date, notes: note });
@@ -153,6 +155,10 @@ function createImporter(userId, { tz = 0 } = {}) {
       err(label, e.message);
       return 'error';
     }
+    // an empty place and empty summits from the track (place-guess.js)
+    const filled = fillDay(userId, dayId);
+    if (filled.location) report.placesNamed++;
+    report.summitsFound += filled.summits;
     if (noGps) report.noGps++;
     report.imported++;
     return 'imported';

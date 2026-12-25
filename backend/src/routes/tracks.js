@@ -15,6 +15,7 @@ const { db } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
 const { processTrack } = require('../parsers/track');
+const { fillDay } = require('../place-guess');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -112,6 +113,7 @@ router.post('/:id/attach', express.json(), (req, res) => {
   }
   linkTrack(t.id, activityId);
   const dayId = db.prepare('SELECT day_id FROM activities WHERE id = ?').get(activityId).day_id;
+  fillDay(req.user.id, dayId); // an empty place and empty summits from the track
   res.json(store.dayWithActivities(store.getDay(req.user.id, dayId)));
 });
 

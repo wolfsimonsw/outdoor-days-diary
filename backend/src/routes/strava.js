@@ -17,6 +17,7 @@ const { requireAuth } = require('../auth');
 const store = require('../days-store');
 const { readStravaExport, mapStravaType } = require('../parsers/strava');
 const { saveTrack, linkTrack } = require('./tracks');
+const { fillDay } = require('../place-guess');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -258,6 +259,7 @@ async function importActivities(req, res, { activities, readFile }, map) {
         const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: `strava:${a.id}` });
         if (track) { linkTrack(track.id, actId); report.tracks++; } else store.pinDayToTrack(dayId);
       })();
+      fillDay(userId, dayByDate.get(date)); // empty place and summits from the track
       report.imported++;
     } catch (e) {
       if (track && db.prepare('DELETE FROM tracks WHERE id = ? AND activity_id IS NULL').run(track.id).changes) store.deleteTrackFiles([track]);

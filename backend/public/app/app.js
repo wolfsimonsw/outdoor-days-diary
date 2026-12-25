@@ -1478,6 +1478,8 @@ function importReport(res) {
     res.duplicates ? t('{n} schon da (z. B. über Strava)', { n: res.duplicates }) : '',
     res.skipped ? t('{n} abgewählt', { n: res.skipped }) : '',
     res.noGps ? tn(res.noGps, '{n} ohne GPS (z. B. Indoor) – ohne Track importiert', '{n} ohne GPS (z. B. Indoor) – ohne Track importiert') : '',
+    res.placesNamed ? tn(res.placesNamed, '{n} Ort aus dem Track benannt', '{n} Orte aus dem Track benannt') : '',
+    res.summitsFound ? tn(res.summitsFound, '{n} Gipfel erkannt', '{n} Gipfel erkannt') : '',
   ].filter(Boolean);
   return `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}</p>
     ${extra.length ? `<p class="small muted">${extra.join(' · ')}</p>` : ''}
@@ -1543,7 +1545,7 @@ function viewImport(main) {
         <details class="howto"><summary>${t('So bekommst du den Export')}</summary>
           <p class="small"><b>Garmin</b></p>
           <ol class="small">
-            <li>${t('Im Browser bei deinem Garmin-Konto anmelden (account.garmin.com) → <b>Data Management</b> → <b>Export Your Data</b> → Export anfordern.')}</li>
+            <li>${t('Im Browser in Garmin Connect: Einstellungen → <b>Kontoinformationen</b> ({link}) → dort den Export deiner Daten anfordern.', { link: '<a href="https://connect.garmin.com/app/settings/accountinformation" target="_blank" rel="noopener">connect.garmin.com ↗</a>' })}</li>
             <li>${t('Garmin schickt dir einen Download-Link per E-Mail – bei vielen Daten kann das Tage dauern.')}</li>
             <li>${t('Die ZIP-Datei hier ablegen – oder entpacken und den Ordner wählen. Die App sucht die Aktivitäten in allen ZIPs darin und übernimmt die Namen aus Garmin.')}</li>
           </ol>
@@ -1555,6 +1557,12 @@ function viewImport(main) {
           </ol>
           <p class="small muted">${t('Jede Datei wird eine Aktivität an ihrem Tag. Schon Importiertes wird übersprungen – auch Aktivitäten, die schon über Strava kamen (gleiche Startzeit). Neue Garmin-Aktivitäten holt die App auch automatisch: Mehr → Garmin Connect.')}</p>
         </details>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Orte und Gipfel ergänzen')}</h2><div class="card-sub">${t('Für Tage mit Track, aber ohne Ort oder Gipfel – z. B. ältere Importe')}</div></div></div>
+        <p class="muted small" style="margin:0 0 10px">${t('Die App schlägt vor, was die Tracks hergeben: deinen eigenen Ortsnamen aus der Nähe, sonst den erreichten Gipfel oder das Skigebiet (aus OpenStreetMap). Du wählst, was übernommen wird; Eingetragenes bleibt immer. Neue Importe bekommen das automatisch.')}</p>
+        <button class="btn" id="pp-find">${icon('peak')}${t('Vorschläge suchen')}</button>
+        <div id="pp-result"></div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Ski-Excel-Tabelle')}</h2><div class="card-sub">${t('Ski-Log – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
@@ -1581,6 +1589,56 @@ function viewImport(main) {
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files.length) handler([...e.dataTransfer.files]); });
+  }
+
+  main.querySelector('#pp-find').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const out = main.querySelector('#pp-result');
+    btn.disabled = true;
+    out.innerHTML = `<p class="muted">${t('Sehe mir die Tracks an …')}</p>`;
+    try { showPlaceProposals(out, await Api.get('/api/days/place-proposals')); } catch (ex) { out.innerHTML = `<p class="error-text">${esc(ex.message)}</p>`; }
+    btn.disabled = false;
+  });
+
+  /** One row per day: the proposed place and summits, each with a tick box (ticked). */
+  function showPlaceProposals(out, list) {
+    if (!list.length) { out.innerHTML = `<p class="ok" style="margin-top:12px">✓ ${t('Nichts zu ergänzen – alle Tage mit Track haben Ort und Gipfel, oder die Tracks geben keinen her.')}</p>`; return; }
+    const byId = new Map(App.days.map((d) => [d.id, d]));
+    const rows = list.map((p, i) => {
+      const day = byId.get(p.dayId);
+      const acts = new Map((day?.activities || []).map((a) => [String(a.id), a]));
+      const bits = [];
+      if (p.location) bits.push(`<label class="check"><input type="checkbox" data-pp="${i}" data-loc checked>${t('Ort')}: <b>${esc(p.location)}</b></label>`);
+      for (const [actId, name] of Object.entries(p.summits)) {
+        const a = acts.get(String(actId));
+        bits.push(`<label class="check"><input type="checkbox" data-pp="${i}" data-act="${esc(actId)}" checked>${t('Gipfel')}${a ? ` (${esc(actLabel(a))})` : ''}: <b>${esc(name)}</b></label>`);
+      }
+      return `<tr><td style="white-space:nowrap"><a href="#/day/${p.dayId}">${day ? esc(fmtDayDate(day, { long: false, weekday: false })) : esc(p.date || '–')}</a></td><td>${bits.join('')}</td></tr>`;
+    }).join('');
+    const n = list.reduce((a, p) => a + (p.location ? 1 : 0) + Object.keys(p.summits).length, 0);
+    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${tn(list.length, '{n} Tag mit Vorschlägen', '{n} Tage mit Vorschlägen')} · ${tn(n, '{n} Wert', '{n} Werte')}</p>
+      <label class="check" style="margin-bottom:6px"><input type="checkbox" id="pp-all" checked>${t('Alle auswählen')}</label>
+      <div style="overflow-x:auto;max-height:420px;overflow-y:auto"><table class="data"><tbody>${rows}</tbody></table></div>
+      <button class="btn primary" id="pp-go" style="margin-top:12px">${icon('edit')}${t('Ausgewählte übernehmen')}</button>`;
+    out.querySelector('#pp-all').addEventListener('change', (e) => out.querySelectorAll('[data-pp]').forEach((c) => { c.checked = e.target.checked; }));
+    out.querySelector('#pp-go').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const items = list.map((p) => ({ dayId: p.dayId, summits: {} }));
+      out.querySelectorAll('[data-pp]:checked').forEach((c) => {
+        const it = items[Number(c.dataset.pp)];
+        if (c.hasAttribute('data-loc')) it.location = list[Number(c.dataset.pp)].location;
+        else it.summits[c.dataset.act] = list[Number(c.dataset.pp)].summits[c.dataset.act];
+      });
+      const chosen = items.filter((it) => it.location || Object.keys(it.summits).length);
+      if (!chosen.length) { toast(t('Nichts ausgewählt'), true); return; }
+      btn.disabled = true;
+      try {
+        const r = await Api.post('/api/days/place-proposals', { items: chosen });
+        await loadDays();
+        out.innerHTML = `<p class="ok" style="margin-top:12px">✓ ${tn(r.places, '{n} Ort ergänzt', '{n} Orte ergänzt')} · ${tn(r.summits, '{n} Gipfel ergänzt', '{n} Gipfel ergänzt')}</p>`;
+        toast(t('Übernommen'));
+      } catch (ex) { toast(ex.message, true); btn.disabled = false; }
+    });
   }
 
   const folder = main.querySelector('#files-folder');

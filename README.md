@@ -80,6 +80,13 @@
   hang gliding. A swim, a road ride or a gym session gets only your own
   places. Picking a peak or ski area sets
   the map pin (never over a pin you placed yourself or one from a track).
+- **Places and summits from the track.** Imported days (Strava, Garmin,
+  Suunto, track files) get a place name and the summit reached, where
+  those fields are empty: your own name of a place nearby first, else the
+  peak the track tops out on (within 80 m, at summit height) or the ski
+  area it runs through – what the activity benefits from, as above.
+  Older days get the same as proposals to pick from (More → Import →
+  Fill in places and summits).
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),
   or a Strava day shifted by one. Merge them with one click – tracks,
@@ -177,8 +184,9 @@ few hours. If the ZIP is very large (photos), unpack it and zip only
 
 ### Getting your Garmin or Suunto export
 
-- **Garmin:** sign in at account.garmin.com (in a browser) → **Data
-  Management** → **Export Your Data** → request the export. Garmin emails
+- **Garmin:** in Garmin Connect (in a browser), Settings → **Account
+  Information** (connect.garmin.com/app/settings/accountinformation) →
+  request the export of your data. Garmin emails
   a download link, which can take days for a large account. Drop the ZIP
   as it is, or unpack it and choose the folder.
 - **Suunto:** in the Suunto app, Profile → **Settings** → **Account

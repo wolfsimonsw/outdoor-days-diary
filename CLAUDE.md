@@ -41,6 +41,8 @@ backend/src/activity-import.js  one activity file -> activity of its day, with t
                               checks; shared by routes/files.js (bulk) and garmin.js (sync)
 backend/src/garmin.js         Garmin Personal API client + sync (scheduler in index.js);
                               routes/garmin.js
+backend/src/place-guess.js    place names and summits from tracks for empty fields (after every
+                              import; proposals for older days: /api/days/place-proposals)
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
 backend/src/parsers/track.js  format detection (+ .gz), totals, climbs/runs, sport guess,
                               downsampling
@@ -169,6 +171,17 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   offset (activity message, `utc_offset_min`) sets the local date
   (`saveTrack(..., { fileTz: true })`); the browser's offset otherwise.
   Days get `source` 'garmin' | 'suunto' (FIT manufacturer 1 / 23) | 'track'.
+- Places and summits from tracks (`place-guess.js`, server-side, reads
+  public/app/data/places.json once, grid index): only empty fields are
+  filled. Summit = highest OSM peak the track passes within 80 m of and at
+  most 60 m below its height, for activities with a `summit` field. Place
+  = the user's own place of another day within 2 km of the pin (manual or
+  track pins), else by the types' `places`: peak → the summit, resort →
+  nearest ski area within 3.5 km of the track (FTT short name via
+  `resortName`), both (flying) → summit, else ski area / peak near the
+  launch. `fillDay` runs after each import (activity-import.js, Strava,
+  track attach); older days: Import → "Orte und Gipfel ergänzen"
+  (GET/POST /api/days/place-proposals, the user ticks what is applied).
 - Garmin sync (`garmin.js`): per user `garmin_sync` (Personal API key,
   since, include_indoor, enabled, synced_until, last run/ok/error/report)
   and `garmin_seen` (every Garmin activityId looked at, with its outcome –

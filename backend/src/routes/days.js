@@ -11,15 +11,36 @@
 //                                         same detail values on many activities ('' clears)
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one
+//   GET    /api/days/place-proposals      places and summits the tracks suggest for days
+//                                         where they are empty (place-guess.js)
+//   POST   /api/days/place-proposals      { items: [{ dayId, location?, summits?: { activityId: name } }] }
+//                                         – fills the chosen ones, only where still empty
 const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
+const placeGuess = require('../place-guess');
 
 const router = express.Router();
 router.use(requireAuth);
 
 router.get('/', (req, res) => res.json(store.listDays(req.user.id)));
+
+router.get('/place-proposals', (req, res) => res.json(placeGuess.proposals(req.user.id)));
+
+router.post('/place-proposals', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 5000) : [];
+  let places = 0;
+  let summits = 0;
+  for (const it of items) {
+    if (!it || !Number.isInteger(Number(it.dayId))) continue;
+    const summitsIn = it.summits && typeof it.summits === 'object' ? it.summits : {};
+    const r = placeGuess.applyGuess(req.user.id, Number(it.dayId), { location: typeof it.location === 'string' ? it.location : null, summits: summitsIn });
+    if (r.location) places++;
+    summits += r.summits;
+  }
+  res.json({ places, summits });
+});
 
 router.get('/:id', (req, res) => {
   const day = store.getDay(req.user.id, req.params.id);
