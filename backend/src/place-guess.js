@@ -10,7 +10,7 @@
 //
 // Place, in this order:
 //   1. the user's own place of another day whose pin is within OWN_M of
-//      this day's pin (their own names win: "Stubai", "Rangger Köpfl"),
+//      this day's pin (their own names win: "Stubai", "Hausberg"),
 //   2. for types with places 'peak' (sports.js): the summit found,
 //   3. for types with places 'resort': the nearest ski area within
 //      RESORT_M of the track (its FTT short name if it is an FTT resort),
