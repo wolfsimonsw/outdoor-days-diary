@@ -72,8 +72,13 @@
   FTT resorts, ~1,250 ski areas of Austria, Switzerland, Germany, Italy and
   France and ~42,600 named peaks of the Alps (from OpenStreetMap, with
   heights and the country) – a short list under the field, not a long
-  dropdown; accents and case don't matter. On a resort day the place field
-  suggests ski areas, on a ski or splitboard tour peaks. Picking a peak or ski area sets
+  dropdown; accents and case don't matter. The place field suggests only
+  what the day's activities benefit from: ski areas for resort skiing,
+  snowboarding, cross-country, sledding and bike parks; peaks for ski and
+  splitboard tours, hikes, mountaineering, via ferratas, snowshoeing, trail
+  runs, mountain bike rides and alpine climbs; both for paragliding and
+  hang gliding. A swim, a road ride or a gym session gets only your own
+  places. Picking a peak or ski area sets
   the map pin (never over a pin you placed yourself or one from a track).
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava),

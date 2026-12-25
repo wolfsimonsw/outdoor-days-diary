@@ -17,7 +17,11 @@
    the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
    thermals), so it does not count as vertical; summit = the day's pin goes
-   on the track's highest point.
+   on the track's highest point; places = which suggestions from
+   OpenStreetMap the place field offers while typing ('resort' = ski areas
+   and FTT resorts, 'peak' = peaks of the Alps) – types without it only get
+   the user's own places (a pool, a gym or a road ride gains nothing from
+   42,000 peaks).
    Colours are CSS variables (checked with the dataviz palette validator,
    see app.css). */
 (function (root, factory) {
@@ -37,12 +41,12 @@
     icon: 'skier',
     seasons: true, // statistics also by ski season (Aug 1 – Jul 31)
     types: [
-      { key: 'resort', label: { de: 'Skifahren', en: 'Skiing' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true },
-      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true },
-      { key: 'snowboard', label: { de: 'Snowboard', en: 'Snowboarding' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--cat-yellow', icon: 'lift', assisted: true },
-      { key: 'splitboard', label: { de: 'Splitboard', en: 'Splitboarding' }, hint: { de: 'Tour mit dem Board', en: 'Touring on a board' }, color: '--cat-violet', icon: 'peak', summit: true },
-      { key: 'nordic', label: { de: 'Langlauf klassisch', en: 'Cross-country (classic)' }, short: { de: 'Langlauf', en: 'XC ski' }, color: '--cat-aqua', icon: 'skier' },
-      { key: 'skate', label: { de: 'Langlauf Skating', en: 'Cross-country (skate)' }, short: { de: 'Skating', en: 'Skate ski' }, color: '--cat-magenta', icon: 'skier' },
+      { key: 'resort', label: { de: 'Skifahren', en: 'Skiing' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true, places: ['resort'] },
+      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true, places: ['peak'] },
+      { key: 'snowboard', label: { de: 'Snowboard', en: 'Snowboarding' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--cat-yellow', icon: 'lift', assisted: true, places: ['resort'] },
+      { key: 'splitboard', label: { de: 'Splitboard', en: 'Splitboarding' }, hint: { de: 'Tour mit dem Board', en: 'Touring on a board' }, color: '--cat-violet', icon: 'peak', summit: true, places: ['peak'] },
+      { key: 'nordic', label: { de: 'Langlauf klassisch', en: 'Cross-country (classic)' }, short: { de: 'Langlauf', en: 'XC ski' }, color: '--cat-aqua', icon: 'skier', places: ['resort'] },
+      { key: 'skate', label: { de: 'Langlauf Skating', en: 'Cross-country (skate)' }, short: { de: 'Skating', en: 'Skate ski' }, color: '--cat-magenta', icon: 'skier', places: ['resort'] },
       { key: 'rollerski', label: { de: 'Rollski', en: 'Roller skiing' }, color: '--sport-other', icon: 'skier' },
     ],
     fields: [
@@ -70,10 +74,10 @@
     color: '--sport-paragliding',
     icon: 'glider',
     types: [
-      { key: 'flight', label: { de: 'Flugtag', en: 'Flying day' }, short: { de: 'Flug', en: 'Flight' }, hint: { de: 'Mit Bahn oder Auto zum Start', en: 'Lift or car to launch' }, color: '--cat-violet', icon: 'glider', assisted: true },
-      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak', summit: true },
-      { key: 'speedfly', label: { de: 'Speedflying', en: 'Speed flying' }, hint: { de: 'auch Speedriding', en: 'also speed riding' }, color: '--cat-magenta', icon: 'glider', assisted: true },
-      { key: 'hanggliding', label: { de: 'Drachenfliegen', en: 'Hang gliding' }, color: '--cat-yellow', icon: 'glider', assisted: true },
+      { key: 'flight', label: { de: 'Flugtag', en: 'Flying day' }, short: { de: 'Flug', en: 'Flight' }, hint: { de: 'Mit Bahn oder Auto zum Start', en: 'Lift or car to launch' }, color: '--cat-violet', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
+      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak', summit: true, places: ['peak', 'resort'] },
+      { key: 'speedfly', label: { de: 'Speedflying', en: 'Speed flying' }, hint: { de: 'auch Speedriding', en: 'also speed riding' }, color: '--cat-magenta', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
+      { key: 'hanggliding', label: { de: 'Drachenfliegen', en: 'Hang gliding' }, color: '--cat-yellow', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
       { key: 'paramotor', label: { de: 'Motorschirm', en: 'Paramotor' }, color: '--cat-blue', icon: 'glider', assisted: true },
       { key: 'skydive', label: { de: 'Fallschirm & Wingsuit', en: 'Skydiving & wingsuit' }, short: { de: 'Fallschirm', en: 'Skydive' }, color: '--sport-other', icon: 'glider', assisted: true },
     ],
@@ -95,11 +99,11 @@
     color: '--sport-hiking',
     icon: 'boot',
     types: [
-      { key: 'hike', label: { de: 'Wanderung', en: 'Hike' }, color: '--cat-aqua', icon: 'boot', summit: true },
+      { key: 'hike', label: { de: 'Wanderung', en: 'Hike' }, color: '--cat-aqua', icon: 'boot', summit: true, places: ['peak'] },
       { key: 'walk', label: { de: 'Spaziergang', en: 'Walk' }, color: '--sport-other', icon: 'boot' },
-      { key: 'mountaineering', label: { de: 'Hochtour', en: 'Alpine tour' }, color: '--cat-blue', icon: 'peak', summit: true },
-      { key: 'via_ferrata', label: { de: 'Klettersteig', en: 'Via ferrata' }, color: '--cat-violet', icon: 'climb', summit: true },
-      { key: 'snowshoe', label: { de: 'Schneeschuh', en: 'Snowshoe' }, color: '--cat-yellow', icon: 'snow', summit: true },
+      { key: 'mountaineering', label: { de: 'Hochtour', en: 'Alpine tour' }, color: '--cat-blue', icon: 'peak', summit: true, places: ['peak'] },
+      { key: 'via_ferrata', label: { de: 'Klettersteig', en: 'Via ferrata' }, color: '--cat-violet', icon: 'climb', summit: true, places: ['peak'] },
+      { key: 'snowshoe', label: { de: 'Schneeschuh', en: 'Snowshoe' }, color: '--cat-yellow', icon: 'snow', summit: true, places: ['peak'] },
     ],
     fields: [
       { key: 'summit', kind: 'text', max: 200, label: { de: 'Gipfel', en: 'Summit' } },
@@ -112,7 +116,7 @@
     color: '--sport-running',
     icon: 'run',
     types: [
-      { key: 'trail', label: { de: 'Trailrun', en: 'Trail run' }, color: '--cat-magenta', icon: 'run', summit: true },
+      { key: 'trail', label: { de: 'Trailrun', en: 'Trail run' }, color: '--cat-magenta', icon: 'run', summit: true, places: ['peak'] },
       { key: 'road', label: { de: 'Straßenlauf', en: 'Road run' }, short: { de: 'Lauf', en: 'Run' }, color: '--cat-blue', icon: 'run' },
       { key: 'track', label: { de: 'Bahn', en: 'Track' }, color: '--cat-yellow', icon: 'run' },
     ],
@@ -126,12 +130,12 @@
     color: '--sport-bike',
     icon: 'bike',
     types: [
-      { key: 'mtb', label: { de: 'Mountainbike', en: 'Mountain bike' }, short: { de: 'MTB', en: 'MTB' }, color: '--cat-yellow', icon: 'bike' },
+      { key: 'mtb', label: { de: 'Mountainbike', en: 'Mountain bike' }, short: { de: 'MTB', en: 'MTB' }, color: '--cat-yellow', icon: 'bike', places: ['peak'] },
       { key: 'road', label: { de: 'Rennrad', en: 'Road bike' }, color: '--cat-blue', icon: 'bike' },
       { key: 'gravel', label: { de: 'Gravel', en: 'Gravel' }, color: '--cat-aqua', icon: 'bike' },
       { key: 'ebike', label: { de: 'E-Bike', en: 'E-bike' }, color: '--cat-violet', icon: 'bike' },
-      { key: 'emtb', label: { de: 'E-Mountainbike', en: 'E-mountain bike' }, short: { de: 'E-MTB', en: 'E-MTB' }, color: '--cat-magenta', icon: 'bike' },
-      { key: 'downhill', label: { de: 'Bikepark & Downhill', en: 'Bike park & downhill' }, short: { de: 'Downhill', en: 'Downhill' }, hint: { de: 'mit Lift oder Shuttle', en: 'lift or shuttle' }, color: '--tour', icon: 'lift', assisted: true },
+      { key: 'emtb', label: { de: 'E-Mountainbike', en: 'E-mountain bike' }, short: { de: 'E-MTB', en: 'E-MTB' }, color: '--cat-magenta', icon: 'bike', places: ['peak'] },
+      { key: 'downhill', label: { de: 'Bikepark & Downhill', en: 'Bike park & downhill' }, short: { de: 'Downhill', en: 'Downhill' }, hint: { de: 'mit Lift oder Shuttle', en: 'lift or shuttle' }, color: '--tour', icon: 'lift', assisted: true, places: ['resort'] },
       { key: 'cyclocross', label: { de: 'Cyclocross', en: 'Cyclocross' }, color: '--resort', icon: 'bike' },
       { key: 'commute', label: { de: 'Alltag & Pendeln', en: 'Commute' }, short: { de: 'Pendeln', en: 'Commute' }, color: '--sport-other', icon: 'bike' },
       { key: 'handcycle', label: { de: 'Handbike', en: 'Handcycle' }, color: '--cat-aqua', icon: 'bike' },
@@ -145,7 +149,7 @@
     icon: 'climb',
     types: [
       { key: 'sport', label: { de: 'Sportklettern', en: 'Sport climbing' }, color: '--cat-magenta', icon: 'climb' },
-      { key: 'alpine', label: { de: 'Alpinklettern', en: 'Alpine climbing' }, color: '--cat-blue', icon: 'peak', summit: true },
+      { key: 'alpine', label: { de: 'Alpinklettern', en: 'Alpine climbing' }, color: '--cat-blue', icon: 'peak', summit: true, places: ['peak'] },
       { key: 'boulder', label: { de: 'Bouldern', en: 'Bouldering' }, color: '--cat-yellow', icon: 'climb' },
       { key: 'ice', label: { de: 'Eisklettern', en: 'Ice climbing' }, color: '--cat-aqua', icon: 'snow' },
       { key: 'trad', label: { de: 'Clean / Trad', en: 'Trad climbing' }, color: '--cat-violet', icon: 'climb' },
@@ -210,7 +214,7 @@
       { key: 'other', label: { de: 'Sonstiges', en: 'Other' }, color: '--sport-other', icon: 'mountain' },
       { key: 'skate', label: { de: 'Inline & Skateboard', en: 'Inline & skateboard' }, short: { de: 'Skaten', en: 'Skating' }, color: '--cat-yellow', icon: 'speed' },
       { key: 'ice_skate', label: { de: 'Eislaufen', en: 'Ice skating' }, color: '--cat-aqua', icon: 'snow' },
-      { key: 'sled', label: { de: 'Rodeln & Wintersport', en: 'Sledding & winter sports' }, short: { de: 'Rodeln', en: 'Sledding' }, color: '--cat-blue', icon: 'snow' },
+      { key: 'sled', label: { de: 'Rodeln & Wintersport', en: 'Sledding & winter sports' }, short: { de: 'Rodeln', en: 'Sledding' }, color: '--cat-blue', icon: 'snow', places: ['resort'] },
       { key: 'horse', label: { de: 'Reiten', en: 'Horse riding' }, color: '--tour', icon: 'mountain' },
       { key: 'golf', label: { de: 'Golf', en: 'Golf' }, hint: { de: 'auch Discgolf', en: 'also disc golf' }, color: '--cat-aqua', icon: 'pin' },
       { key: 'racket', label: { de: 'Rückschlagsport', en: 'Racket sports' }, hint: { de: 'Tennis, Padel, Badminton …', en: 'Tennis, padel, badminton …' }, color: '--cat-magenta', icon: 'speed' },

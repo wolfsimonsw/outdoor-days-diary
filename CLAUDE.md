@@ -289,9 +289,11 @@ once a season.
   entries, FTT, ski areas, peaks). Data: `public/app/data/places.json`
   (ski areas of AT, CH, DE, IT, FR; peaks only inside OSM's "Alps"
   region; entries carry the country code, shown in the box). The day form
-  sets `data-ac-only` on the place field from its activities: 'resort'
-  (only Skifahren/Snowboard) → ski areas, 'peak' (only Skitour/Splitboard)
-  → peaks, else both (`placeFocus`),
+  sets `data-ac-only` on the place field from its activities: the union of
+  their types' `places` in sports.js ('resort' → FTT + ski areas, 'peak'
+  → peaks; 'both' | 'none' – types without `places` get only own entries;
+  `placeFocus`). Add `places` to a new type only if those suggestions
+  help it,
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on
   first focus; the server sends it gzipped (index.js, compressed once).

@@ -931,9 +931,10 @@ function loadPlaces() {
   return Places.loading;
 }
 /** The candidates of a field: own values, FTT names, ski areas, peaks.
-    `only` ('resort' | 'peak', from the day form's activities) narrows the
-    place field to ski areas (resort day) or peaks (ski/splitboard tour). */
-function acCandidates(kind, only = '') {
+    `only` ('resort' | 'peak' | 'both' | 'none', from the day form's
+    activities, see placeFocus) says which of FTT/ski areas and peaks the
+    place field offers; the summit field always offers peaks. */
+function acCandidates(kind, only = 'both') {
   const own = (kind === 'location' ? topValues('location', 500) : topValues('summit', 500, { actKey: true }))
     .map((name) => {
       const key = acNorm(name);
@@ -941,14 +942,16 @@ function acCandidates(kind, only = '') {
       return { name, kind: 'own', key, ele: Places.data?.eleOf.get(key), lat: pos?.[0], lon: pos?.[1] };
     });
   const out = [own];
-  if (kind === 'location' && only !== 'peak') out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
+  const resorts = kind === 'location' && (only === 'resort' || only === 'both');
+  const peaks = kind !== 'location' || only === 'peak' || only === 'both';
+  if (resorts) out.push(FTT_RESORTS.map(([name, official]) => ({ name, kind: 'ftt', official, key: acNorm(`${name} ${official}`) })));
   if (Places.data) {
-    if (kind !== 'location') out.push(Places.data.peaks);
-    else out.push(...(only === 'resort' ? [Places.data.resorts] : only === 'peak' ? [Places.data.peaks] : [Places.data.resorts, Places.data.peaks]));
+    if (resorts) out.push(Places.data.resorts);
+    if (peaks) out.push(Places.data.peaks);
   }
   return out;
 }
-function acMatches(kind, q, only = '') {
+function acMatches(kind, q, only = 'both') {
   const words = acNorm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const qs = words.join(' ');
@@ -990,7 +993,7 @@ function acPlace() {
 }
 function acRender() {
   const { input } = acBox;
-  const items = acMatches(input.dataset.ac, input.value, input.dataset.acOnly || '');
+  const items = acMatches(input.dataset.ac, input.value, input.dataset.acOnly || 'both');
   // nothing to add: no match, or exactly what is typed
   if (!items.length || (items.length === 1 && items[0].name === input.value.trim())) { acBox.el.hidden = true; acBox.items = []; return; }
   acBox.items = items;
@@ -1208,11 +1211,13 @@ function openForm(existing, preset = {}) {
       card.querySelectorAll('[data-multi]').forEach((m) => { a.details[m.dataset.multi] = [...m.querySelectorAll('input:checked')].map((x) => x.value).join(','); });
     });
   };
-  // what the place field suggests: only ski areas on a resort day, only peaks
-  // on a ski or splitboard tour, both for anything else or a mix
+  // what the place field suggests besides the user's own places: what the
+  // day's activities benefit from (`places` in sports.js) – ski areas on a
+  // resort day, peaks on a hike or tour, both for a flight or a mix, nothing
+  // from OpenStreetMap for a swim or a road ride
   const placeFocus = () => {
-    const f = new Set(acts.map((a) => (a.sport !== 'ski' ? '' : a.type === 'resort' || a.type === 'snowboard' ? 'resort' : a.type === 'tour' || a.type === 'splitboard' ? 'peak' : '')));
-    return f.size === 1 ? [...f][0] : '';
+    const f = new Set(acts.flatMap((a) => typeDef(a.sport, a.type)?.places || []));
+    return f.size === 2 ? 'both' : f.size === 1 ? [...f][0] : 'none';
   };
   const drawActs = () => { actsEl.innerHTML = acts.map(actCard).join(''); sync(); form.location.dataset.acOnly = placeFocus(); };
   const hasSkiResort = () => acts.some((a) => a.sport === 'ski' && a.type === 'resort');
