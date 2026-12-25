@@ -36,10 +36,13 @@ function localDate(iso, tzOffsetMin) {
  * Parses a track file and stores it unattached. Throws (German parser
  * message) for files that are not tracks. `hint` helps the sport guess.
  */
-function saveTrack(userId, filename, buf, { tz = 0, hint = '' } = {}) {
+function saveTrack(userId, filename, buf, { tz = 0, hint = '', fileTz = false } = {}) {
   const parsed = processTrack(String(filename || 'track').slice(0, 200), buf, hint);
   const { summary, points, preview, bbox } = parsed;
-  summary.local_date = localDate(summary.start_time, tz);
+  // fileTz: a FIT file's own UTC offset (activity message) wins over the
+  // browser's, so a day abroad or across a DST change gets its own date
+  const off = fileTz && summary.utc_offset_min != null ? -summary.utc_offset_min : tz;
+  summary.local_date = localDate(summary.start_time, off);
   const info = db.prepare(
     `INSERT INTO tracks (user_id, filename, format, summary, points, preview, bbox, start_time)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

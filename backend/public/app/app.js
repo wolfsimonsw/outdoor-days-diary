@@ -767,7 +767,7 @@ async function openDay(id) {
       a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
     ].join('');
     return `<section class="act-section" style="--c:${actColor(a)}">
-      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}</div>
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
       <div class="act-tracks">
@@ -787,7 +787,7 @@ async function openDay(id) {
     </div>
     <div class="drawer-body">
       <div class="day-hero">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${day.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(day.rating)}${'☆'.repeat(5 - day.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : ''}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${day.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(day.rating)}${'☆'.repeat(5 - day.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : day.source === 'garmin' ? `<span class="badge neutral">${t('aus Garmin')}</span>` : day.source === 'suunto' ? `<span class="badge neutral">${t('aus Suunto')}</span>` : ''}</div>
         <h1>${esc(dayName(all))}</h1>
         <div class="when">${esc(fmtDayDate(day))}${tracks[0]?.start_time ? ` · ${t('{time} Uhr', { time: new Date(tracks[0].start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}` : ''}</div>
       </div>
@@ -1464,6 +1464,20 @@ function viewMap(main) {
 
 /* ---------------- import ---------------- */
 const STRAVA_MAP_KEY = 'odd_strava_map';
+const FILES_MAP_KEY = 'odd_files_map';
+
+/** What an import (bulk files or Garmin sync) did, as HTML. */
+function importReport(res) {
+  const extra = [
+    res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '',
+    res.duplicates ? t('{n} schon da (z. B. über Strava)', { n: res.duplicates }) : '',
+    res.skipped ? t('{n} abgewählt', { n: res.skipped }) : '',
+    res.noGps ? tn(res.noGps, '{n} ohne GPS (z. B. Indoor) – ohne Track importiert', '{n} ohne GPS (z. B. Indoor) – ohne Track importiert') : '',
+  ].filter(Boolean);
+  return `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}</p>
+    ${extra.length ? `<p class="small muted">${extra.join(' · ')}</p>` : ''}
+    ${res.errors?.length ? `<div style="margin-top:8px"><b class="small">${tn(res.errors.length, '{n} Aktivität ließ sich nicht importieren:', '{n} Aktivitäten ließen sich nicht importieren:')}</b><ul class="warnlist">${res.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}`;
+}
 async function uploadTrack(file) {
   const buf = await file.arrayBuffer();
   return Api.post(`/api/tracks?filename=${encodeURIComponent(file.name)}&tz=${new Date().getTimezoneOffset()}`, buf, { headers: { 'Content-Type': 'application/octet-stream' } });
@@ -1516,6 +1530,28 @@ function viewImport(main) {
         </details>
       </section>
       <section class="card">
+        <div class="card-head"><div><h2>${t('Garmin- und Suunto-Export')}</h2><div class="card-sub">${t('Alle Aktivitäten mit ihren Original-Dateien auf einmal – auch ein Ordner voller .fit/.gpx-Dateien')}</div></div></div>
+        <label class="dropzone" id="files-drop">${icon('upload')}<div>${t('<b>Export-ZIP oder Dateien auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
+          <input type="file" id="files-input" accept=".zip,.fit,.gpx,.tcx,.igc,.gz,.json" multiple hidden></label>
+        <div style="margin-top:8px"><label class="btn sm">${icon('file')}${t('Entpackten Ordner wählen')}<input type="file" id="files-folder" webkitdirectory multiple hidden></label></div>
+        <div id="files-result"></div>
+        <details class="howto"><summary>${t('So bekommst du den Export')}</summary>
+          <p class="small"><b>Garmin</b></p>
+          <ol class="small">
+            <li>${t('Im Browser bei deinem Garmin-Konto anmelden (account.garmin.com) → <b>Data Management</b> → <b>Export Your Data</b> → Export anfordern.')}</li>
+            <li>${t('Garmin schickt dir einen Download-Link per E-Mail – bei vielen Daten kann das Tage dauern.')}</li>
+            <li>${t('Die ZIP-Datei hier ablegen – oder entpacken und den Ordner wählen. Die App sucht die Aktivitäten in allen ZIPs darin und übernimmt die Namen aus Garmin.')}</li>
+          </ol>
+          <p class="small"><b>Suunto</b></p>
+          <ol class="small">
+            <li>${t('In der Suunto-App: Profil → <b>Einstellungen</b> → <b>Kontoeinstellungen</b> → <b>Daten exportieren</b>.')}</li>
+            <li>${t('Suunto schickt dir einen Link per E-Mail (7 Tage gültig; ein neuer Export geht erst nach 30 Tagen).')}</li>
+            <li>${t('Die ZIP-Datei hier ablegen. Liegt ein Training als FIT und als GPX bei, nimmt die App nur die FIT-Datei.')}</li>
+          </ol>
+          <p class="small muted">${t('Jede Datei wird eine Aktivität an ihrem Tag. Schon Importiertes wird übersprungen – auch Aktivitäten, die schon über Strava kamen (gleiche Startzeit). Neue Garmin-Aktivitäten holt die App auch automatisch: Mehr → Garmin Connect.')}</p>
+        </details>
+      </section>
+      <section class="card">
         <div class="card-head"><div><h2>${t('Ski-Excel-Tabelle')}</h2><div class="card-sub">${t('Ski-Log – ein Blatt pro Saison (z. B. „2025-2026 …“)')}</div></div><div class="spacer"></div><button class="btn sm" id="xlsx-template" data-tip="${esc(t('Leere Tabelle für die aktuelle Saison – mit Datumsprüfung und Auswahllisten für FTT-Skigebiete, deine Crew und die Lawinenwarnstufe'))}">${icon('download')}${t('Leere Vorlage')}</button></div>
         <label class="dropzone" id="xlsx-drop">${icon('file')}<div>${t('<b>.xlsx auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
           <input type="file" id="xlsx-input" accept=".xlsx" hidden></label>
@@ -1533,13 +1569,91 @@ function viewImport(main) {
     } catch (e) { toast(e.message, true); }
   });
   // drag & drop for all zones
-  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])], ['strava-drop', 'strava-input', (fs) => handleStrava(fs[0])]]) {
+  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])], ['strava-drop', 'strava-input', (fs) => handleStrava(fs[0])], ['files-drop', 'files-input', (fs) => handleFiles(fs)]]) {
     const zone = main.querySelector(`#${zoneId}`);
     const input = main.querySelector(`#${inputId}`);
     input.addEventListener('change', () => { if (input.files.length) handler([...input.files]); input.value = ''; });
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files.length) handler([...e.dataTransfer.files]); });
+  }
+
+  const folder = main.querySelector('#files-folder');
+  folder.addEventListener('change', () => { if (folder.files.length) handleFiles([...folder.files], true); folder.value = ''; });
+
+  /** Garmin/Suunto exports, ZIPs and loose track files: upload one by one, then preview. */
+  async function handleFiles(files, fromFolder = false) {
+    const out = main.querySelector('#files-result');
+    // from a folder only what the import reads (an unpacked Garmin export is mostly other JSON)
+    const wanted = files.filter((f) => /\.(zip|fit|gpx|tcx|igc|gz)$/i.test(f.name) || /summarizedActivities[^/]*\.json$/i.test(f.name));
+    if (!wanted.length) { out.innerHTML = `<p class="error-text">${t('Keine Aktivitätsdateien gefunden (.zip, .fit, .gpx, .tcx, .igc).')}</p>`; return; }
+    const total = wanted.reduce((a, f) => a + f.size, 0);
+    let token = null;
+    let sent = 0;
+    try {
+      for (const [i, f] of wanted.entries()) {
+        out.innerHTML = `<p class="muted">${t('Lade hoch: Datei {i} von {n} ({done} von {size}) …', { i: i + 1, n: wanted.length, done: fmtBytes(sent), size: fmtBytes(total) })}</p>`;
+        const name = fromFolder && f.webkitRelativePath ? f.webkitRelativePath.split('/').pop() : f.name;
+        const r = await Api.post(`/api/import/files/upload?name=${encodeURIComponent(name)}${token ? `&token=${token}` : ''}`, f, { headers: { 'Content-Type': 'application/octet-stream' } });
+        token = r.token;
+        sent += f.size;
+      }
+      out.innerHTML = `<p class="muted">${t('Lese {n} Dateien … das kann bei einem großen Export ein paar Minuten dauern', { n: wanted.length })}</p>`;
+      const r = await Api.post(`/api/import/files/${token}/scan`, {});
+      showFilesPreview(out, r);
+    } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; }
+  }
+
+  function showFilesPreview(out, r) {
+    if (!r.total) {
+      out.innerHTML = `<p class="error-text" style="margin-top:14px">${t('Keine Aktivitäten gefunden.')}</p>${r.errors.length ? `<ul class="warnlist">${r.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`;
+      return;
+    }
+    const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : '–');
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(FILES_MAP_KEY) || '{}'); } catch { /* ignore */ }
+    const choiceOf = (g) => (g.label in saved ? saved[g.label] : g.indoor ? '' : g.mapped ? `${g.mapped.sport}:${g.mapped.type}` : 'auto');
+    const labelText = (g) => (g.label ? g.label.replace(/_/g, ' ') : t('ohne Sportart (GPX/TCX)'));
+    const select = (g, i) => sportTypeSelect(choiceOf(g), `data-fmap-i="${i}" aria-label="${esc(labelText(g))}"`,
+      `<option value="">${t('– nicht importieren –')}</option><option value="auto" ${choiceOf(g) === 'auto' ? 'selected' : ''}>${t('automatisch erkennen')}</option>`);
+    const extra = [
+      r.imported ? t('{n} davon sind schon importiert.', { n: r.imported }) : '',
+      r.twins ? tn(r.twins, '{n} doppelte Datei (z. B. GPX neben FIT) wird übersprungen.', '{n} doppelte Dateien (z. B. GPX neben FIT) werden übersprungen.') : '',
+      r.named ? tn(r.named, '{n} mit Namen aus Garmin.', '{n} mit Namen aus Garmin.') : '',
+    ].filter(Boolean).join(' ');
+    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit GPS.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withGps })} ${extra}</p>
+      <div style="overflow-x:auto"><table class="data">
+        <thead><tr><th>${t('Sportart der Uhr')}</th><th>${t('Anzahl')}</th><th>${t('wird zu')}</th></tr></thead>
+        <tbody>${r.groups.map((g, i) => `<tr><td>${esc(labelText(g))}</td><td class="num">${g.count}${g.imported ? ` <span class="muted small">(${t('{n} schon da', { n: g.imported })})</span>` : ''}</td><td class="map-cell"><i class="swatch" data-fsw="${i}"></i>${select(g, i)}</td></tr>`).join('')}</tbody></table></div>
+      ${r.unreadable ? `<details class="howto"><summary>${tn(r.unreadable, '{n} Datei ließ sich nicht lesen', '{n} Dateien ließen sich nicht lesen')}</summary><ul class="warnlist">${r.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
+      <p class="small muted" style="margin:10px 0">${t('„Automatisch erkennen“ nimmt die Sportart, die die Uhr gespeichert hat. Indoor-Sportarten (Krafttraining, Laufband …) werden anfangs nicht importiert. Deine Auswahl wird fürs nächste Mal gemerkt.')}</p>
+      <button class="btn primary" id="files-go">${icon('upload')}${t('Jetzt importieren')}</button>`;
+    const paint = () => out.querySelectorAll('[data-fmap-i]').forEach((sel) => {
+      const [sport, type] = sel.value.split(':');
+      out.querySelector(`[data-fsw="${sel.dataset.fmapI}"]`).style.background = type ? typeColor(sport, type) : 'transparent';
+    });
+    out.addEventListener('change', (e) => { if (e.target.matches('[data-fmap-i]')) paint(); });
+    paint();
+    out.querySelector('#files-go').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      e.target.textContent = t('Importiere … das kann bei vielen Aktivitäten ein paar Minuten dauern');
+      const map = {};
+      r.groups.forEach((g, i) => {
+        const v = out.querySelector(`[data-fmap-i="${i}"]`).value;
+        saved[g.label] = v;
+        map[g.label] = v;
+      });
+      localStorage.setItem(FILES_MAP_KEY, JSON.stringify(saved));
+      try {
+        const res = await Api.post(`/api/import/files/${r.token}/import`, { map, tz: new Date().getTimezoneOffset() });
+        await loadDays();
+        out.innerHTML = `${importReport(res)}<a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;
+        toast(t('Import fertig'));
+      } catch (ex) {
+        toast(ex.code === 'expired' ? t('Der Upload ist abgelaufen – bitte die Dateien nochmal ablegen.') : ex.message, true);
+        e.target.disabled = false;
+      }
+    });
   }
 
   async function handleStrava(file) {
@@ -1698,6 +1812,125 @@ function viewImport(main) {
       } catch (ex) { toast(ex.message, true); e.target.disabled = false; }
     });
   }
+}
+
+/* ---------------- Garmin sync ---------------- */
+const GARMIN_ERRORS = {
+  auth: () => t('Garmin hat den Schlüssel abgelehnt – ist er abgelaufen? Erstell in Garmin Connect einen neuen und trag ihn hier ein.'),
+  rate_limited: () => t('Garmin bremst gerade (zu viele Anfragen) – der nächste Lauf macht weiter.'),
+  unreachable: () => t('Garmin war nicht erreichbar – der nächste Lauf versucht es wieder.'),
+  http: () => t('Garmin hat mit einem Fehler geantwortet – der nächste Lauf versucht es wieder.'),
+  internal: () => t('Interner Fehler – mehr steht im Server-Log.'),
+};
+
+/** The "Garmin Connect" card under Mehr: set up, status, sync now. */
+function mountGarmin(box) {
+  let poll = null;
+  let wasRunning = false;
+  const monthAgo = () => ymd(new Date(Date.now() - 30 * 86400000));
+  const keyHelp = `<p class="muted small" style="margin:8px 0 0">${t('Den Schlüssel erstellst du in Garmin Connect (Browser): {link} → Schlüssel erstellen, Laufzeit wählen (30 Tage bis 1 Jahr). Er gibt nur Lesezugriff auf deine eigenen Daten und liegt dann auf diesem Server (auch in den Backups).', {
+    link: '<a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Personal API Token ↗</a>',
+  })}</p>`;
+
+  const draw = (st) => {
+    clearTimeout(poll);
+    if (!box.isConnected) return;
+    if (wasRunning && !st.running) loadDays().catch(() => {});
+    wasRunning = st.running;
+    if (!st.configured) {
+      box.innerHTML = `<form class="form" id="gm-form">
+          <label class="field full"><span>${t('Personal-API-Schlüssel')}</span><input name="apiKey" type="password" autocomplete="off" spellcheck="false" required></label>
+          <label class="field"><span>${t('Aktivitäten ab')}</span><input name="since" type="date" value="${monthAgo()}" max="${ymd(new Date())}" required></label>
+          <label class="check" style="align-self:end"><input type="checkbox" name="indoor">${t('Auch Indoor (Krafttraining, Laufband …)')}</label>
+          <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn primary" type="submit">${icon('upload')}${t('Verbinden')}</button><span class="error-text" id="gm-error" hidden></span></div>
+        </form>${keyHelp}
+        <p class="muted small" style="margin:6px 0 0">${t('Ältere Aktivitäten holst du am besten einmal mit dem Garmin-Export (Import) – doppelt wird nichts.')}</p>`;
+      box.querySelector('#gm-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        const btn = f.querySelector('button');
+        const errEl = box.querySelector('#gm-error');
+        btn.disabled = true;
+        errEl.hidden = true;
+        try {
+          await Api.put('/api/garmin', { apiKey: f.apiKey.value, since: f.since.value, includeIndoor: f.indoor.checked });
+          draw(await Api.post('/api/garmin/sync'));
+          toast(t('Mit Garmin verbunden'));
+        } catch (ex) {
+          errEl.textContent = ex.message;
+          errEl.hidden = false;
+          btn.disabled = false;
+        }
+      });
+      return;
+    }
+    const r = st.lastReport;
+    const counts = r ? [
+      tn(r.imported || 0, '{n} Aktivität importiert', '{n} Aktivitäten importiert'),
+      r.alreadyImported ? t('{n} schon importiert', { n: r.alreadyImported }) : '',
+      r.duplicates ? t('{n} schon da (z. B. über Strava)', { n: r.duplicates }) : '',
+      r.skipped ? t('{n} Indoor übersprungen', { n: r.skipped }) : '',
+      r.errors?.length ? tn(r.errors.length, '{n} Fehler', '{n} Fehler') : '',
+    ].filter(Boolean).join(' · ') : '';
+    const state = st.running
+      ? `<p class="small" style="margin:0"><b>${t('Synchronisiert gerade …')}</b></p>`
+      : st.lastError
+        ? `<p class="error-text small" style="margin:0">${esc((GARMIN_ERRORS[st.lastError] || GARMIN_ERRORS.internal)())}</p>${st.lastOkAt ? `<p class="muted small" style="margin:4px 0 0">${t('Zuletzt erfolgreich: {when}', { when: fmtWhen(st.lastOkAt) })}</p>` : ''}`
+        : st.lastOkAt
+          ? `<p class="small" style="margin:0">${t('Zuletzt synchronisiert: <b>{when}</b>', { when: fmtWhen(st.lastOkAt) })}${counts ? ` · ${counts}` : ''}</p>`
+          : `<p class="muted small" style="margin:0">${t('Noch nicht synchronisiert.')}</p>`;
+    box.innerHTML = `${state}
+      ${r?.errors?.length && !st.running ? `<details class="howto"><summary>${tn(r.errors.length, '{n} Aktivität ließ sich nicht importieren', '{n} Aktivitäten ließen sich nicht importieren')}</summary><ul class="warnlist">${r.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+        <button class="btn sm primary" id="gm-sync" ${st.running ? 'disabled' : ''}>${icon('upload')}${t('Jetzt synchronisieren')}</button>
+        <button class="btn sm" id="gm-key">${t('Neuer Schlüssel')}</button>
+        <button class="btn sm ghost" id="gm-reset" ${st.running ? 'disabled' : ''} title="${esc(t('Alle Garmin-Aktivitäten ab dem Startdatum nochmal ansehen – Importiertes bleibt, doppelt wird nichts'))}">${t('Alles nochmal prüfen')}</button>
+        <button class="btn sm ghost" id="gm-del" ${st.running ? 'disabled' : ''}>${t('Trennen')}</button>
+      </div>
+      <div class="form">
+        <label class="field"><span>${t('Aktivitäten ab')}</span><input id="gm-since" type="date" value="${esc(st.since)}" max="${ymd(new Date())}"></label>
+        <div style="display:flex;flex-direction:column;gap:8px;justify-content:end">
+          <label class="check"><input type="checkbox" id="gm-on" ${st.enabled ? 'checked' : ''}>${t('Automatisch alle {n} Stunden', { n: st.intervalHours })}</label>
+          <label class="check"><input type="checkbox" id="gm-indoor" ${st.includeIndoor ? 'checked' : ''}>${t('Auch Indoor (Krafttraining, Laufband …)')}</label>
+        </div>
+      </div>
+      <form id="gm-key-form" class="form" style="margin-top:12px" hidden>
+        <label class="field full"><span>${t('Neuer Personal-API-Schlüssel')}</span><input name="apiKey" type="password" autocomplete="off" spellcheck="false" required></label>
+        <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn sm" type="submit">${t('Speichern')}</button><span class="error-text" id="gm-key-error" hidden></span></div>
+      </form>
+      <p class="muted small" style="margin:10px 0 0">${t('Schlüssel {key} · {n} Garmin-Aktivitäten angesehen', { key: esc(st.keyHint), n: fmtInt(st.seen) })}</p>`;
+    const put = async (body) => {
+      try { draw(await Api.put('/api/garmin', body)); } catch (ex) { toast(ex.message, true); refresh(); }
+    };
+    box.querySelector('#gm-sync').addEventListener('click', async () => {
+      try { draw(await Api.post('/api/garmin/sync')); } catch (ex) { toast(ex.message, true); }
+    });
+    box.querySelector('#gm-since').addEventListener('change', (e) => { if (e.target.value) put({ since: e.target.value }); });
+    box.querySelector('#gm-on').addEventListener('change', (e) => put({ enabled: e.target.checked }));
+    box.querySelector('#gm-indoor').addEventListener('change', (e) => put({ includeIndoor: e.target.checked }));
+    box.querySelector('#gm-key').addEventListener('click', () => { const f = box.querySelector('#gm-key-form'); f.hidden = !f.hidden; if (!f.hidden) f.apiKey.focus(); });
+    box.querySelector('#gm-key-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = box.querySelector('#gm-key-error');
+      try {
+        draw(await Api.put('/api/garmin', { apiKey: e.target.apiKey.value }));
+        toast(t('Schlüssel gespeichert'));
+      } catch (ex) { errEl.textContent = ex.message; errEl.hidden = false; }
+    });
+    box.querySelector('#gm-reset').addEventListener('click', async () => {
+      try { draw(await Api.post('/api/garmin/reset')); toast(t('Beim nächsten Lauf wird alles ab dem Startdatum geprüft')); } catch (ex) { toast(ex.message, true); }
+    });
+    box.querySelector('#gm-del').addEventListener('click', async () => {
+      if (!confirm(t('Garmin trennen? Der Schlüssel wird gelöscht; importierte Aktivitäten bleiben.'))) return;
+      try { draw(await Api.del('/api/garmin')); } catch (ex) { toast(ex.message, true); }
+    });
+    if (st.running) poll = setTimeout(refresh, 2000);
+  };
+  const refresh = () => Api.get('/api/garmin').then(draw).catch((e) => {
+    if (box.isConnected) box.innerHTML = `<p class="error-text small" style="margin:0">${esc(e.message)}</p>`;
+  });
+  App.cleanup.push(() => clearTimeout(poll));
+  refresh();
 }
 
 /* ---------------- backups (admin) ---------------- */
@@ -2178,7 +2411,11 @@ function viewSettings(main) {
     <div class="page-head"><h1>${t('Mehr')}</h1></div>
     <div class="settings grid">
       <section class="card">
-        <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, dein Strava-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
+        <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, Strava-, Garmin- und Suunto-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Garmin Connect</h2><div class="card-sub">${t('Neue Aktivitäten automatisch aus Garmin Connect holen')}</div></div></div>
+        <div id="garmin"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Tourenbuch')}</h2><div class="card-sub">${t('Alle Skitouren mit Gipfel, Exposition, Lawinenlage und Alarmzeichen')}</div></div><div class="spacer"></div><a class="btn" href="#/tourbook">${icon('peak')}${t('Tourenbuch öffnen')}</a></div>
@@ -2306,6 +2543,7 @@ function viewSettings(main) {
       saveBlob(await res.blob(), `outdoor-days-diary-${ymd(new Date())}.json`);
     } catch (e) { toast(e.message, true); }
   });
+  mountGarmin(main.querySelector('#garmin'));
   if (isAdmin) {
     mountBackups(main.querySelector('#backups'));
     // a fresh archive straight to this browser (also without BACKUP_DIR)

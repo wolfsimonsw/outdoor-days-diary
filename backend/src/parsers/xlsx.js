@@ -7,11 +7,15 @@
 const zlib = require('zlib');
 
 const fs = require('fs');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 
 /**
  * Zip archive over a byte source { size, read(pos, len) -> Buffer }: only the
  * central directory and the entries asked for are read, so an archive on
- * disk (a Strava export can be a gigabyte) is never loaded as a whole.
+ * disk (a Strava or Garmin export can be gigabytes) is never loaded as a
+ * whole. ZIP64 (archives over 4 GB or with more than 65535 entries) is read
+ * too.
  */
 function zipFrom(src) {
   // End of central directory: signature 0x06054b50, within the last 64 KiB + 22.
@@ -23,12 +27,17 @@ function zipFrom(src) {
     if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
   if (eocd < 0) throw new Error('Not a zip file (no end of central directory)');
-  const count = tail.readUInt16LE(eocd + 10);
-  const dirSize = tail.readUInt32LE(eocd + 12);
-  const dirPos = tail.readUInt32LE(eocd + 16);
-  // ZIP64 (archives over 4 GB or 65535 entries) is not read: say so clearly.
-  if (count === 0xffff || dirPos === 0xffffffff || (eocd >= 20 && tail.readUInt32LE(eocd - 20) === 0x07064b50)) {
-    throw new Error('ZIP64-Archiv wird nicht unterstützt – entpack es und pack nur activities.csv und den Ordner activities neu');
+  let count = tail.readUInt16LE(eocd + 10);
+  let dirSize = tail.readUInt32LE(eocd + 12);
+  let dirPos = tail.readUInt32LE(eocd + 16);
+  // ZIP64: a locator right before the end record points at the ZIP64 end record.
+  if (eocd >= 20 && tail.readUInt32LE(eocd - 20) === 0x07064b50) {
+    const recPos = Number(tail.readBigUInt64LE(eocd - 20 + 8));
+    const rec = src.read(recPos, 56);
+    if (rec.length < 56 || rec.readUInt32LE(0) !== 0x06064b50) throw new Error('Broken zip64 end of central directory');
+    count = Number(rec.readBigUInt64LE(32));
+    dirSize = Number(rec.readBigUInt64LE(40));
+    dirPos = Number(rec.readBigUInt64LE(48));
   }
   if (dirPos + dirSize > src.size) throw new Error('Broken zip central directory');
   const dir = src.read(dirPos, dirSize);
@@ -37,34 +46,78 @@ function zipFrom(src) {
   for (let n = 0; n < count; n++) {
     if (p + 46 > dir.length || dir.readUInt32LE(p) !== 0x02014b50) throw new Error('Broken zip central directory');
     const method = dir.readUInt16LE(p + 10);
-    const compSize = dir.readUInt32LE(p + 20);
+    let compSize = dir.readUInt32LE(p + 20);
+    let size = dir.readUInt32LE(p + 24);
     const nameLen = dir.readUInt16LE(p + 28);
     const extraLen = dir.readUInt16LE(p + 30);
     const commentLen = dir.readUInt16LE(p + 32);
-    const localOffset = dir.readUInt32LE(p + 42);
+    let localOffset = dir.readUInt32LE(p + 42);
     const name = dir.toString('utf8', p + 46, p + 46 + nameLen);
-    files.set(name, { method, compSize, localOffset });
+    // ZIP64 extra field (0x0001): the 64-bit values of the fields set to 0xFFFFFFFF, in this order
+    if (size === 0xffffffff || compSize === 0xffffffff || localOffset === 0xffffffff) {
+      let e = p + 46 + nameLen;
+      const eEnd = e + extraLen;
+      while (e + 4 <= eEnd) {
+        const id = dir.readUInt16LE(e);
+        const len = dir.readUInt16LE(e + 2);
+        if (id === 0x0001) {
+          let q = e + 4;
+          if (size === 0xffffffff) { size = Number(dir.readBigUInt64LE(q)); q += 8; }
+          if (compSize === 0xffffffff) { compSize = Number(dir.readBigUInt64LE(q)); q += 8; }
+          if (localOffset === 0xffffffff) { localOffset = Number(dir.readBigUInt64LE(q)); }
+          break;
+        }
+        e += 4 + len;
+      }
+    }
+    if (!name.endsWith('/')) files.set(name, { method, compSize, size, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
+  /** Where an entry's compressed bytes start. */
+  const dataPos = (name, f) => {
+    const head = src.read(f.localOffset, 30);
+    if (head.length < 30 || head.readUInt32LE(0) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
+    if (f.method !== 0 && f.method !== 8) throw new Error(`Unsupported zip compression ${f.method}`);
+    return f.localOffset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
+  };
   const raw = (name) => {
     const f = files.get(name);
     if (!f) return null;
-    const head = src.read(f.localOffset, 30);
-    if (head.length < 30 || head.readUInt32LE(0) !== 0x04034b50) throw new Error(`Broken zip entry ${name}`);
-    const data = src.read(f.localOffset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28), f.compSize);
+    const pos = dataPos(name, f);
+    if (f.size > 512 * 1024 * 1024) throw new Error(`Zip entry too large to read at once: ${name}`);
+    const data = src.read(pos, f.compSize);
     if (data.length < f.compSize) throw new Error(`Broken zip entry ${name}`);
-    if (f.method === 0) return data;
-    if (f.method === 8) return zlib.inflateRawSync(data);
-    throw new Error(`Unsupported zip compression ${f.method}`);
+    return f.method === 0 ? data : zlib.inflateRawSync(data);
   };
   return {
     has: (name) => files.has(name),
     names: () => [...files.keys()],
+    /** Uncompressed size of an entry, or null. */
+    sizeOf: (name) => files.get(name)?.size ?? null,
     /** The entry's bytes (Buffer), or null. */
     readBuffer: raw,
     read(name) {
       const b = raw(name);
       return b === null ? null : b.toString('utf8');
+    },
+    /** Writes an entry to a file, streamed (for a zip inside the zip); resolves when done. */
+    async extractTo(name, file) {
+      const f = files.get(name);
+      if (!f) throw new Error(`No zip entry ${name}`);
+      const pos = dataPos(name, f);
+      const CHUNK = 1024 * 1024;
+      async function* chunks() {
+        for (let off = 0; off < f.compSize; off += CHUNK) {
+          const b = src.read(pos + off, Math.min(CHUNK, f.compSize - off));
+          if (!b.length) throw new Error(`Broken zip entry ${name}`);
+          yield b;
+          if ((off / CHUNK) % 16 === 15) await new Promise((r) => setImmediate(r));
+        }
+      }
+      const steps = [Readable.from(chunks())];
+      if (f.method === 8) steps.push(zlib.createInflateRaw());
+      steps.push(fs.createWriteStream(file));
+      await pipeline(steps);
     },
     close: src.close || (() => {}),
   };

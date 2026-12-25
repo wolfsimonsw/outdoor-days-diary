@@ -100,6 +100,21 @@
   day (added to an existing day if there is one), with their GPS tracks.
   Flights are recognised by name, since Strava has no paragliding type.
   Re-importing a newer export adds only what's new.
+- **Garmin and Suunto bulk import.** Drop Garmin's account export
+  ("Export Your Data") or the Suunto app's data export – or several ZIPs,
+  loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.
+  The app looks into every ZIP inside (also ZIP64, for exports over
+  4 GB), takes Garmin's activity names from the export, and keeps only the
+  FIT file when a workout also comes as GPX. A preview groups the
+  activities by the sport the watch recorded, and you choose what each
+  becomes. Nothing is imported twice: recordings are recognised by their
+  FIT file id (device + time) and by start time, so activities that
+  already came via Strava are skipped too.
+- **Garmin Connect sync.** With a key from Garmin's Personal API (Garmin
+  Connect → Settings → Personal API Token; your own data only, read
+  only), the app fetches new activities with their original FIT files
+  every few hours, or on "Sync now". Indoor sessions can be left out.
+  The key is stored on the server.
 - **GPS tracks:** `.fit` (Garmin, Coros, Suunto, Wahoo …), `.gpx`, `.tcx`
   and `.igc` from a vario, also gzipped. The app works out ascent,
   descent, distance, time, highest point, speed, heart rate and airtime,
@@ -117,7 +132,7 @@
   screen, last data readable offline). Android needs HTTPS for that –
   `tailscale serve` gives you that in one command (docs/DEPLOYMENT.md).
 - One small Docker image (Node + SQLite, no build step, no external
-  services), for amd64 and arm64.
+  services – only the optional Garmin sync talks to Garmin), for amd64 and arm64.
 
 ## Quick start
 
@@ -144,8 +159,8 @@ npm test
 ```
 
 The first visit asks you to create the admin account. Then add a day with
-**+ Day**, or import your Strava export, track files or an Excel ski log
-under **More → Import**.
+**+ Day**, or import your Strava, Garmin or Suunto export, track files or
+an Excel ski log under **More → Import**.
 
 ### Getting your Strava export
 
@@ -154,6 +169,19 @@ Account** → "Download or Delete Your Account" → **Get Started** →
 **Request Your Archive**. Strava emails a download link, sometimes after a
 few hours. If the ZIP is very large (photos), unpack it and zip only
 `activities.csv` and the `activities/` folder.
+
+### Getting your Garmin or Suunto export
+
+- **Garmin:** sign in at account.garmin.com (in a browser) → **Data
+  Management** → **Export Your Data** → request the export. Garmin emails
+  a download link, which can take days for a large account. Drop the ZIP
+  as it is, or unpack it and choose the folder.
+- **Suunto:** in the Suunto app, Profile → **Settings** → **Account
+  settings** → **Export data**. The emailed link works for 7 days; a new
+  export is possible after 30 days.
+
+For new activities from then on, connect Garmin under **More → Garmin
+Connect** (Suunto has no API for personal use).
 
 ## Deployment
 
@@ -174,6 +202,7 @@ rollback, backups and restore.
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
 | `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
+| `GARMIN_SYNC_HOURS` | `6` | how often the Garmin sync runs |
 
 All data lives in one volume: `app.db` (SQLite) plus the original track
 files.

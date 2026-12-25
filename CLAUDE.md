@@ -33,8 +33,14 @@ backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no depend
 backend/src/parsers/excel-import.js  the Excel ski log workbook -> days (one ski activity each)
 backend/src/parsers/strava.js the Strava account export: activities.csv (English or German
                               headers) + activities/* files; Strava type -> sport/type
-backend/src/parsers/fit.js    FIT reader (records + session), hand-written; full sport and
-                              sub_sport tables of FIT profile 21.223.0
+backend/src/parsers/fit.js    FIT reader (records, session, file_id, activity), hand-written;
+                              full sport and sub_sport tables of FIT profile 21.223.0
+backend/src/parsers/export-scan.js  finds activity files in Garmin/Suunto exports, ZIPs in
+                              ZIPs, folders; Garmin's summarizedActivities JSON; FIT+GPX twins
+backend/src/activity-import.js  one activity file -> activity of its day, with the duplicate
+                              checks; shared by routes/files.js (bulk) and garmin.js (sync)
+backend/src/garmin.js         Garmin Personal API client + sync (scheduler in index.js);
+                              routes/garmin.js
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
 backend/src/parsers/track.js  format detection (+ .gz), totals, climbs/runs, sport guess,
                               downsampling
@@ -45,7 +51,8 @@ backend/src/training.js       training model (pure functions): load per activity
                               duration × intensity²), fitness/fatigue/form (42/7-day EWMA),
                               status, ACWR, focus, zones, VO2max (ACSM + HR reserve), race
                               times (Daniels), goals; routes/training.js (GET /, profile, goals)
-backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, tracks, training
+backend/src/routes/           auth, users (admin), days, import (xlsx + export), strava, files
+                              (Garmin/Suunto bulk), garmin (sync), tracks, training
 backend/public/app/sports.js  THE list of sports, their types, colours and detail fields;
                               used by the browser and (require) the server's validation
 backend/public/app/           index.html, app.css, i18n.js, lib.js, charts.js, maps.js,
@@ -91,7 +98,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   the calendar year, `season` the ski season (Aug 1 – Jul 31, "2025/26");
   both are derived from a date. `day_count` > 1 for multi-day entries
   ("Ischgl (Feb) 2 Days"); every statistic weights by it. `source` is
-  manual | xlsx | track | strava. Coordinates: `coord_source` is 'track'
+  manual | xlsx | track | strava | garmin | suunto. Coordinates: `coord_source` is 'track'
   (from an attached track: summit for types flagged `summit`, else start),
   'manual' (user pin; wins over everything) or 'approx' (from `places.js`
   by name).
@@ -105,8 +112,8 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   `assisted` flags in sports.js). A type that moves to another sport needs a
   line in `MOVED_TYPES` (db.js), which rewrites stored rows on start.
   `external_id`
-  ('strava:<id>') is unique per user: it keeps a Strava re-import from
-  duplicating anything. `normalizeDay` / `normalizeActivity` are the only
+  ('strava:<id>', 'garmin:<id>', 'fit:…', 'file:…') is unique per user: it
+  keeps a re-import from duplicating anything. `normalizeDay` / `normalizeActivity` are the only
   places that turn input into rows; PUT /api/days/:id syncs the whole
   activities list (with id = update, without = insert, missing = delete).
 - `training_profile` (one row per user: birth year, sex, max/rest/threshold
@@ -142,6 +149,43 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   (indoor sessions) throw `code: 'no_gps'`: imported without a track and
   counted as `noGps`, not as an error. Dates in activities.csv are UTC; the browser sends its
   offset (`tz`), so a day can be off by one around DST changes at most.
+
+- Garmin/Suunto bulk import (`routes/files.js`): the browser uploads each
+  file (export ZIP, ZIPs, loose tracks, or the files of a chosen folder)
+  into one session folder `DATA_DIR/tmp/files-<user>-<token>/`, then
+  `scan` (preview grouped by the device's sport label, written to
+  scan.json) and `import` ({ label: "sport:type" | "auto" | "" }; the
+  browser keeps them in `localStorage.odd_files_map`). Neither export
+  layout is documented: every ZIP is opened (3 levels, inner ZIPs streamed
+  to disk with `extractTo`, ZIP64 read), every .fit/.gpx/.tcx/.igc(.gz) is
+  a candidate; the same recording twice (Suunto ships FIT + GPX) keeps the
+  FIT. Garmin's `summarizedActivities` JSON is matched by start time (±2
+  min) for name, local date and `garmin:<activityId>`.
+- Duplicates across sources (`activity-import.js`): external_id
+  `garmin:<id>` | `fit:<serial>:<time_created>` (FIT file_id) |
+  `file:<sha1>`; a FIT id also matches `tracks.summary.fit_key` of any
+  attached track; and a track starting within 2 min of an attached one is
+  a duplicate (the same recording via Strava). A FIT file's own UTC
+  offset (activity message, `utc_offset_min`) sets the local date
+  (`saveTrack(..., { fileTz: true })`); the browser's offset otherwise.
+  Days get `source` 'garmin' | 'suunto' (FIT manufacturer 1 / 23) | 'track'.
+- Garmin sync (`garmin.js`): per user `garmin_sync` (Personal API key,
+  since, include_indoor, enabled, synced_until, last run/ok/error/report)
+  and `garmin_seen` (every Garmin activityId looked at, with its outcome –
+  never downloaded twice). Endpoints as in Garmin's own client
+  (github.com/garmin/connect-personal-api-python): token = POST with
+  `Authorization: ApiKey <key>`, the answer is the JWT as plain text;
+  list `activitylist-service/activities/search/activities` (start, limit,
+  startDate, endDate); file `download-service/files/activity/<id>` (ZIP
+  with the original). Activity summary fields (`activityId`,
+  `activityName`, `activityType.typeKey`, `startTimeLocal`,
+  `startTimeGMT`, `distance`, `duration`, `elevationGain`) are not
+  documented by Garmin: read defensively. Indoor (by typeKey) and tracks
+  starting near an existing one are decided before downloading. Runs every
+  `GARMIN_SYNC_HOURS` (checked every 15 min), one user at a time, 500 ms
+  between calls; 429/401 end the run with `last_error`. Tests use a local
+  stand-in (`GARMIN_API_BASE`, `GARMIN_PAUSE_MS=0`). The key is never
+  sent back to the browser (only its last 4 characters).
 
 - Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
   overflows the call stack at ~120k points (a 1 s recording over 33 h);
@@ -206,6 +250,8 @@ once a season.
   (`multiPick`; `placeMultipick` keeps an open list inside the visual
   viewport – opens upwards or scrolls – and closes the on-screen keyboard),
   `showIf` fields are hidden unless the other field matches.
+  Mehr has a "Garmin Connect" card (`mountGarmin`: set up with key and
+  start date, status, sync now, polls while running).
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Duplicates are found in the browser
   (`findDuplicates()`: days of one date; one sport twice on a day; same

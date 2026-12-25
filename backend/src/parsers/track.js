@@ -45,6 +45,47 @@ function unpack(filename, buf) {
 
 const PARSERS = { fit: parseFit, gpx: parseGpx, igc: parseIgc, tcx: parseTcx };
 
+/** "fit:<serial>:<created>" for a FIT file that names its device, else null. */
+function fitKey(fileId) {
+  return fileId && fileId.serial != null && fileId.created != null ? `fit:${fileId.serial}:${fileId.created}` : null;
+}
+
+/**
+ * A quick look at a track file without the work processTrack does: format,
+ * the device's sport label, start, totals and the FIT file id. Used by the
+ * bulk import's preview, which reads thousands of files. Throws for files
+ * that are not tracks.
+ */
+function probeTrack(originalName, original) {
+  const { filename, buf } = unpack(originalName, original);
+  const format = detectFormat(filename, buf);
+  if (!format) throw new Error('Unbekanntes Dateiformat – erwartet .fit, .gpx, .igc oder .tcx');
+  const parsed = PARSERS[format](buf);
+  const s = parsed.summary || {};
+  let first = null;
+  let last = null;
+  let gps = 0;
+  for (const p of parsed.points) {
+    if (p.t != null) { if (first === null || p.t < first) first = p.t; if (last === null || p.t > last) last = p.t; }
+    if (p.lat !== null && p.lon !== null) gps++;
+  }
+  const start = s.start || first;
+  return {
+    format,
+    label: [s.sport, s.subSport].filter(Boolean).join(' / ') || null,
+    name: parsed.name || null,
+    start: start ? new Date(start).toISOString() : null,
+    elapsed_s: s.elapsed ? Math.round(s.elapsed) : (first !== null && last !== null ? Math.round((last - first) / 1000) : null),
+    moving_s: s.timer ? Math.round(s.timer) : null,
+    distance_m: s.distance ? Math.round(s.distance) : null,
+    ascent_m: s.ascent ? Math.round(s.ascent) : null,
+    gps: gps >= 2,
+    fitKey: fitKey(parsed.fileId),
+    manufacturer: parsed.fileId?.manufacturer ?? null,
+    utcOffsetMin: parsed.utcOffsetMin ?? null,
+  };
+}
+
 // Min/max by loop: Math.min(...arr) overflows the call stack for long
 // recordings (about 120k points, e.g. 1 s for more than a day and a half).
 const minOf = (arr) => arr.reduce((m, v) => (v < m ? v : m), Infinity);
@@ -206,6 +247,8 @@ function processTrack(originalName, original, hint = '') {
   summary.suggested_sport = guess.sport;
   summary.suggested_type = guess.type;
   if (s.glider) summary.glider = s.glider;
+  if (fitKey(parsed.fileId)) summary.fit_key = fitKey(parsed.fileId);
+  if (parsed.utcOffsetMin != null) summary.utc_offset_min = parsed.utcOffsetMin;
 
   // Downsample for storage: drop points closer than 4 m to the last kept one,
   // then thin evenly to at most 3000 points. Format per point:
@@ -274,4 +317,4 @@ function suggestSport(labels, format, summary) {
   return { sport: 'ski', type: 'tour' };
 }
 
-module.exports = { processTrack, suggestSport, sportFromLabel, haversine, climbs, legs, unpack };
+module.exports = { processTrack, probeTrack, fitKey, suggestSport, sportFromLabel, haversine, climbs, legs, unpack, detectFormat };

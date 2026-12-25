@@ -50,6 +50,8 @@ app.use('/api/days', require('./routes/days'));
 const strava = require('./routes/strava');
 
 app.use('/api/import/strava', strava);
+app.use('/api/import/files', require('./routes/files'));
+app.use('/api/garmin', require('./routes/garmin'));
 app.use('/api/import', require('./routes/import'));
 app.use('/api/crew', require('./routes/crew').router);
 app.use('/api/backups', require('./routes/backups'));
@@ -68,6 +70,12 @@ app.use((err, req, res, next) => {
 tracks.cleanupUnattached();
 require('./backup').init();
 setInterval(() => { tracks.cleanupUnattached(); strava.cleanupUploads(); }, 3600 * 1000).unref();
+// Garmin sync: every 15 minutes look for accounts whose last run is older
+// than GARMIN_SYNC_HOURS (first look a minute after the start).
+const garmin = require('./garmin');
+const garminTick = () => garmin.syncDue().catch((e) => console.error('[garmin]', e));
+setTimeout(garminTick, 60 * 1000).unref();
+setInterval(garminTick, 15 * 60 * 1000).unref();
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';

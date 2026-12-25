@@ -28,7 +28,7 @@ const tmpFile = (userId, token) => path.join(TMP_DIR, `strava-${userId}-${token}
 const pause = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Writes the request body to `file` (never all in memory); resolves to its size. */
-function saveUpload(req, file) {
+function saveUpload(req, file, max = MAX_UPLOAD) {
   return new Promise((resolve, reject) => {
     let size = 0;
     let failed = false;
@@ -42,7 +42,7 @@ function saveUpload(req, file) {
     };
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_UPLOAD) {
+      if (size > max) {
         const err = new Error('File too large');
         err.type = 'entity.too.large';
         req.resume(); // drain the rest so the answer can be sent
@@ -60,7 +60,8 @@ function cleanupUploads() {
   if (!fs.existsSync(TMP_DIR)) return;
   for (const f of fs.readdirSync(TMP_DIR)) {
     const p = path.join(TMP_DIR, f);
-    try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.rmSync(p, { force: true }); } catch { /* gone already */ }
+    // files of the Strava import, folders of the bulk import (routes/files.js)
+    try { if (Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.rmSync(p, { force: true, recursive: true }); } catch { /* gone already */ }
   }
 }
 
@@ -268,3 +269,5 @@ async function importActivities(req, res, { activities, readFile }, map) {
 
 module.exports = router;
 module.exports.cleanupUploads = cleanupUploads;
+module.exports.saveUpload = saveUpload;
+module.exports.TMP_DIR = TMP_DIR;

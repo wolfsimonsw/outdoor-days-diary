@@ -170,8 +170,11 @@ migration says otherwise in the commit log.
 Two volumes (Docker names with the stack prefix):
 
 - `outdoor-days-diary_data` at `/app/data`: `app.db` (SQLite: accounts,
-  days, activities, crew, track summaries; plus `app.db-wal` / `app.db-shm` while it
-  runs) and `tracks/<id>.fit|gpx` (the original track files)
+  days, activities, crew, track summaries, Garmin sync keys; plus `app.db-wal` / `app.db-shm` while it
+  runs), `tracks/<id>.fit|gpx` (the original track files) and `tmp/`
+  (uploads of the Strava, Garmin and Suunto imports between preview and
+  import, removed after two hours – a Garmin export needs about its own
+  size here, plus its inner ZIPs)
 - `outdoor-days-diary_backups` at `/app/backups`: the backup archives,
   or a host folder instead (`BACKUP_HOST_DIR`, see below)
 
@@ -272,6 +275,24 @@ may still be in `app.db-wal`.
 Inside the app, **Mehr → Deine Daten** offers a CSV export (for Excel) and
 a full JSON export, tracks included. Those are good for keeping or looking
 at the data, but they are not a restore format.
+
+## Garmin sync
+
+Each account can connect its own Garmin Connect account under Mehr →
+Garmin Connect, with a key from Garmin's Personal API (Garmin Connect →
+Settings → Personal API Token). The server then needs outgoing HTTPS to
+`personal.connectapi.garmin.com`. Every 15 minutes it looks for accounts
+whose last run is older than `GARMIN_SYNC_HOURS` (default `6`) and fetches
+their new activities, one call at a time. The key sits in `app.db`, so
+it is in the backups too; it only gives read access to that person's
+Garmin data, and deleting it in Garmin Connect (or "Trennen" in the app)
+ends that. Keys expire after the time chosen when creating them (30 days
+to a year): the card then says Garmin refused the key, and a new one
+can be entered there.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GARMIN_SYNC_HOURS` | `6` | hours between automatic runs per account |
 
 ## Troubleshooting
 

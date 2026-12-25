@@ -50,7 +50,7 @@ const SCHEMA = `
     lat REAL,
     lon REAL,
     coord_source TEXT,         -- 'track' | 'manual' | 'approx'
-    source TEXT NOT NULL DEFAULT 'manual', -- 'manual' | 'xlsx' | 'track' | 'strava'
+    source TEXT NOT NULL DEFAULT 'manual', -- 'manual' | 'xlsx' | 'track' | 'strava' | 'garmin' | 'suunto'
     sort_key INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -71,7 +71,7 @@ const SCHEMA = `
     distance_m INTEGER,
     duration_s INTEGER,
     details TEXT NOT NULL DEFAULT '{}',
-    external_id TEXT,          -- e.g. 'strava:123456', to skip re-imports
+    external_id TEXT,          -- 'strava:<id>', 'garmin:<id>', 'fit:<serial>:<created>', 'file:<sha1>': skips re-imports
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS activities_day ON activities(day_id);
@@ -145,6 +145,32 @@ const SCHEMA = `
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS training_goals_user ON training_goals(user_id);
+
+  -- Garmin sync (garmin.js): the user's Personal API key and settings. since
+  -- = first date to fetch; synced_until = every activity up to that date has
+  -- been looked at (the next run starts a few days before it).
+  CREATE TABLE IF NOT EXISTS garmin_sync (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    api_key TEXT NOT NULL,
+    since TEXT NOT NULL,
+    include_indoor INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    synced_until TEXT,
+    last_run_at TEXT,
+    last_ok_at TEXT,
+    last_error TEXT,           -- auth | rate_limited | unreachable | http | internal
+    last_report TEXT,          -- JSON of the last run's counts
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- Garmin activities already looked at, with what became of them
+  -- (imported | already | duplicate | skipped | error): never downloaded twice.
+  CREATE TABLE IF NOT EXISTS garmin_seen (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    activity_id TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    PRIMARY KEY (user_id, activity_id)
+  );
 `;
 
 /**

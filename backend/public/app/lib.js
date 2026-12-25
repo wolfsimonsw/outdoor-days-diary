@@ -64,6 +64,15 @@ function apiMessage(path, status, data) {
   if (code === 'empty') return t('Die Datei ist leer.');
   if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');
   if (code === 'busy') return t('Es läuft schon eine Wiederherstellung.');
+  if (code === 'garmin_auth') return t('Garmin hat den Schlüssel nicht angenommen – prüf, ob du ihn vollständig kopiert hast und er noch gilt.');
+  if (code === 'garmin_unreachable') return t('Garmin ist gerade nicht erreichbar – versuch es gleich nochmal.');
+  if (code === 'garmin_rate_limited') return t('Garmin bremst gerade (zu viele Anfragen) – versuch es später nochmal.');
+  if (code === 'garmin_http') return t('Garmin hat mit einem Fehler geantwortet – versuch es später nochmal.');
+  if (code === 'not_configured') return t('Garmin ist noch nicht verbunden.');
+  if (code === 'running') return t('Die Synchronisierung läuft gerade – warte, bis sie fertig ist.');
+  if (code === 'expired') return t('Der Upload ist abgelaufen – bitte nochmal ablegen.');
+  if (/^Invalid start date/.test(detail)) return t('Das Startdatum ist ungültig (nicht in der Zukunft).');
+  if (/^(API key missing|Invalid API key)/.test(detail)) return t('Bitte einen gültigen Schlüssel eintragen.');
   if (code === 'bad_backup') {
     if (/no tar header/.test(detail)) return t('Das ist kein Backup-Archiv (.tar).');
     if (/No backup\.db/.test(detail)) return t('Im Archiv fehlt backup.db – ist das ein Backup aus dieser App?');

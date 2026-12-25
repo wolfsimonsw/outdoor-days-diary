@@ -103,6 +103,8 @@ function parseFit(buf) {
   const records = [];
   const sessions = [];
   let fileSport = null;
+  let fileId = null;
+  let activityMsg = null;
   let pos = 0;
   let chained = 0;
   while (pos + 12 <= buf.length) {
@@ -169,6 +171,8 @@ function parseFit(buf) {
       if (def.global === 20) records.push(msg);
       else if (def.global === 18) sessions.push(msg);
       else if (def.global === 12 && msg[0] !== undefined) fileSport = { sport: msg[0], sub: msg[1] };
+      else if (def.global === 0 && !fileId) fileId = msg;
+      else if (def.global === 34 && !activityMsg) activityMsg = msg;
     }
     pos = end + 2; // skip the file CRC
     chained++;
@@ -224,7 +228,19 @@ function parseFit(buf) {
   if (!summary && fileSport) {
     summary = { sport: SPORTS[fileSport.sport] || null, subSport: SUB_SPORTS[fileSport.sub] ?? null };
   }
-  return { points, summary: summary || {}, name: null };
+  // file_id: manufacturer (1 = Garmin, 23 = Suunto …), serial number and
+  // creation time identify a recording across exports and services.
+  const id = fileId && fileId[3] !== undefined && fileId[4] !== undefined
+    ? { manufacturer: fileId[1] ?? null, serial: fileId[3], created: fileId[4] }
+    : (fileId && fileId[1] !== undefined ? { manufacturer: fileId[1], serial: null, created: null } : null);
+  // activity: local_timestamp - timestamp is the watch's UTC offset that day
+  // (rounded to a quarter of an hour; sanity-checked to ±14 h).
+  let utcOffsetMin = null;
+  if (activityMsg && activityMsg[5] !== undefined && activityMsg[253] !== undefined) {
+    const off = Math.round((activityMsg[5] - activityMsg[253]) / 900) * 15;
+    if (Math.abs(off) <= 14 * 60) utcOffsetMin = off;
+  }
+  return { points, summary: summary || {}, name: null, fileId: id, utcOffsetMin };
 }
 
 module.exports = { parseFit, FIT_EPOCH };
