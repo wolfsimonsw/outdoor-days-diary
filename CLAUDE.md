@@ -264,6 +264,13 @@ once a season.
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
 - Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
+  Tage (`viewDays`) has "Mehrere bearbeiten" too (state `DS`, kept while the
+  app is open; `dayRowHtml(d, sel)` renders the tick box): `dayBulkDialog`
+  sends only the ticked fields to `POST /api/days/bulk-edit` (`bulkEditDays`:
+  location, weather, squad, rating, notes; `addSquad` adds names without
+  doubles; `conditions` only on the activities shown under the sport chips);
+  "Löschen …" → `POST /api/days/bulk-delete` (one transaction, then the
+  track files). Both refuse everything if one id is not the user's.
   Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
   tours of the chosen season with the tour fields of sports.js (summit,
   outcome/turn_reason, aspect_up/down, avy, avy_problems, alarm); linked

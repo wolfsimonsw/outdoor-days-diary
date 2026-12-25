@@ -68,6 +68,9 @@
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
+- **Edit several days at once** in the Days list: select days (or all
+  shown after a search or filter) and set place, weather, crew (replace, or
+  add a person), rating, conditions or notes on all of them – or delete them.
 - **Suggestions while typing** a place or summit: your own entries, the
   FTT resorts, ~1,250 ski areas of Austria, Switzerland, Germany, Italy and
   France and ~42,600 named peaks of the Alps (from OpenStreetMap, with

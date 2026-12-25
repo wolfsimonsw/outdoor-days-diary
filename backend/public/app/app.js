@@ -280,8 +280,8 @@ function wireBars(el) {
   el.querySelectorAll('[data-sport]').forEach((b) => b.addEventListener('click', () => setSport(b.dataset.sport)));
 }
 /** Page head: title, then sport chips and period chips (only seasons on the ski tab). */
-function pageHead(title, { ski = false } = {}) {
-  return `<div class="page-head"><h1>${title}</h1>${ski ? `<a class="btn sm" href="#/tourbook">${icon('peak')}${t('Tourenbuch')}</a>` : ''}<div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
+function pageHead(title, { ski = false, extra = '' } = {}) {
+  return `<div class="page-head"><h1>${title}</h1>${extra}${ski ? `<a class="btn sm" href="#/tourbook">${icon('peak')}${t('Tourenbuch')}</a>` : ''}<div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
 }
 
 /* ---------------- overview ---------------- */
@@ -480,7 +480,7 @@ function viewOverview(main, { ski = false } = {}) {
   segBar(main.querySelector('#c-weather'), WEATHER_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.weather.get(c.key) || 0 })));
   renderRecords(main.querySelector('#c-records'), st, catBy);
   const recent = [...days].sort(byDateDesc).slice(0, 5);
-  main.querySelector('#c-recent').innerHTML = recent.map((d) => dayRowHtml(d, catBy)).join('');
+  main.querySelector('#c-recent').innerHTML = recent.map((d) => dayRowHtml(d)).join('');
   wireDayRows(main.querySelector('#c-recent'));
 
   const onResize = debounce(() => charts.forEach((c) => c.redraw()), 150);
@@ -551,7 +551,8 @@ function dateBoxHtml(d, { year = false } = {}) {
   return `<div class="datebox"><div class="d">${dt.getDate()}</div><div class="w">${year ? `${MONTHS_SHORT[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}` : `${WEEKDAYS_MIN[dt.getDay()]} · ${MONTHS_SHORT[dt.getMonth()]}`}</div></div>`;
 }
 
-function dayRowHtml(d) {
+/** One row of the days list; `sel` true/false = selection mode (ticked or not). */
+function dayRowHtml(d, sel = null) {
   const dateBox = dateBoxHtml(d);
   const meta = [];
   if (d.conditions) meta.push(`<span>${icon('snow')}${esc(d.conditions)}</span>`);
@@ -566,7 +567,8 @@ function dayRowHtml(d) {
         : d.distance ? `<div class="vert">${fmtKm(d.distance)} <small>km</small></div>` : '';
   const others = d.activities.length - d.acts.length;
   const avy = d.acts.map((a) => a.details?.avy).find(Boolean);
-  return `<div class="dayrow" style="--c:${actColor(d.acts[0])}" data-day="${d.id}" tabindex="0" role="button">
+  return `<div class="dayrow${sel === null ? '' : ' selecting'}${sel ? ' selected' : ''}" style="--c:${actColor(d.acts[0])}" data-day="${d.id}" tabindex="0" role="${sel === null ? 'button' : 'checkbox'}"${sel === null ? '' : ` aria-checked="${sel}"`}>
+    ${sel === null ? '' : `<span class="tour-check" aria-hidden="true">${sel ? '✓' : ''}</span>`}
     ${dateBox}
     <div style="min-width:0">
       <div class="title"><span class="loc">${esc(dayName(d))}</span>${d.acts.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${icon(typeDef(a.sport, a.type).icon || sportDef(a.sport).icon)}${esc(actLabel(a))}</span>`).join('')}${others ? `<span class="badge neutral" title="${t('weitere Aktivitäten an diesem Tag')}">+${others}</span>` : ''}${d.rating ? `<span class="stars">${'★'.repeat(d.rating)}</span>` : ''}</div>
@@ -583,15 +585,20 @@ function wireDayRows(el) {
   });
 }
 
+/** Tage → "Mehrere bearbeiten": kept while the app is open, like the Tourenbuch's TB. */
+const DS = { select: false, sel: new Set() };
+
 function viewDays(main) {
   const sport = activeSport();
   const kind = activeKind();
   const period = activePeriod();
+  const pool = new Map(inPeriod(sportDays(), period).map((d) => [d.id, d]));
+  for (const id of DS.sel) if (!pool.has(id)) DS.sel.delete(id);
   const cats = catsFor(sport);
   const shownCats = cats.filter((c) => sportDays().some((d) => d.cats.includes(c.key)));
   if (App.filters.cat !== 'all' && App.filters.cat !== 'track' && !shownCats.some((c) => c.key === App.filters.cat)) App.filters.cat = 'all';
   main.innerHTML = `
-    ${pageHead(sport === 'all' ? t('Tage') : esc(daysTitle(sport)))}
+    ${pageHead(sport === 'all' ? t('Tage') : esc(daysTitle(sport)), { extra: App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '' })}
     <div class="filters">
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(App.filters.q)}"></label>
       <div class="seg" id="catseg">
@@ -600,12 +607,18 @@ function viewDays(main) {
         <button data-cat="track">${icon('route')}${t('Mit Track')}</button>
       </div>
     </div>
+    <label class="check tb-selall" id="ds-selall-top" hidden><input type="checkbox" data-selall><span></span></label>
     <div id="list"></div>
+    <div class="bulkbar" id="ds-bulk" hidden></div>
     <footer class="app-foot">${versionText()}</footer>`;
   wireBars(main);
   const list = main.querySelector('#list');
   const seg = main.querySelector('#catseg');
-  const draw = () => {
+  const bulk = main.querySelector('#ds-bulk');
+  const selTop = main.querySelector('#ds-selall-top');
+  let shown = [];
+  const draw = () => { drawList(); drawBulk(); };
+  const drawList = () => {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.cat === App.filters.cat));
     const q = App.filters.q.trim().toLowerCase();
     let days = inPeriod(sportDays(), period).filter((d) => {
@@ -615,6 +628,7 @@ function viewDays(main) {
         .some((v) => String(v ?? '').toLowerCase().includes(q));
     });
     days = days.sort(byDateDesc);
+    shown = days;
     if (!App.days.length) { list.innerHTML = emptyState(); wireEmptyState(list); return; }
     if (!days.length) { list.innerHTML = `<div class="card empty-state"><h2>${t('Nichts gefunden')}</h2><p>${t('Keine Tage passen zu deiner Auswahl.')}</p></div>`; return; }
     const groups = [];
@@ -629,10 +643,62 @@ function viewDays(main) {
     list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${daysWord(sport, total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}</div>` + groups.map((g) => {
       const n = g.days.reduce((a, d) => a + (d.day_count || 1), 0);
       const title = g.key.startsWith('x-') ? g.label : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
-      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map((d) => dayRowHtml(d)).join('')}</div>`;
+      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map((d) => dayRowHtml(d, DS.select ? DS.sel.has(d.id) : null)).join('')}</div>`;
     }).join('');
-    wireDayRows(list);
+    if (!DS.select) { wireDayRows(list); return; }
+    list.querySelectorAll('[data-day]').forEach((r) => {
+      const toggle = () => { const id = Number(r.dataset.day); if (DS.sel.has(id)) DS.sel.delete(id); else DS.sel.add(id); draw(); };
+      r.addEventListener('click', toggle);
+      r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    });
   };
+  // the bar at the bottom while selecting, and the "all shown" tick (above the list and in the bar)
+  const drawBulk = () => {
+    bulk.hidden = !DS.select;
+    selTop.hidden = !DS.select || !shown.length;
+    if (!DS.select) return;
+    const n = DS.sel.size;
+    bulk.innerHTML = `<label class="check tb-selall"><input type="checkbox" data-selall><span></span></label>
+      <b>${tn(n, '{n} Tag ausgewählt', '{n} Tage ausgewählt')}</b>
+      <button class="btn sm ghost" data-none ${n ? '' : 'disabled'}>${t('Auswahl leeren')}</button>
+      <div class="spacer"></div>
+      <button class="btn sm danger" data-del ${n ? '' : 'disabled'}>${icon('trash')}${t('Löschen …')}</button>
+      <button class="btn sm primary" data-edit ${n ? '' : 'disabled'}>${icon('edit')}${t('Werte setzen …')}</button>`;
+    const k = shown.filter((d) => DS.sel.has(d.id)).length;
+    main.querySelectorAll('[data-selall]').forEach((box) => {
+      box.checked = k > 0 && k === shown.length;
+      box.indeterminate = k > 0 && k < shown.length;
+      box.nextElementSibling.textContent = t('Alle angezeigten auswählen ({n})', { n: shown.length });
+    });
+    bulk.querySelector('[data-selall]').addEventListener('change', toggleAll);
+    bulk.querySelector('[data-none]').addEventListener('click', () => { DS.sel.clear(); draw(); });
+    bulk.querySelector('[data-edit]').addEventListener('click', () => {
+      const ids = [...DS.sel];
+      // conditions go to the activities shown under the sport chips
+      const acts = ids.flatMap((id) => (pool.get(id)?.acts || []).map((a) => a.id));
+      dayBulkDialog(ids, acts, sport, () => { DS.sel.clear(); route(); });
+    });
+    bulk.querySelector('[data-del]').addEventListener('click', async () => {
+      const ids = [...DS.sel];
+      const ok = await confirmDialog(tn(ids.length, '{n} Tag löschen?', '{n} Tage löschen?'),
+        t('Die ausgewählten Tage werden mit allen Aktivitäten und Tracks gelöscht – auch Aktivitäten anderer Sportarten an diesen Tagen.'), t('Löschen'));
+      if (!ok) return;
+      try {
+        const { deleted } = await Api.post('/api/days/bulk-delete', { days: ids });
+        DS.sel.clear();
+        await loadDays();
+        toast(tn(deleted, '{n} Tag gelöscht', '{n} Tage gelöscht'));
+        route();
+      } catch (e) { toast(e.message, true); }
+    });
+  };
+  const toggleAll = () => {
+    const all = shown.length && shown.every((d) => DS.sel.has(d.id));
+    shown.forEach((d) => { if (all) DS.sel.delete(d.id); else DS.sel.add(d.id); });
+    draw();
+  };
+  selTop.querySelector('input').addEventListener('change', toggleAll);
+  main.querySelector('#ds-select')?.addEventListener('click', () => { DS.select = !DS.select; if (!DS.select) DS.sel.clear(); route(); });
   main.querySelector('#q').addEventListener('input', debounce((e) => { App.filters.q = e.target.value; draw(); }, 120));
   seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { App.filters.cat = b.dataset.cat; draw(); } });
   draw();
@@ -2441,6 +2507,83 @@ function bulkDialog(ids, done) {
       done();
     } catch (e) {
       const err = ov.querySelector('.error-text');
+      err.textContent = e.message; err.hidden = false;
+      yes.disabled = false;
+    }
+  });
+  sync();
+}
+
+/** "Werte setzen" for days (Tage → "Mehrere bearbeiten"): only ticked fields change, empty clears. */
+function dayBulkDialog(ids, actIds, sport, done) {
+  const dl = (id, values) => `<datalist id="${id}">${values.map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  const clear = esc(t('(leeren)'));
+  const rows = [
+    ['location', t('Ort'), `<input data-b="location" maxlength="200" data-ac="location" autocomplete="off" placeholder="${clear}">`],
+    ['weather', t('Wetter'), `<input data-b="weather" maxlength="200" list="ds-dl-weather" placeholder="${clear}">${dl('ds-dl-weather', topValues('weather'))}`],
+    ['squad', t('Crew'), `<div class="seg crew-mode" role="group"><button type="button" data-m="add" class="active">${t('Hinzufügen')}</button><button type="button" data-m="set">${t('Ersetzen')}</button></div>
+      <input data-b="squad" maxlength="300" list="ds-dl-crew" placeholder="${esc(t('z. B. Anna, Ben'))}">${dl('ds-dl-crew', (App.crew || []).map((c) => c.name))}`],
+    ['rating', t('Bewertung'), `<select data-b="rating"><option value="">${clear}</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${'★'.repeat(n)}</option>`).join('')}</select>`],
+    ...(actIds.length ? [['conditions', t('Bedingungen'), `<input data-b="conditions" maxlength="300" list="ds-dl-cond" placeholder="${clear}">${dl('ds-dl-cond', topValues('conditions', 40, { actKey: true }))}
+      <small class="muted">${sport === 'all' ? t('Für alle Aktivitäten dieser Tage') : t('Nur für die Aktivitäten der Sportart „{sport}“', { sport: sportLabel(sport) })}</small>`]] : []),
+    ['notes', t('Notizen'), `<textarea data-b="notes" rows="3" maxlength="5000" placeholder="${clear}"></textarea>`],
+  ];
+  const ov = document.createElement('div');
+  ov.className = 'overlay center';
+  ov.innerHTML = `<div class="dialog bulk-dialog" role="dialog" aria-modal="true">
+    <h2>${tn(ids.length, 'Werte für {n} Tag setzen', 'Werte für {n} Tage setzen')}</h2>
+    <p class="muted small" style="margin:0 0 12px">${t('Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.')}</p>
+    <div class="bulk-fields">${rows.map(([key, label, editor]) => `<div class="bulk-row" data-key="${key}">
+      <label class="check"><input type="checkbox" data-on="${key}">${esc(label)}</label>
+      <div class="field bulk-editor">${editor}</div></div>`).join('')}</div>
+    <div class="error-text" hidden></div>
+    <div class="actions"><button class="btn" data-no>${t('Abbrechen')}</button><button class="btn primary" data-yes disabled>${t('Übernehmen')}</button></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  const yes = ov.querySelector('[data-yes]');
+  const err = ov.querySelector('.error-text');
+  const sync = () => {
+    ov.querySelectorAll('.bulk-row').forEach((r) => r.classList.toggle('on', r.querySelector('[data-on]').checked));
+    yes.disabled = !ov.querySelector('[data-on]:checked');
+  };
+  // editing a value ticks its field
+  ov.querySelectorAll('.bulk-row').forEach((r) => {
+    const on = r.querySelector('[data-on]');
+    const tick = () => { on.checked = true; sync(); };
+    r.querySelector('.bulk-editor').addEventListener('input', tick);
+    r.querySelector('.bulk-editor').addEventListener('change', tick);
+    on.addEventListener('change', sync);
+  });
+  let crewMode = 'add';
+  ov.querySelectorAll('.crew-mode [data-m]').forEach((b) => b.addEventListener('click', () => {
+    crewMode = b.dataset.m;
+    ov.querySelectorAll('.crew-mode [data-m]').forEach((x) => x.classList.toggle('active', x === b));
+    ov.querySelector('[data-on="squad"]').checked = true;
+    sync();
+  }));
+  ov.querySelector('[data-no]').addEventListener('click', close);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+  yes.addEventListener('click', async () => {
+    const body = { days: ids, set: {} };
+    for (const r of ov.querySelectorAll('.bulk-row.on')) {
+      const key = r.dataset.key;
+      const value = r.querySelector('[data-b]').value.trim();
+      if (key === 'squad' && crewMode === 'add') {
+        if (!value) { err.textContent = t('Wen soll ich zur Crew hinzufügen? Trag einen Namen ein.'); err.hidden = false; return; }
+        body.addSquad = value;
+      } else if (key === 'conditions') { body.conditions = value; body.activities = actIds; }
+      else body.set[key] = value;
+    }
+    yes.disabled = true;
+    try {
+      const { updated } = await Api.post('/api/days/bulk-edit', body);
+      await loadDays();
+      close();
+      toast(tn(updated, '{n} Tag geändert', '{n} Tage geändert'));
+      done();
+    } catch (e) {
       err.textContent = e.message; err.hidden = false;
       yes.disabled = false;
     }

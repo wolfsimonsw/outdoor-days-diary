@@ -409,8 +409,68 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
   return unique.length;
 });
 
+const BULK_DAY_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes'];
+
+/**
+ * Many days at once (Tage → "Mehrere bearbeiten"). `set` holds only the
+ * ticked day fields (location, weather, squad, rating, notes; '' clears);
+ * `addSquad` adds names to each day's crew (no doubles, any case);
+ * `conditions` (when given, '' clears) goes to `activities`, which must
+ * belong to those days. One transaction: one bad id changes nothing.
+ */
+const bulkEditDays = db.transaction((userId, body) => {
+  const { days, set = {}, addSquad, activities = [], conditions } = body || {};
+  if (!Array.isArray(days) || !days.length || days.length > 5000) throw new InputError('days must be a list of 1 to 5000 ids');
+  if (!set || typeof set !== 'object' || Array.isArray(set)) throw new InputError('set must be an object');
+  const bad = Object.keys(set).find((k) => !BULK_DAY_FIELDS.includes(k));
+  if (bad) throw new InputError(`${bad} cannot be set on many days`);
+  const add = text(addSquad, 300);
+  if (add && has(set, 'squad')) throw new InputError('Either set or add the crew');
+  if (!Object.keys(set).length && !add && conditions === undefined) throw new InputError('Nothing to change');
+  if (conditions !== undefined && (!Array.isArray(activities) || !activities.length)) throw new InputError('conditions need the activities');
+  const ids = [...new Set(days.map(Number))];
+  for (const id of ids) {
+    const day = getDay(userId, id);
+    if (!day) throw new InputError(`Day ${id} not found`);
+    const patch = { ...set };
+    if (add) {
+      const names = (day.squad || '').split(',').map((x) => x.trim()).filter(Boolean);
+      for (const n of add.split(',').map((x) => x.trim()).filter(Boolean)) {
+        if (!names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
+      }
+      patch.squad = names.join(', ');
+    }
+    if (Object.keys(patch).length) updateDay(day.id, normalizeDay(patch, day));
+  }
+  if (conditions !== undefined) {
+    const inDays = new Set(ids);
+    const value = text(conditions, 300);
+    for (const aid of new Set(activities.map(Number))) {
+      const a = getActivity(userId, aid);
+      if (!a || !inDays.has(a.day_id)) throw new InputError(`Activity ${aid} is not one of these days`);
+      updateActivity(a.id, { ...a, details: JSON.parse(a.details || '{}'), conditions: value });
+      touchDay(a.day_id);
+    }
+  }
+  return ids.length;
+});
+
+/** Deletes many days (with their activities and tracks); answers the track files to remove. */
+const bulkDeleteDays = db.transaction((userId, days) => {
+  if (!Array.isArray(days) || !days.length || days.length > 5000) throw new InputError('days must be a list of 1 to 5000 ids');
+  const ids = [...new Set(days.map(Number))];
+  const tracks = [];
+  for (const id of ids) {
+    const day = getDay(userId, id);
+    if (!day) throw new InputError(`Day ${id} not found`);
+    tracks.push(...db.prepare('SELECT id, format FROM tracks WHERE day_id = ?').all(day.id));
+    db.prepare('DELETE FROM days WHERE id = ?').run(day.id);
+  }
+  return { deleted: ids.length, tracks };
+});
+
 module.exports = {
-  mergeDays, mergeActivities, bulkSetDetails,
+  mergeDays, mergeActivities, bulkSetDetails, bulkEditDays, bulkDeleteDays,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,

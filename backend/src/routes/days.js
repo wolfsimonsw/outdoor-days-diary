@@ -9,6 +9,9 @@
 //   DELETE /api/days/:id
 //   POST   /api/days/bulk-details        { activities: [ids], details: { field: value } } – the
 //                                         same detail values on many activities ('' clears)
+//   POST   /api/days/bulk-edit           { days: [ids], set: { location, weather, squad, rating,
+//                                         notes }, addSquad, activities: [ids], conditions } (Tage)
+//   POST   /api/days/bulk-delete         { days: [ids] } – with activities and track files
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one
 //   GET    /api/days/place-proposals      places and summits the tracks suggest for days
@@ -103,6 +106,26 @@ router.put('/:id', (req, res) => {
 router.post('/bulk-details', (req, res) => {
   try {
     res.json({ updated: store.bulkSetDetails(req.user.id, req.body?.activities, req.body?.details) });
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+});
+
+// Many days at once (Tage → "Mehrere bearbeiten").
+router.post('/bulk-edit', (req, res) => {
+  try {
+    res.json({ updated: store.bulkEditDays(req.user.id, req.body) });
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+});
+router.post('/bulk-delete', (req, res) => {
+  try {
+    const { deleted, tracks } = store.bulkDeleteDays(req.user.id, req.body?.days);
+    store.deleteTrackFiles(tracks);
+    res.json({ deleted });
   } catch (e) {
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;

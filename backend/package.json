@@ -1,6 +1,6 @@
 {
   "name": "outdoor-days-diary-backend",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "license": "MIT",
   "private": true,
   "description": "Outdoor Days Diary: a self-hosted log book for outdoor days (skiing, paragliding, hiking, cycling, climbing) with GPS tracks, Excel and Strava import, backed by SQLite.",

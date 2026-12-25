@@ -761,14 +761,14 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
 .tb-select { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; color: var(--text); font-weight: 600; font-size: 13.5px; }
 .tour-filters .chip b { color: var(--text-3); margin-left: 4px; }
 /* selecting tours for bulk edit */
-.tourrow.selecting { grid-template-columns: 26px 56px minmax(0, 1fr) auto; }
+.dayrow.selecting { grid-template-columns: 26px 56px minmax(0, 1fr) auto; }
 @media (max-width: 520px) {
-  .tourrow.selecting { grid-template-columns: 22px 48px minmax(0, 1fr); gap: 10px; }
-  .tourrow.selecting .right { grid-column: 3; }
+  .dayrow.selecting { grid-template-columns: 22px 48px minmax(0, 1fr); gap: 10px; }
+  .dayrow.selecting .right { grid-column: 3; }
 }
 .tour-check { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--border-strong, var(--text-3)); display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; }
-.tourrow.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
-.tourrow.selected .tour-check { background: var(--accent); border-color: var(--accent); }
+.dayrow.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.dayrow.selected .tour-check { background: var(--accent); border-color: var(--accent); }
 .bulkbar { position: sticky; bottom: 12px; z-index: 30; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--accent); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); }
 @media (max-width: 860px) { .bulkbar { bottom: 76px; } }
 .bulk-dialog { width: min(620px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
@@ -788,6 +788,8 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
 .tb-selall { margin: 0 0 10px 4px; font-weight: 600; color: var(--text); }
 .tb-selall input { width: 17px; height: 17px; accent-color: var(--accent); }
 .bulkbar .tb-selall { margin: 0; }
+.crew-mode { margin-bottom: 6px; align-self: flex-start; }
+.bulk-editor small { margin-top: 4px; }
 .multipick.up .multipick-menu { top: auto; bottom: calc(100% + 4px); }
 /* place & summit suggestions while typing */
 .ac-box { position: fixed; z-index: 2500; /* above drawers and dialogs (1000), below tooltips */ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 4px; max-height: min(330px, 45vh); overflow-y: auto; overscroll-behavior: contain; }

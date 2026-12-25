@@ -66,3 +66,42 @@ test('start and end time are optional, alone or together', () => {
   const cleared = store.normalizeActivity({ time_from: '', time_to: '' }, a);
   assert.deepStrictEqual([cleared.time_from, cleared.time_to], [null, null]);
 });
+
+test('many days at once: set fields, add crew, conditions, delete', () => {
+  const mk = (date, loc, squad, sport = 'hiking', type = 'hike') => store.createDay(user, store.normalizeDay({ date, location: loc, squad, weather: 'Sonne', rating: 2 }),
+    [store.normalizeActivity({ sport, type, conditions: 'trocken' }), store.normalizeActivity({ sport: 'running', type: 'trail' })]);
+  const a = mk('2026-07-01', 'A', 'Anna');
+  const b = mk('2026-07-02', 'B', 'Ben, anna');
+  const other = db.prepare("INSERT INTO users (username, password_hash) VALUES ('bulk-other', 'x')").run().lastInsertRowid;
+  const get = (id) => store.dayWithActivities(store.getDay(user, id));
+  // only the given fields change; '' clears
+  assert.strictEqual(store.bulkEditDays(user, { days: [a, b, a], set: { weather: 'Föhn', rating: '', notes: 'Sommer' } }), 2);
+  for (const id of [a, b]) {
+    const d = get(id);
+    assert.deepStrictEqual([d.weather, d.rating, d.notes], ['Föhn', null, 'Sommer']);
+  }
+  assert.deepStrictEqual([get(a).location, get(b).location], ['A', 'B']);
+  // crew: add without doubles (any case)
+  store.bulkEditDays(user, { days: [a, b], addSquad: 'Anna, Clara' });
+  assert.deepStrictEqual([get(a).squad, get(b).squad], ['Anna, Clara', 'Ben, anna, Clara']);
+  // conditions only on the given activities of those days
+  const hikes = [a, b].map((id) => get(id).activities.find((x) => x.sport === 'hiking').id);
+  store.bulkEditDays(user, { days: [a, b], activities: hikes, conditions: 'nass' });
+  assert.deepStrictEqual(get(a).activities.map((x) => x.conditions), ['nass', null]);
+  assert.deepStrictEqual(get(a).activities[0].details, {}); // details survive as an object
+  // refusals change nothing
+  assert.throws(() => store.bulkEditDays(user, { days: [a], set: { date: '2026-01-01' } }), /cannot be set/);
+  assert.throws(() => store.bulkEditDays(user, { days: [a], set: {} }), /Nothing to change/);
+  assert.throws(() => store.bulkEditDays(user, { days: [a], set: { squad: 'X' }, addSquad: 'Y' }), /Either set or add/);
+  assert.throws(() => store.bulkEditDays(other, { days: [a, b], set: { weather: 'Regen' } }), /not found/);
+  assert.throws(() => store.bulkEditDays(user, { days: [a], activities: [hikes[1]], conditions: 'x' }), /not one of these days/);
+  assert.throws(() => store.bulkEditDays(user, { days: [a, 999999], set: { weather: 'Regen' } }), /not found/);
+  assert.strictEqual(get(a).weather, 'Föhn');
+  // delete: someone else's day or a missing one stops all
+  assert.throws(() => store.bulkDeleteDays(other, [a]), /not found/);
+  assert.throws(() => store.bulkDeleteDays(user, [a, 999999]), /not found/);
+  assert.ok(store.getDay(user, a));
+  assert.strictEqual(store.bulkDeleteDays(user, [a, b]).deleted, 2);
+  assert.strictEqual(store.getDay(user, a), null);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) AS n FROM activities WHERE day_id IN (?, ?)').get(a, b).n, 0);
+});
