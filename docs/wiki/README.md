@@ -1,0 +1,35 @@
+# Outdoor Days Diary
+
+A self-hosted logbook for days outside: skiing, paragliding, hiking, biking,
+climbing, water sports and more. You get statistics per year and ski season,
+GPS tracks on a topo map, a gear tracker, training load, and your Strava,
+Garmin or Suunto history imported in one go.
+
+The app speaks **English and German** (switch under *More*). These pages use the
+English labels, with the German ones in brackets where they help. For the
+feature list see the [main README](../../README.md).
+
+## Start here
+
+- [Installation](Installation.md): run it with Docker in two minutes
+- [Entering activities](Entering-activities.md): the "+" button, days with several activities
+- [Importing](Importing.md): Strava, Garmin, Suunto, track files, the Excel ski log
+- [Garmin Connect sync](Garmin-Connect-sync.md): new activities on their own
+
+## Using it
+
+- [Days list and bulk edit](Days-list-and-bulk-edit.md): search, filter, edit or delete many at once
+- [Overview and statistics](Overview-and-statistics.md): dashboard, Ski season tab, map
+- [Tour log](Tour-log.md): ski tours with summit, aspect, avalanche danger
+- [Gear tracker](Gear-tracker.md): skis, shoes, bikes, gliders, lifetime and service
+- [Training](Training.md): load, fitness, form, VO2max, goals
+- [Duplicates](Duplicates.md): find and merge what was logged twice
+- [Places and summits](Places-and-summits.md): suggestions while typing, places from tracks
+
+## Running it
+
+- [Backups and restore](Backups-and-restore.md)
+- [FAQ](FAQ.md)
+
+Setup, updates, rollback and backups in full detail:
+[docs/DEPLOYMENT.md](../DEPLOYMENT.md).

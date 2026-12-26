@@ -1,0 +1,45 @@
+# Entering activities
+
+The diary is made of **activities**, grouped by **day**. A ski tour in the
+morning and a flight in the afternoon are one day with two activities.
+
+## Adding one: "+"
+
+The **+** button at the top opens *New activity* (*Neue Aktivität*). You enter one
+activity at a time:
+
+- **Date:** an exact date, only a month (for old logs), or no date (then a year
+  or a ski season). Entries without an exact date always stay separate.
+- **Sport and type**, e.g. Skiing → Ski tour, Cycling → Mountain bike.
+- **Numbers:** vertical, distance, duration and, optionally, start and end time.
+  Times are never required. If a GPS track is attached, empty numbers come
+  from the track.
+- **The sport's own fields:** e.g. summit, avalanche danger level, launch,
+  glider or grade.
+- **Place, weather, rating, crew, notes, map pin.** These belong to each
+  activity, so the tour and the flight of one day can have different places
+  and crews.
+- **Gear:** tap the skis, shoes or bike you used (see [Gear tracker](Gear-tracker.md)). Your
+  default gear for that type is already selected.
+
+If the date already has activities, the form says so ("Joins the day …") and
+the new activity lands on that day. Activities from the Garmin sync and from
+imports join days the same way.
+
+## Editing
+
+Open a day from the list. With one activity, **Edit** (*Bearbeiten*) at the top edits it.
+With several, each activity has its own **Edit** button. **Add activity**
+(*Aktivität hinzufügen*) adds another one on the same date.
+
+Changing an activity's date moves it, with its tracks, to the other day. The
+form's **Delete activity** removes it; if it was the day's only one, the day goes
+too.
+
+## Tips
+
+- Save family and friends under *More → My crew* (*Meine Crew*): they are one tap away
+  in the crew field.
+- Typing a place or summit suggests your own places, ski areas and peaks.
+  Picking one sets the map pin (see [Places and summits](Places-and-summits.md)).
+- **Big map** (*Große Karte*) opens a large map to place the pin precisely.

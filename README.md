@@ -206,9 +206,12 @@ npm start                           # → http://localhost:3000
 npm test
 ```
 
-The first visit asks you to create the admin account. Then add a day with
-**+ Day**, or import your Strava, Garmin or Suunto export, track files or
-an Excel ski log under **More → Import**.
+The first visit asks you to create the admin account. Then add an
+activity with **+**, or import your Strava, Garmin or Suunto export, track
+files or an Excel ski log under **More → Import**.
+
+**User guide:** [docs/wiki](docs/wiki/README.md) – installation, entering
+activities, imports, Garmin sync, gear tracker, training, backups and a FAQ.
 
 ### Getting your Strava export
 

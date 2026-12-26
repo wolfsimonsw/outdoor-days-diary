@@ -1,0 +1,31 @@
+# Places and summits
+
+## Suggestions while typing
+
+The place and summit fields suggest, as you type:
+- your own places first;
+- the Freizeitticket Tirol resorts;
+- about 1,250 ski areas of Austria, Switzerland, Germany, Italy and France;
+- about 42,600 named peaks of the Alps, with height and country.
+
+Accents and case don't matter. The place field suggests only what the
+activity benefits from: ski areas for resort skiing, cross-country, sledding
+and bike parks; peaks for tours, hikes, trail runs and alpine climbs; both for
+flying. A swim or a road ride gets only your own places.
+
+Picking a peak or ski area sets the map pin, but never over a pin you placed
+yourself or one from a track.
+
+## From the track
+
+Imported activities get a place and summit where those fields are empty:
+- your own name of a place nearby first;
+- else the peak the track tops out on (within 80 m, at summit height);
+- or the ski area it runs through.
+
+For older activities: **More → Import → Fill in places and summits**. Tick what
+to apply. **Details** shows each proposal on a map with the track. One
+marker stands for the suggested place and summit; a small dot shows the
+track's highest point.
+
+Ski area and peak data © OpenStreetMap contributors, ODbL.
