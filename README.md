@@ -116,7 +116,7 @@
   and imports too, but never gear that was retired or not yet bought on
   that date. A new item can be added to your earlier activities in one go.
   Strava's export brings its own gear (by name).
-- **Training, like Garmin and Strava do it:** a training load per
+- **Training feature:** a training load per
   activity (from heart rate where a track has it, else from duration,
   the sport's intensity and self-powered vertical), fitness, fatigue and
   form over time with form zones, training status (productive, peaking,
