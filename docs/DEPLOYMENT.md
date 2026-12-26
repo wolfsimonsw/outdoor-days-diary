@@ -261,7 +261,7 @@ Each account can connect its own Garmin Connect account under Mehr →
 Garmin Connect, with a key from Garmin's Personal API (Garmin Connect →
 Settings → Personal API Token). The server then needs outgoing HTTPS to
 `personal.connectapi.garmin.com`. Every 15 minutes it looks for accounts
-whose last run is older than `GARMIN_SYNC_HOURS` (default `6`) and fetches
+whose last run is older than `GARMIN_SYNC_HOURS` (default `4`) and fetches
 their new activities, one call at a time. The key sits in `app.db`, so
 it is in the backups too; it only gives read access to that person's
 Garmin data, and deleting it in Garmin Connect (or "Trennen" in the app)
@@ -271,7 +271,7 @@ can be entered there.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GARMIN_SYNC_HOURS` | `6` | hours between automatic runs per account |
+| `GARMIN_SYNC_HOURS` | `4` | hours between automatic runs per account |
 
 ## Troubleshooting
 

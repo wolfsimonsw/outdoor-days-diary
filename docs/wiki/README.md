@@ -28,6 +28,20 @@ feature list see the [main README](../../README.md).
 - [Duplicates](Duplicates.md): find and merge what was logged twice
 - [Places and summits](Places-and-summits.md): suggestions while typing, places from tracks
 
+## The More tab
+
+**More** (*Mehr*) is sorted by what you come for:
+
+- **Bring in data** (*Daten holen*): Import, Garmin Connect (folds out), Duplicates
+- **Logbook** (*Logbuch*): Gear, Tour log, My crew
+- **Settings** (*Einstellungen*): view (Ski season tab on/off), language,
+  account (password), install as an app
+- **Data & info** (*Daten & Info*): CSV and JSON export, About
+
+Admins also get an **Admin** tab there (accounts, backups); **Sign out** sits at the top.
+
+![The More tab](images/more.webp)
+
 ## Running it
 
 - [HTTPS with Tailscale serve](Tailscale-serve.md): HTTPS and the app on the phone's home screen

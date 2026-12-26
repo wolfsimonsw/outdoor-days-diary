@@ -32,7 +32,7 @@ services:
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
       BACKUP_SKIP_CHOWN: ${BACKUP_SKIP_CHOWN:-false}
       # Garmin sync (Mehr → Garmin Connect): hours between automatic runs
-      GARMIN_SYNC_HOURS: ${GARMIN_SYNC_HOURS:-6}
+      GARMIN_SYNC_HOURS: ${GARMIN_SYNC_HOURS:-4}
     ports:
       - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-3010}:3000"
     volumes:

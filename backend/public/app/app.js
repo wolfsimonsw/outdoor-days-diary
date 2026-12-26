@@ -2319,7 +2319,8 @@ const GARMIN_ERRORS = {
 };
 
 /** The "Garmin Connect" card under Mehr: set up, status, sync now. */
-function mountGarmin(box) {
+/** The Garmin card's body; `onStatus(html)` gets a one-line state for the folded card's head. */
+function mountGarmin(box, onStatus = () => {}) {
   let poll = null;
   let wasRunning = false;
   const monthAgo = () => ymd(new Date(Date.now() - 30 * 86400000));
@@ -2332,6 +2333,10 @@ function mountGarmin(box) {
     if (!box.isConnected) return;
     if (wasRunning && !st.running) loadDays().catch(() => {});
     wasRunning = st.running;
+    onStatus(!st.configured ? t('Nicht verbunden – neue Aktivitäten automatisch aus Garmin Connect holen')
+      : st.running ? `<b>${t('Synchronisiert gerade …')}</b>`
+        : st.lastError ? `<span class="error-text">${esc((GARMIN_ERRORS[st.lastError] || GARMIN_ERRORS.internal)())}</span>`
+          : [t('Verbunden'), st.lastOkAt ? t('zuletzt {when}', { when: fmtWhen(st.lastOkAt) }) : '', st.enabled ? t('alle {n} Stunden', { n: st.intervalHours }) : t('automatisch aus')].filter(Boolean).join(' · '));
     if (!st.configured) {
       box.innerHTML = `<form class="form" id="gm-form">
           <label class="field full"><span>${t('Personal-API-Schlüssel')}</span><input name="apiKey" type="password" autocomplete="off" spellcheck="false" required></label>
@@ -3351,16 +3356,24 @@ function viewDuplicates(main) {
 /* ---------------- settings ---------------- */
 function viewSettings(main) {
   const isAdmin = App.user.role === 'admin';
+  // Grouped by what you come here for: getting data in, the logbook's tools,
+  // settings, then export and credits.
   main.innerHTML = `
     ${settingsHead('settings')}
     <div class="settings grid">
+      <h2 class="settings-group">${t('Daten holen')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, Strava-, Garmin- und Suunto-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
       </section>
-      <section class="card">
-        <div class="card-head"><div><h2>Garmin Connect</h2><div class="card-sub">${t('Neue Aktivitäten automatisch aus Garmin Connect holen')}</div></div></div>
+      <!-- always starts folded (the user's choice); its head shows the state -->
+      <details class="card fold" id="garmin-card">
+        <summary class="card-head"><div><h2>Garmin Connect</h2><div class="card-sub" id="garmin-sub">${t('Neue Aktivitäten automatisch aus Garmin Connect holen')}</div></div><div class="spacer"></div><span class="fold-chev" aria-hidden="true"></span></summary>
         <div id="garmin"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
+      </details>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Duplikate')}</h2><div class="card-sub">${t('Doppelt Eingetragenes finden und zusammenführen – z. B. selbst eingetragen und von Strava importiert')}</div></div><div class="spacer"></div><a class="btn" href="#/duplicates">${icon('list')}${t('Duplikate suchen')}</a></div>
       </section>
+      <h2 class="settings-group">${t('Logbuch')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Ausrüstung')}</h2><div class="card-sub">${(() => {
           const act = (App.gear || []).filter((g) => !g.retired);
@@ -3372,12 +3385,23 @@ function viewSettings(main) {
         <div class="card-head"><div><h2>${t('Tourenbuch')}</h2><div class="card-sub">${t('Alle Skitouren mit Gipfel, Exposition, Lawinenlage und Alarmzeichen')}</div></div><div class="spacer"></div><a class="btn" href="#/tourbook">${icon('peak')}${t('Tourenbuch öffnen')}</a></div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Duplikate')}</h2><div class="card-sub">${t('Doppelt Eingetragenes finden und zusammenführen – z. B. selbst eingetragen und von Strava importiert')}</div></div><div class="spacer"></div><a class="btn" href="#/duplicates">${icon('list')}${t('Duplikate suchen')}</a></div>
+        <div class="card-head"><div><h2>${t('Meine Crew')}</h2><div class="card-sub">${t('Familie & Freunde – im Formular mit einem Klick als Crew eintragen, in der Excel-Vorlage als Auswahlliste')}</div></div></div>
+        <div class="crewlist" id="crew-list"></div>
+        <form id="crew-form" class="crew-add"><input name="name" maxlength="60" placeholder="${t('Name, z. B. Anna')}" required><button class="btn" type="submit">${icon('plus')}${t('Hinzufügen')}</button></form>
+        <div class="suggest" id="crew-from-days" style="margin-top:10px"></div>
       </section>
+      <h2 class="settings-group">${t('Einstellungen')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>
         <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Skisaison“ zeigen')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Sprache / Language</h2><div class="card-sub">${t('Gilt für diesen Browser')}</div></div></div>
+        <div class="seg" id="lang-seg" role="group" aria-label="Sprache / Language">
+          <button type="button" data-lang="de" lang="de" class="${LANG === 'de' ? 'active' : ''}" aria-pressed="${LANG === 'de'}">Deutsch</button>
+          <button type="button" data-lang="en" lang="en" class="${LANG === 'en' ? 'active' : ''}" aria-pressed="${LANG === 'en'}">English</button>
+        </div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Konto')}</h2><div class="card-sub">${t('Angemeldet als <b>{user}</b>', { user: esc(App.user.username) })}${isAdmin ? ` · ${t('Admin')}` : ''}</div></div></div>
@@ -3388,25 +3412,13 @@ function viewSettings(main) {
         </form>
       </section>
       ${installCard()}
-      <section class="card">
-        <div class="card-head"><div><h2>Sprache / Language</h2><div class="card-sub">${t('Gilt für diesen Browser')}</div></div></div>
-        <div class="seg" id="lang-seg" role="group" aria-label="Sprache / Language">
-          <button type="button" data-lang="de" lang="de" class="${LANG === 'de' ? 'active' : ''}" aria-pressed="${LANG === 'de'}">Deutsch</button>
-          <button type="button" data-lang="en" lang="en" class="${LANG === 'en' ? 'active' : ''}" aria-pressed="${LANG === 'en'}">English</button>
-        </div>
-      </section>
+      <h2 class="settings-group">${t('Daten & Info')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Deine Daten')}</h2><div class="card-sub">${tn(App.days.length, '{n} Tag', '{n} Tage')} · ${tn(App.days.reduce((a, d) => a + d.activities.length, 0), '{n} Aktivität', '{n} Aktivitäten')} · ${tn(App.days.reduce((a, d) => a + d.activities.reduce((s, x) => s + x.tracks.length, 0), 0), '{n} Track', '{n} Tracks')}</div></div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" id="exp-csv">${icon('download')}${t('Tabelle (CSV für Excel)')}</button>
           <button class="btn" id="exp-json">${icon('download')}${t('Komplett-Export (JSON, mit Tracks)')}</button>
         </div>
-      </section>
-      <section class="card">
-        <div class="card-head"><div><h2>${t('Meine Crew')}</h2><div class="card-sub">${t('Familie & Freunde – im Formular mit einem Klick als Crew eintragen, in der Excel-Vorlage als Auswahlliste')}</div></div></div>
-        <div class="crewlist" id="crew-list"></div>
-        <form id="crew-form" class="crew-add"><input name="name" maxlength="60" placeholder="${t('Name, z. B. Anna')}" required><button class="btn" type="submit">${icon('plus')}${t('Hinzufügen')}</button></form>
-        <div class="suggest" id="crew-from-days" style="margin-top:10px"></div>
       </section>
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
         <p class="small muted" style="margin:0">${versionText()}. ${t('Karten: OpenTopoMap, basemap.at, Esri, OpenStreetMap, OpenSnowMap – die Kacheln lädt dein Browser direkt bei den Anbietern. Positionen aus Ortsnamen sind ungefähr.')}</p>
@@ -3474,7 +3486,7 @@ function viewSettings(main) {
       saveBlob(await res.blob(), `outdoor-days-diary-${ymd(new Date())}.json`);
     } catch (e) { toast(e.message, true); }
   });
-  mountGarmin(main.querySelector('#garmin'));
+  mountGarmin(main.querySelector('#garmin'), (html) => { const el = main.querySelector('#garmin-sub'); if (el) el.innerHTML = html; });
 }
 
 /* ---------------- admin (a tab of Mehr, admins only) ---------------- */

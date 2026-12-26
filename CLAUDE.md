@@ -267,7 +267,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   `startTimeGMT`, `distance`, `duration`, `elevationGain`) are not
   documented by Garmin: read defensively. Indoor (by typeKey) and tracks
   starting near an existing one are decided before downloading. Runs every
-  `GARMIN_SYNC_HOURS` (checked every 15 min), one user at a time, 500 ms
+  `GARMIN_SYNC_HOURS` (default 4, checked every 15 min), one user at a time, 500 ms
   between calls; 429/401 end the run with `last_error`. Tests use a local
   stand-in (`GARMIN_API_BASE`, `GARMIN_PAUSE_MS=0`). The key is never
   sent back to the browser (only its last 4 characters).
@@ -391,8 +391,15 @@ once a season.
   behind "+ n weitere"; a new activity follows the default gear of its
   type and date until a chip is tapped. Day view: links to the gear; bulk
   dialog: "Ausrüstung" add/remove; CSV: column "Ausrüstung".
-  Mehr has a "Garmin Connect" card (`mountGarmin`: set up with key and
-  start date, status, sync now, polls while running).
+  Mehr (`viewSettings`) is grouped under small headings: Daten holen
+  (Import, Garmin Connect, Duplikate), Logbuch (Ausrüstung, Tourenbuch,
+  Crew), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
+  Info (Export, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
+  the head is the summary) that always starts folded – the user's rule, never
+  remember it open; its head shows the state via `mountGarmin(box,
+  onStatus)` (set up with key and start date, status, sync now, polls while
+  running). The empty gear page has only its own "Neue Ausrüstung" button
+  (the head's appears once there is gear).
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
   highlight the Mehr tab). Admins get a second tab inside Mehr
   (`settingsHead`: Einstellungen | Admin → `#/admin`, `viewAdmin`:

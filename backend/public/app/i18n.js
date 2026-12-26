@@ -222,6 +222,15 @@ const EN = {
   'z. B. 62€': 'e.g. 62€',
   'für Sammel-Einträge wie „3 Days“': 'for combined entries like “3 Days”',
   'Bewertung': 'Rating',
+  // 1.1.3: Mehr in groups, Garmin Connect folds out
+  'Daten holen': 'Bring in data',
+  'Logbuch': 'Logbook',
+  'Daten & Info': 'Data & info',
+  'Nicht verbunden – neue Aktivitäten automatisch aus Garmin Connect holen': 'Not connected – fetch new activities from Garmin Connect automatically',
+  'Verbunden': 'Connected',
+  'zuletzt {when}': 'last {when}',
+  'alle {n} Stunden': 'every {n} hours',
+  'automatisch aus': 'automatic sync off',
   // 1.1.2: the header button adds one activity
   'Aktivität': 'Activity',
   'Aktivität eintragen': 'Log an activity',

@@ -47,7 +47,7 @@ The first visit asks you to **create the admin account**. Or pick
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
 | `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
-| `GARMIN_SYNC_HOURS` | `6` | how often the Garmin sync runs |
+| `GARMIN_SYNC_HOURS` | `4` | how often the Garmin sync runs |
 
 ## On the phone's home screen
 

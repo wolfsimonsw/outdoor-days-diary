@@ -166,7 +166,7 @@
 - **Garmin Connect sync.** With a key from Garmin's Personal API (Garmin
   Connect → Settings → Personal API Token; your own data only, read
   only), the app fetches new activities with their original FIT files
-  every few hours, or on "Sync now", with their names and descriptions.
+  every 4 hours, or on "Sync now", with their names and descriptions.
   Indoor sessions can be left out. The key is stored on the server.
 - **GPS tracks:** `.fit` (Garmin, Coros, Suunto, Wahoo …), `.gpx`, `.tcx`
   and `.igc` from a vario, also gzipped. The app works out ascent,
@@ -275,7 +275,7 @@ backups and restore; releases, image tags and rollback are in
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
 | `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
-| `GARMIN_SYNC_HOURS` | `6` | how often the Garmin sync runs |
+| `GARMIN_SYNC_HOURS` | `4` | how often the Garmin sync runs |
 
 All data lives in one volume: `app.db` (SQLite) plus the original track
 files.

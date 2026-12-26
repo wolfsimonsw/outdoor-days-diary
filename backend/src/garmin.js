@@ -8,7 +8,7 @@
 //   GET  {base}/activitylist-service/activities/search/activities
 //        ?start=&limit=&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD  -> [activity summary]
 //   GET  {base}/download-service/files/activity/{activityId}  -> ZIP with the original file
-// Pull only (no webhooks), so a sync runs every GARMIN_SYNC_HOURS (default 6)
+// Pull only (no webhooks), so a sync runs every GARMIN_SYNC_HOURS (default 4)
 // and on "Jetzt synchronisieren". Rate limits are not published: one call
 // at a time with a short pause, and a 429 ends the run until the next one.
 //
@@ -27,7 +27,7 @@ const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/toke
 const LIST_PATH = '/activitylist-service/activities/search/activities';
 const FILE_PATH = '/download-service/files/activity/';
 const PAGE = 100;
-const SYNC_HOURS = () => Math.max(1, Number(process.env.GARMIN_SYNC_HOURS) || 6);
+const SYNC_HOURS = () => Math.max(1, Number(process.env.GARMIN_SYNC_HOURS) || 4);
 const PAUSE_MS = () => (process.env.GARMIN_PAUSE_MS !== undefined ? Number(process.env.GARMIN_PAUSE_MS) : 500);
 const OVERLAP_DAYS = 3; // look back a little: activities synced to Garmin late
 

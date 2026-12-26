@@ -84,7 +84,7 @@ function viewGear(main) {
   const due = active.filter(gearServiceDue);
   main.innerHTML = `
     <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Ausrüstung')}</h1><div class="spacer"></div>
-      <button class="btn primary" id="gear-add">${icon('plus')}${t('Neue Ausrüstung')}</button></div>
+      ${list.length ? `<button class="btn primary" id="gear-add">${icon('plus')}${t('Neue Ausrüstung')}</button>` : ''}</div>
     ${list.length ? `<p class="muted small gear-summary">${tn(active.length, '{n} in Gebrauch', '{n} in Gebrauch')}${retired.length ? ` · ${tn(retired.length, '{n} ausgemustert', '{n} ausgemustert')}` : ''}${due.length ? ` · <b class="warn-text">${tn(due.length, '{n} Service fällig', '{n} Services fällig')}</b>` : ''}</p>
       <div class="gear-grid">${active.map(gearCardHtml).join('')}</div>
       ${retired.length ? `<details class="gear-retired"><summary>${t('Ausgemustert ({n})', { n: retired.length })}</summary><div class="gear-grid">${retired.map(gearCardHtml).join('')}</div></details>` : ''}`
@@ -92,7 +92,7 @@ function viewGear(main) {
       <p>${t('Leg deine Ski, Schuhe, Bikes oder Schirme an: Das Tagebuch zählt, wie viele Tage, Kilometer und Stunden sie schon mitgemacht haben, und sagt dir, wann der nächste Service fällig ist.')}</p>
       <p class="small">${t('Mit „Standard für“ bekommt jede neue Aktivität dieser Art die Ausrüstung automatisch – auch bei Garmin-Sync und Import. Ein Strava-Export bringt seine Ausrüstung selbst mit.')}</p>
       <button class="btn primary" id="gear-add-empty">${icon('plus')}${t('Neue Ausrüstung')}</button></div>`}`;
-  main.querySelector('#gear-add').addEventListener('click', () => openGearForm());
+  main.querySelector('#gear-add')?.addEventListener('click', () => openGearForm()); // the empty page has its own button only
   main.querySelector('#gear-add-empty')?.addEventListener('click', () => openGearForm());
   main.querySelectorAll('[data-gear-open]').forEach((c) => {
     const open = () => { location.hash = `#/gear/${c.dataset.gearOpen}`; };

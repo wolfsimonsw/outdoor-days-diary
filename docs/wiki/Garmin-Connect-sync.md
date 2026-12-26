@@ -8,12 +8,14 @@ FIT files, names and descriptions.
 1. In Garmin Connect: **Settings → Personal API Token**. Create a key. It is
    read-only and covers only your own data. Choose how long it is valid (30
    days to a year).
-2. In the app: **More → Garmin Connect**. Paste the key and choose from which
-   date activities should be fetched. Indoor sessions can be left out.
-3. **Sync now** (*Jetzt synchronisieren*) runs it at once. After that it runs every few hours
-   (`GARMIN_SYNC_HOURS`, default 6).
+2. In the app: **More → Garmin Connect** (under *Bring in data* / *Daten holen*).
+   The card is folded; its head shows the state ("Not connected", or when it
+   last synced and how often). Tap it to fold it out, paste the key and choose
+   from which date activities should be fetched. Indoor sessions can be left out.
+3. **Sync now** (*Jetzt synchronisieren*) runs it at once. After that it runs every 4 hours
+   (`GARMIN_SYNC_HOURS`, default 4).
 
-![More: the Import, Garmin Connect, Gear and Tour log cards](images/more.webp)
+![The Garmin Connect card, folded out](images/garmin-connect.webp)
 
 ## What it does
 
