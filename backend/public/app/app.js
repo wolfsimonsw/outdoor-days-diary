@@ -152,7 +152,7 @@ function wireRestore() {
 }
 
 async function loadDays() {
-  [App.days, App.crew] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => [])]);
+  [App.days, App.crew, App.gear] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => []), Api.get('/api/gear').catch(() => [])]);
 }
 
 /* ---------------- sport & period ---------------- */
@@ -245,13 +245,13 @@ function renderView(view) {
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -984,6 +984,7 @@ async function openDay(id) {
       a.weather ? `<span>${icon(weatherCategory(a.weather)?.key === 'sun' ? 'sun' : 'cloud')}${esc(a.weather)}</span>` : '',
       a.squad ? `<span>${icon('users')}${esc(a.squad)}</span>` : '',
       a.rating ? `<span class="stars" title="${esc(tn(a.rating, '{n} Stern', '{n} Sterne'))}">${'★'.repeat(a.rating)}${'☆'.repeat(5 - a.rating)}</span>` : '',
+      gearLinksHtml(a),
     ].filter(Boolean);
     const fields = [
       field(t('Bedingungen'), a.conditions),
@@ -1355,6 +1356,8 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     // where, with whom, how it was (per activity since 1.0.17)
     location: a.location ?? d.location ?? '', weather: a.weather ?? d.weather ?? '', squad: a.squad ?? d.squad ?? '',
     notes: a.notes ?? '', rating: a.rating ?? null,
+    // gear: an existing activity keeps its own; a new one starts with the default gear and follows type and date until tapped
+    gear: a.id ? [...(a.gear || [])] : null, gearTouched: !!a.id, gearAll: false,
     ...pinState(a.lat !== undefined || a.id ? a : d),
   }));
   const dateMode = d.date_precision === 'day' ? 'day' : d.date_precision === 'month' ? 'month' : 'none';
@@ -1444,6 +1447,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         <div class="field"><span>${t('Bewertung')}</span><div class="starpick">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${tn(n, '{n} Stern', '{n} Sterne')}">★</button>`).join('')}</div></div>
         <label class="field full"><span>${t('Crew')}</span><input data-k="squad" maxlength="300" value="${esc(a.squad)}" placeholder="${t('Namen, mit Komma getrennt')}">${saved.length || i ? '' : `<span class="hint">${t('Tipp: Familie & Freunde unter „Mehr → Meine Crew“ speichern, dann sind sie hier mit einem Klick drin.')}</span>`}
           <div class="suggest" data-crew-suggest></div></label>
+        <div class="field full"><span>${t('Ausrüstung')}</span><div class="gearpick" data-gearpick></div></div>
         <label class="field full"><span>${t('Notizen')}</span><textarea data-k="notes" maxlength="5000" placeholder="${t('Was war besonders?')}">${esc(a.notes)}</textarea></label>
         <div class="field full"><span>${t('Position auf der Karte')}</span>
           <div class="pinmap" data-pinmap></div>
@@ -1530,6 +1534,9 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
       ? `${a.pin.lat.toFixed(5)}, ${a.pin.lon.toFixed(5)}${a.src0 === 'track' && !a.touched ? ` · ${t('vom GPS-Track')}` : a.from ? ` · ${t('von „{name}“ (OpenStreetMap)', { name: a.from })}` : ''}`
       : a.src0 === 'approx' && !a.touched ? t('Ungefähre Position aus dem Ortsnamen – klick auf die Karte für den genauen Punkt') : t('Klick auf die Karte, um den Ort zu markieren');
     card.querySelector('[data-apply-wrap]').hidden = !(a.pin && a.touched && loc);
+    const date = form.dateMode.value === 'day' ? form.date_day.value : '';
+    if (!a.gearTouched) a.gear = gearDefaultsFor(a.sport, a.type, date);
+    card.querySelector('[data-gearpick]').innerHTML = gearPickHtml(a, date);
     pickers[i]?.refreshIcon();
   };
   form.dateMode.value = dateMode;
@@ -1543,6 +1550,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (other) box.textContent = t('Kommt zum Tag {date} dazu – mit {acts}.', { date: fmtDayDate(other, { long: false }), acts: other.activities.map(actLabel).join(', ') });
   };
   form.date_day.addEventListener('change', joinHint);
+  form.date_day.addEventListener('change', sync); // the default gear depends on the date
   form.date_day.addEventListener('input', joinHint);
   form.dateMode.addEventListener('change', joinHint);
   joinHint();
@@ -1609,6 +1617,16 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     const i = Number(card.dataset.i);
     const typeBtn = e.target.closest('[data-type]');
     if (typeBtn) { collect(); acts[i].type = typeBtn.dataset.type; drawActs(); return; }
+    const gearBtn = e.target.closest('[data-gear]');
+    if (gearBtn) {
+      const a = acts[i];
+      const id = Number(gearBtn.dataset.gear);
+      a.gearTouched = true;
+      a.gear = a.gear.includes(id) ? a.gear.filter((x) => x !== id) : [...a.gear, id];
+      syncCard(card);
+      return;
+    }
+    if (e.target.closest('[data-gear-all]')) { acts[i].gearAll = true; syncCard(card); return; }
     const star = e.target.closest('[data-star]');
     if (star) { const n = Number(star.dataset.star); acts[i].rating = acts[i].rating === n ? null : n; syncCard(card); return; }
     const crew = e.target.closest('[data-crew]');
@@ -1684,6 +1702,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         duration_s: duration ?? fromTimes,
         time_from: a.time_from || null, time_to: a.time_to || null,
         location: a.location, weather: a.weather, squad: a.squad, notes: a.notes, rating: a.rating,
+        gear: a.gear || [],
         ...pinBody(a),
       });
     }
@@ -2177,7 +2196,7 @@ function viewImport(main) {
         const res = await Api.post(`/api/import/strava/${r.token}`, { skip, map, remap, tz: new Date().getTimezoneOffset() });
         await loadDays();
         out.innerHTML = `<p class="ok" style="margin-top:14px">✓ ${tn(res.imported, '{n} Aktivität importiert', '{n} Aktivitäten importiert')} · ${tn(res.tracks, '{n} Track', '{n} Tracks')} · ${tn(res.daysCreated, '{n} neuer Tag', '{n} neue Tage')}${res.daysAdded ? ` · ${tn(res.daysAdded, '{n} bestehender Tag ergänzt', '{n} bestehende Tage ergänzt')}` : ''}${res.remapped ? ` · ${tn(res.remapped, '{n} Aktivität umgestellt', '{n} Aktivitäten umgestellt')}` : ''}</p>
-          ${res.alreadyImported || res.duplicates || res.skipped || res.noGps ? `<p class="small muted">${[res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : '', res.noGps ? tn(res.noGps, '{n} ohne GPS (z. B. Indoor) – ohne Track importiert', '{n} ohne GPS (z. B. Indoor) – ohne Track importiert') : ''].filter(Boolean).join(' · ')}</p>` : ''}
+          ${res.alreadyImported || res.duplicates || res.skipped || res.noGps || res.gearLinked ? `<p class="small muted">${[res.gearLinked ? tn(res.gearLinked, 'Ausrüstung bei {n} Aktivität eingetragen', 'Ausrüstung bei {n} Aktivitäten eingetragen') : '', res.alreadyImported ? t('{n} schon importiert', { n: res.alreadyImported }) : '', res.duplicates ? t('{n} Tracks gab es schon', { n: res.duplicates }) : '', res.skipped ? t('{n} abgewählt', { n: res.skipped }) : '', res.noGps ? tn(res.noGps, '{n} ohne GPS (z. B. Indoor) – ohne Track importiert', '{n} ohne GPS (z. B. Indoor) – ohne Track importiert') : ''].filter(Boolean).join(' · ')}</p>` : ''}
           ${res.errors.length ? `<div style="margin-top:8px"><b class="small">${tn(res.errors.length, '{n} Datei ließ sich nicht lesen (Aktivität ohne Track importiert):', '{n} Dateien ließen sich nicht lesen (Aktivitäten ohne Track importiert):')}</b><ul class="warnlist">${res.errors.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
           <a class="btn" href="#/overview">${icon('chart')}${t('Zur Übersicht')}</a>`;
         toast(t('Strava importiert'));
@@ -2780,6 +2799,8 @@ function dayBulkDialog(acts, done) {
       <label><span class="small muted">${t('Von')}</span><select data-from><option value="*">${t('Alle Aktivitäten ({n})', { n: acts.length })}</option>${[...present].sort((x, y) => y[1] - x[1]).map(([k, n]) => `<option value="${k}">${esc(typeName(k))} (${n})</option>`).join('')}</select></label>
       <label><span class="small muted">${t('Nach')}</span><select data-b="type"><option value="">${t('– wählen –')}</option>${SPORTS.map((sp) => `<optgroup label="${esc(sportLabel(sp.key))}">${sp.types.map((x) => `<option value="${sp.key}:${x.key}">${esc(typeLabel(sp.key, x.key))}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
       <small class="muted">${t('Felder, die es bei der neuen Art nicht gibt (z. B. Gipfel oder Lawinenlage), werden entfernt.')}</small>`]] : []),
+    ...((App.gear || []).length ? [['gear', t('Ausrüstung'), `<div class="seg gear-mode" role="group"><button type="button" data-g="add" class="active">${t('Hinzufügen')}</button><button type="button" data-g="remove">${t('Entfernen')}</button></div>
+      <select data-b="gear"><option value="">${t('– wählen –')}</option>${(App.gear || []).map((g) => `<option value="${g.id}">${esc(g.name)}${g.retired ? ` (${t('ausgemustert')})` : ''}</option>`).join('')}</select>`]] : []),
     ['notes', t('Notizen'), `<textarea data-b="notes" rows="3" maxlength="5000" placeholder="${clear}"></textarea>`],
   ];
   const ov = document.createElement('div');
@@ -2810,6 +2831,13 @@ function dayBulkDialog(acts, done) {
     r.querySelector('.bulk-editor').addEventListener('change', tick);
     on.addEventListener('change', sync);
   });
+  let gearMode = 'add';
+  ov.querySelectorAll('.gear-mode [data-g]').forEach((b) => b.addEventListener('click', () => {
+    gearMode = b.dataset.g;
+    ov.querySelectorAll('.gear-mode [data-g]').forEach((x) => x.classList.toggle('active', x === b));
+    ov.querySelector('[data-on="gear"]').checked = true;
+    sync();
+  }));
   let crewMode = 'add';
   ov.querySelectorAll('.crew-mode [data-m]').forEach((b) => b.addEventListener('click', () => {
     crewMode = b.dataset.m;
@@ -2828,13 +2856,16 @@ function dayBulkDialog(acts, done) {
       if (key === 'squad' && crewMode === 'add') {
         if (!value) { err.textContent = t('Wen soll ich zur Crew hinzufügen? Trag einen Namen ein.'); err.hidden = false; return; }
         body.addSquad = value;
+      } else if (key === 'gear') {
+        if (!value) { err.textContent = t('Wähle die Ausrüstung.'); err.hidden = false; return; }
+        body[gearMode === 'add' ? 'addGear' : 'removeGear'] = [Number(value)];
       } else if (key === 'type') {
         if (!value) { err.textContent = t('Wähle die neue Sportart / Art.'); err.hidden = false; return; }
         const from = r.querySelector('[data-from]').value;
         const [sp, ty] = value.split(':');
         // "von" narrows the selection for the type change only
         const targets = acts.filter((a) => from === '*' || `${a.sport}:${a.type}` === from).map((a) => a.id);
-        if (from !== '*' && (Object.keys(body.set).length || body.addSquad || ov.querySelectorAll('.bulk-row.on').length > 1)) { pendingRetype = { sport: sp, type: ty, activities: targets }; continue; }
+        if (from !== '*' && (Object.keys(body.set).length || body.addSquad || body.addGear || body.removeGear || ov.querySelectorAll('.bulk-row.on').length > 1)) { pendingRetype = { sport: sp, type: ty, activities: targets }; continue; }
         body.retype = { sport: sp, type: ty };
         if (from !== '*') body.activities = targets;
       }
@@ -3331,6 +3362,13 @@ function viewSettings(main) {
         <div id="garmin"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
       </section>
       <section class="card">
+        <div class="card-head"><div><h2>${t('Ausrüstung')}</h2><div class="card-sub">${(() => {
+          const act = (App.gear || []).filter((g) => !g.retired);
+          const due = act.filter(gearServiceDue).length;
+          return act.length ? `${tn(act.length, '{n} in Gebrauch', '{n} in Gebrauch')}${due ? ` · <b class="warn-text">${tn(due, '{n} Service fällig', '{n} Services fällig')}</b>` : ''}` : t('Ski, Schuhe, Bikes, Schirme: wie viel sie mitgemacht haben und wann der Service fällig ist');
+        })()}</div></div><div class="spacer"></div><a class="btn" href="#/gear">${icon('pack')}${t('Ausrüstung öffnen')}</a></div>
+      </section>
+      <section class="card">
         <div class="card-head"><div><h2>${t('Tourenbuch')}</h2><div class="card-sub">${t('Alle Skitouren mit Gipfel, Exposition, Lawinenlage und Alarmzeichen')}</div></div><div class="spacer"></div><a class="btn" href="#/tourbook">${icon('peak')}${t('Tourenbuch öffnen')}</a></div>
       </section>
       <section class="card">
@@ -3541,6 +3579,7 @@ function exportCsv() {
     [t('Datum'), (d) => d.date], [t('Jahr'), (d) => d.year], [t('Saison'), (d) => d.season],
     [t('Sportart'), (d, a) => sportLabel(a.sport)], [t('Art'), (d, a) => typeLabel(a.sport, a.type)],
     [t('Ort'), (d, a) => a.location], [t('Bedingungen'), (d, a) => a.conditions], [t('Wetter'), (d, a) => a.weather], [t('Crew'), (d, a) => a.squad],
+    [t('Ausrüstung'), (d, a) => gearNames(a)],
     [t('Höhenmeter'), (d, a) => a.vertical_m], [t('Distanz km'), (d, a) => (a.distance_m ? dec((a.distance_m / 1000).toFixed(1)) : '')],
     [t('Dauer'), (d, a) => fmtHm(a.duration_s)],
     [t('Start'), (d, a) => { const sp = actSpan({ ...a, date: d.date }); return sp && sp.fromKnown !== false ? hhmm(sp.start) : ''; }],

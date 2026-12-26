@@ -15,6 +15,7 @@ const express = require('express');
 const { db, DATA_DIR } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
+const gearStore = require('../gear');
 const { readStravaExport, mapStravaType } = require('../parsers/strava');
 const { saveTrack, linkTrack } = require('./tracks');
 const { fillDay } = require('../place-guess');
@@ -185,8 +186,19 @@ async function importActivities(req, res, { activities, readFile }, map) {
     // a big export takes minutes: let other requests through now and then
     if (++n % 25 === 0) await pause();
     const mapped = target(a);
+    // Strava's gear (by name; a new name becomes a gear item) is linked – also
+    // to activities imported before, and to a watch twin: it only adds links
+    const gearId = () => (a.gear ? gearStore.gearByName(userId, a.gear, mapped?.sport) : null);
+    const linkGear = (activityId) => {
+      const g = gearId();
+      if (g && !gearStore.gearOfActivity(activityId).includes(g)) { gearStore.addActivityGear(activityId, [g]); report.gearLinked = (report.gearLinked || 0) + 1; }
+    };
     if (done.has(`strava:${a.id}`)) {
       report.alreadyImported++;
+      if (a.gear) {
+        const ex = existingByExt.get(userId, `strava:${a.id}`);
+        if (ex) linkGear(ex.id);
+      }
       if (remap && mapped) {
         const ex = existingByExt.get(userId, `strava:${a.id}`);
         if (ex && (ex.sport !== mapped.sport || ex.type !== mapped.type)) {
@@ -237,6 +249,7 @@ async function importActivities(req, res, { activities, readFile }, map) {
         });
         report.merged = (report.merged || 0) + 1;
       }
+      if (ex) linkGear(ex.id);
       report.duplicates++;
       continue;
     }
@@ -265,7 +278,9 @@ async function importActivities(req, res, { activities, readFile }, map) {
           notes: note, // Strava's name and description belong to this activity
         });
         const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(dayId).p;
-        const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: `strava:${a.id}` });
+        const g = gearId();
+        const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: `strava:${a.id}` }, g ? [g] : undefined);
+        if (g) report.gearLinked = (report.gearLinked || 0) + 1;
         if (track) { linkTrack(track.id, actId); report.tracks++; } else store.pinDayToTrack(dayId);
       })();
       fillDay(userId, dayByDate.get(date)); // empty place and summits from the track

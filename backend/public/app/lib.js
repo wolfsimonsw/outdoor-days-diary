@@ -280,6 +280,8 @@ const byDateDesc = (a, b) => (dayOrder(a) < dayOrder(b) ? 1 : dayOrder(a) > dayO
 
 /* ---------------- icons (24px stroke icons) ---------------- */
 const ICON_PATHS = {
+  pack: '<path d="M9 5V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1"/><path d="M6 9a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M9 13h6v4H9z"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L3.5 17.5a2.1 2.1 0 0 0 3 3l5.9-5.9a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z"/>',
   mountain: '<path d="M3 20 9.5 8l4 7 2.5-4L21 20z"/><path d="m8 11 1.5 1.5L11 11"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',

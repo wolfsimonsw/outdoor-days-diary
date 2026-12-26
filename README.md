@@ -105,6 +105,17 @@
   (both tracks on one map, differing values highlighted), then merge with one click – tracks,
   missing numbers and notes are kept, and so is the Strava link, so a
   re-import doesn't bring the duplicate back.
+- **Gear tracker** (More → Gear): skis, boots, skins, bikes, running
+  shoes, gliders, harness, ropes … with what each has done – activities,
+  days, kilometres, vertical and hours, per year too – an optional
+  lifetime (e.g. 800 km for running shoes) and service interval (e.g. wax
+  every 10 days) with a bar that warns when it is due, and "Service done".
+  Pick the gear in an activity's form (the gear that fits the sport comes
+  first), several at once in the Days list, or set gear as the default for
+  a sport or type: new activities then get it on their own – Garmin sync
+  and imports too, but never gear that was retired or not yet bought on
+  that date. A new item can be added to your earlier activities in one go.
+  Strava's export brings its own gear (by name).
 - **Training, like Garmin and Strava do it:** a training load per
   activity (from heart rate where a track has it, else from duration,
   the sport's intensity and self-powered vertical), fitness, fatigue and
@@ -127,7 +138,9 @@
   Re-importing a newer export adds only what's new – nothing is
   overwritten. Name and description go to the activity's notes; when the
   same recording came from your watch already, they are added to that
-  activity instead. Photos are not imported.
+  activity instead. The gear picked on Strava is linked (a new name
+  becomes a gear item), also for activities imported before. Photos are
+  not imported.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.

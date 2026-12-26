@@ -52,6 +52,7 @@ const COLUMNS = {
   distance: /^(distance|distanz|strecke)$/,
   elevation: /^(elevation gain|höhenzunahme|höhenmeter|anstieg)$/,
   filename: /^(filename|dateiname)$/,
+  gear: /^(activity gear|aktivitätsausrüstung|ausrüstung der aktivität|ausrüstung für aktivität|ausrüstung)$/,
 };
 
 const MONTHS = {
@@ -117,7 +118,7 @@ function mapStravaType(type, name = '') {
  * activities.csv and the files asked for are read; call close() when done).
  * Returns { activities, readFile(path), close() }; each activity:
  * { id, start (UTC ISO), name, type, description, elapsed_s, moving_s,
- *   distance_m, elevation_m, file, mapped: { sport, type } | null }.
+ *   distance_m, elevation_m, gear (name or null), file, mapped: { sport, type } | null }.
  */
 function readStravaExport(input) {
   const zip = Buffer.isBuffer(input) ? readZip(input) : openZipFile(input);
@@ -142,7 +143,7 @@ function readActivities(zip) {
   };
   const col = {
     id: at('id'), date: at('date'), name: at('name'), type: at('type'), description: at('description'),
-    elapsed: at('elapsed', 'last'), moving: at('moving'), elevation: at('elevation'), filename: at('filename'),
+    elapsed: at('elapsed', 'last'), moving: at('moving'), elevation: at('elevation'), filename: at('filename'), gear: at('gear'),
   };
   // Distance: the second column is metres; a lone one is the display value in km.
   const distIdx = header.map((h, i) => (COLUMNS.distance.test(h) ? i : -1)).filter((i) => i >= 0);
@@ -170,6 +171,7 @@ function readActivities(zip) {
       moving_s: seconds(get(col.moving)),
       distance_m: distance === null ? null : Math.round(distance),
       elevation_m: num(get(col.elevation)),
+      gear: get(col.gear) || null, // the bike / shoes picked on Strava (by name)
       file: file && file !== '#error#' && zip.has(prefix + file) ? prefix + file : null,
       mapped: mapStravaType(type, name),
     });

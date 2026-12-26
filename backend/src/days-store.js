@@ -6,8 +6,10 @@ const { db, TRACK_DIR } = require('./db');
 const { seasonOf } = require('./season');
 const { lookupPlace } = require('./places');
 const SPORTS = require('../public/app/sports');
+const gearStore = require('./gear');
 
-class InputError extends Error {}
+// one error class for bad input, shared with gear.js (routes answer it with 400)
+const InputError = gearStore.GearInputError;
 
 const DAY_TEXT = { location: 200, squad: 300, weather: 200, notes: 5000 };
 // where, with whom, how it was: per activity (1.0.17); the day's columns of
@@ -245,10 +247,17 @@ function inheritDayFields(day, acts) {
   });
 }
 
-function insertActivity(userId, dayId, act) {
+/**
+ * New activity. `gear`: a list of gear ids to link, or left out for the
+ * user's default gear of that sport/type (so imports and the Garmin sync get
+ * it too).
+ */
+function insertActivity(userId, dayId, act, gear = undefined) {
   const id = db.prepare(
     `INSERT INTO activities (user_id, day_id, ${ACT_COLUMNS.join(', ')}) VALUES (?, ?, ${ACT_COLUMNS.map(() => '?').join(', ')})`,
   ).run(userId, dayId, ...actValues(act)).lastInsertRowid;
+  if (Array.isArray(gear)) gearStore.setActivityGear(userId, id, gear);
+  else gearStore.applyDefaultGear(id);
   syncDay(dayId);
   return id;
 }
@@ -290,7 +299,7 @@ function trackSummaryRow(t) {
 
 const activityRow = (a, tracks) => ({ ...a, details: JSON.parse(a.details || '{}'), tracks });
 
-function assemble(days, activities, tracks) {
+function assemble(days, activities, tracks, gearBy = new Map()) {
   const tracksBy = new Map();
   for (const t of tracks) {
     if (!tracksBy.has(t.activity_id)) tracksBy.set(t.activity_id, []);
@@ -299,7 +308,7 @@ function assemble(days, activities, tracks) {
   const actsBy = new Map();
   for (const a of activities) {
     if (!actsBy.has(a.day_id)) actsBy.set(a.day_id, []);
-    actsBy.get(a.day_id).push(activityRow(a, tracksBy.get(a.id) || []));
+    actsBy.get(a.day_id).push({ ...activityRow(a, tracksBy.get(a.id) || []), gear: gearBy.get(a.id) || [] });
   }
   return days.map((d) => ({ ...d, activities: actsBy.get(d.id) || [] }));
 }
@@ -309,14 +318,14 @@ const TRACK_COLS = 'id, activity_id, day_id, filename, format, summary, bbox, st
 function dayWithActivities(day) {
   const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(day.id);
   const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE day_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(day.id);
-  return assemble([day], acts, tracks)[0];
+  return assemble([day], acts, tracks, new Map(acts.map((a) => [a.id, gearStore.gearOfActivity(a.id)])))[0];
 }
 
 function listDays(userId) {
   const days = db.prepare('SELECT * FROM days WHERE user_id = ?').all(userId);
   const acts = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY day_id, position, id').all(userId);
   const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(userId);
-  return assemble(days, acts, tracks);
+  return assemble(days, acts, tracks, gearStore.gearByActivity(userId));
 }
 
 function trackFile(track) {
@@ -430,6 +439,7 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   if (!empty(drop.notes) && drop.notes !== out.notes) out.notes = empty(out.notes) ? drop.notes : `${out.notes}\n\n${drop.notes}`.slice(0, 5000);
   if (empty(out.lat) && !empty(drop.lat)) Object.assign(out, { lat: drop.lat, lon: drop.lon, coord_source: drop.coord_source });
   const ext = empty(out.external_id) ? drop.external_id : out.external_id;
+  gearStore.addActivityGear(keep.id, gearStore.gearOfActivity(drop.id));
   db.prepare('DELETE FROM activities WHERE id = ?').run(drop.id); // frees its external_id
   updateActivity(keep.id, { ...out, external_id: ext });
   touchDay(keep.day_id);
@@ -504,6 +514,7 @@ const saveActivity = db.transaction((userId, body, actId = null) => {
     db.prepare('UPDATE days SET day_count = ? WHERE id = ?').run(intOrNull(b.day_count, 1, 60) || 1, target.id);
   }
   const nextPos = () => db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(target.id).p;
+  const gear = b.activity && Array.isArray(b.activity.gear) ? gearStore.ownGearIds(userId, b.activity.gear) : undefined;
   let activityId;
   if (existing) {
     activityId = existing.id;
@@ -521,8 +532,9 @@ const saveActivity = db.transaction((userId, body, actId = null) => {
       }
     }
     updateActivity(existing.id, act);
+    if (gear) gearStore.setActivityGear(userId, existing.id, gear);
   } else {
-    activityId = insertActivity(userId, target.id, { ...normalizeActivity(b.activity || {}), position: nextPos() });
+    activityId = insertActivity(userId, target.id, { ...normalizeActivity(b.activity || {}), position: nextPos() }, gear);
   }
   pinDayToTrack(target.id);
   touchDay(target.id);
@@ -536,11 +548,14 @@ const BULK_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes', 'conditi
  * the ticked fields (location, weather, squad, rating, notes, conditions;
  * '' clears); `addSquad` adds names to each crew (no doubles, any case);
  * `retype` { sport, type } switches them to another sport/type (details the
- * new type lacks are dropped, as in the day form). One transaction: one bad
+ * new type lacks are dropped, as in the day form); `addGear` / `removeGear`
+ * link or unlink gear ids. One transaction: one bad
  * id changes nothing. Answers the number of activities.
  */
 const bulkEditActivities = db.transaction((userId, body) => {
   const { activities, set = {}, addSquad, retype } = body || {};
+  const addGear = body?.addGear == null ? [] : gearStore.ownGearIds(userId, body.addGear);
+  const removeGear = body?.removeGear == null ? [] : gearStore.ownGearIds(userId, body.removeGear);
   if (!Array.isArray(activities) || !activities.length || activities.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
   if (!set || typeof set !== 'object' || Array.isArray(set)) throw new InputError('set must be an object');
   const bad = Object.keys(set).find((k) => !BULK_FIELDS.includes(k));
@@ -548,7 +563,7 @@ const bulkEditActivities = db.transaction((userId, body) => {
   const add = text(addSquad, 300);
   if (add && has(set, 'squad')) throw new InputError('Either set or add the crew');
   if (retype && (typeof retype !== 'object' || !retype.sport || !retype.type)) throw new InputError('retype needs sport and type');
-  if (!Object.keys(set).length && !add && !retype) throw new InputError('Nothing to change');
+  if (!Object.keys(set).length && !add && !retype && !addGear.length && !removeGear.length) throw new InputError('Nothing to change');
   const ids = [...new Set(activities.map(Number))];
   for (const id of ids) {
     const a = getActivity(userId, id);
@@ -562,7 +577,9 @@ const bulkEditActivities = db.transaction((userId, body) => {
       patch.squad = names.join(', ');
     }
     if (retype) Object.assign(patch, { sport: String(retype.sport), type: String(retype.type) });
-    updateActivity(a.id, normalizeActivity(patch, a));
+    if (Object.keys(patch).length) updateActivity(a.id, normalizeActivity(patch, a));
+    gearStore.removeActivityGear(a.id, removeGear);
+    gearStore.addActivityGear(a.id, addGear);
     touchDay(a.day_id);
   }
   return ids.length;

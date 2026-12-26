@@ -183,6 +183,42 @@ const SCHEMA = `
     outcome TEXT NOT NULL,
     PRIMARY KEY (user_id, activity_id)
   );
+
+  -- Gear tracker (1.1): the user's skis, boots, bikes, shoes, gliders …
+  -- (kind from public/app/gear-kinds.js). Usage is never stored: it is
+  -- counted from the activities linked in activity_gear. start_* = use
+  -- before the log (a second-hand bike's km). life_* = expected lifetime,
+  -- service_* = service interval, counted from serviced_at. defaults =
+  -- JSON list of "sport" / "sport:type": new activities of those types get
+  -- this gear (form, imports, Garmin sync) unless the item is retired or
+  -- bought after the activity's date.
+  CREATE TABLE IF NOT EXISTS gear (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'other',
+    brand TEXT,
+    notes TEXT,
+    bought TEXT,
+    retired TEXT,
+    start_km REAL,
+    start_days INTEGER,
+    start_hours REAL,
+    life_value REAL,
+    life_unit TEXT,
+    service_value REAL,
+    service_unit TEXT,
+    serviced_at TEXT,
+    defaults TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS gear_user ON gear(user_id);
+  CREATE TABLE IF NOT EXISTS activity_gear (
+    activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+    gear_id INTEGER NOT NULL REFERENCES gear(id) ON DELETE CASCADE,
+    PRIMARY KEY (activity_id, gear_id)
+  );
+  CREATE INDEX IF NOT EXISTS activity_gear_gear ON activity_gear(gear_id);
 `;
 
 /**

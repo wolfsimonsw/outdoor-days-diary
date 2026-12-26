@@ -2,16 +2,16 @@
    - App files (/app, /vendor, /brand): network first, the last copy when
      offline – there is no build step, so a cached copy must never win
      over a new version.
-   - GET /api/days, /api/training, /api/crew, /health: network first, the
+   - GET /api/days, /api/training, /api/crew, /api/gear, /health: network first, the
      last answer when offline (read-only). Cleared on logout (message
      'logout' from the page). Everything else goes straight to the network.
    - Map tiles are not cached (they belong to the providers). */
 const SHELL = 'odd-shell-v1';
 const DATA = 'odd-data-v1';
 const PRECACHE = ['/app/', '/app/app.css', '/app/sports.js', '/app/i18n.js', '/app/lib.js', '/app/charts.js', '/app/maps.js',
-  '/app/training.js', '/app/app.js', '/app/ftt-resorts.js', '/app/manifest.webmanifest', '/brand/icon.svg', '/brand/favicon.svg',
+  '/app/training.js', '/app/gear.js', '/app/app.js', '/app/ftt-resorts.js', '/app/gear-kinds.js', '/app/manifest.webmanifest', '/brand/icon.svg', '/brand/favicon.svg',
   '/brand/icon-192.png', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css'];
-const DATA_PATHS = [/^\/api\/auth\/me$/, /^\/api\/days$/, /^\/api\/training$/, /^\/api\/crew$/, /^\/health$/];
+const DATA_PATHS = [/^\/api\/auth\/me$/, /^\/api\/days$/, /^\/api\/training$/, /^\/api\/crew$/, /^\/api\/gear$/, /^\/health$/];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));

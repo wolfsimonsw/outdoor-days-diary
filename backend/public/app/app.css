@@ -876,3 +876,63 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
   .crewchip { padding-top: 2px; padding-bottom: 2px; }
   .crewchip button { padding: 9px; margin: -4px -2px; }
 }
+
+/* ---- gear tracker (1.1, gear.js) ---- */
+.warn-text { color: var(--warn); font-weight: 650; }
+.gear-summary { margin: -4px 4px 14px; }
+.gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.gear-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 14px; padding: 14px; cursor: pointer; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.gear-card:hover, .gear-card:focus-visible { border-color: color-mix(in srgb, var(--c) 60%, var(--border)); border-left-color: var(--c); outline: none; }
+.gear-card.retired { opacity: .72; }
+.gear-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gear-ico { width: 36px; height: 36px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.gear-ico svg { width: 20px; height: 20px; }
+.gear-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gear-name b { overflow-wrap: anywhere; }
+.gear-nums { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.gear-nums b { color: var(--text); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.gear-meter { --mc: var(--accent); } /* the sport colour can be red: a normal bar must not look like a warning */
+.gear-meter.warn { --mc: var(--warn); }
+.gear-meter.danger { --mc: var(--danger, #e5484d); }
+.gear-meter .goal-track { margin-top: 4px; height: 8px; }
+.gear-meter .goal-track i { background: var(--mc); }
+.gear-meter-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+.gear-meter-head span:first-child { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.gear-meter-head svg { width: 14px; height: 14px; }
+.gear-meter-head b { color: var(--text); }
+.gear-meter-note { font-size: 12px; color: var(--text-3); margin-top: 3px; }
+.gear-meter.warn .gear-meter-note, .gear-meter.danger .gear-meter-note { color: var(--mc); font-weight: 600; }
+.gear-detail .gear-meter + .gear-meter { margin-top: 14px; }
+.gear-foot { margin-top: auto; }
+.gear-retired { margin-top: 18px; }
+.gear-retired summary { cursor: pointer; color: var(--text-2); font-weight: 600; margin-bottom: 10px; }
+.gear-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.gear-title svg { width: 24px; height: 24px; color: var(--c); flex: none; }
+.gear-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.gear-detail { margin-bottom: 16px; }
+.gear-table { overflow-x: auto; }
+.gear-acts .daylist { margin-top: 4px; }
+.gear-pair { display: flex; gap: 8px; }
+.gear-pair input { flex: 1 1 0; min-width: 0; }
+.gear-pair select { flex: 1 1 0; min-width: 0; }
+.gear-triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gear-triple label { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gear-triple input { min-width: 0; width: 100%; }
+.gear-triple small { color: var(--text-2); flex: none; }
+.gear-def-sport { border-left: 3px solid var(--c); padding: 2px 0 2px 10px; margin-bottom: 8px; }
+.gear-def-types { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.gear-def { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.gear-def.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.gear-def input { margin: 0; width: auto; min-width: 0; height: auto; min-height: 0; padding: 0; flex: none; }
+.gear-def { white-space: nowrap; font-weight: 500; color: var(--text); }
+.gear-form-del { margin-top: 6px; }
+.gearpick { display: flex; flex-wrap: wrap; gap: 6px; }
+.gearchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-2); border-radius: 999px; padding: 5px 12px 5px 9px; font: inherit; font-size: 13px; cursor: pointer; max-width: 100%; }
+.gearchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gearchip svg { width: 15px; height: 15px; flex: none; color: var(--c); }
+.gearchip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); font-weight: 600; }
+.gearchip.more { border-style: dashed; }
+.gear-link { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.gear-link svg { color: var(--c); }
+.bulk-editor .gear-mode { margin-bottom: 6px; }
+@media (pointer: coarse) { .gearchip { padding: 8px 14px 8px 11px; } .gear-def { padding: 6px 12px 6px 8px; } }

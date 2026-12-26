@@ -3,7 +3,8 @@
 //   GET    /api/days/:id
 //   POST   /api/days          { date …, activities: [{ sport, type, conditions, vertical_m,
 //                              distance_m, duration_s, time_from, time_to, location, squad,
-//                              weather, rating, notes, lat, lon, details }], applyPinToSameLocation }
+//                              weather, rating, notes, lat, lon, details, gear: [gear ids] }],
+//                              applyPinToSameLocation } (no gear list = the default gear)
 //                              (place … at day level still work: they go to activities without)
 //   PUT    /api/days/:id      same; activities given = the day's new list: an entry with the id
 //                              of an existing activity updates it, one without id is added,
@@ -17,7 +18,8 @@
 //                                         same detail values on many activities ('' clears)
 //   POST   /api/days/bulk-edit           { activities: [ids], set: { location, weather, squad,
 //                                         rating, notes, conditions }, addSquad, retype: { sport,
-//                                         type } } (Tage → "Mehrere bearbeiten")
+//                                         type }, addGear: [ids], removeGear: [ids] }
+//                                         (Tage → "Mehrere bearbeiten")
 //   POST   /api/days/bulk-delete         { activities: [ids] } – with tracks; emptied days go too
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one

@@ -28,6 +28,8 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
                               herunterladen" = streamArchive(), POST /api/backups/now/
                               download-ticket → GET /now/download, works without BACKUP_DIR
 backend/src/routes/crew.js    the user's saved crew (family/friends)
+backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
+                              default gear; routes/gear.js (GET/POST/PUT/DELETE /api/gear)
 backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26"
 backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no dependency)
 backend/src/parsers/excel-import.js  the Excel ski log workbook -> days (one ski activity each)
@@ -65,6 +67,10 @@ backend/public/app/sw.js      service worker + manifest.webmanifest: installable
                               network first for app files and the read-only API GETs (offline
                               copy, cleared on logout); icons in public/brand (PNG rendered
                               from branding/*.svg)
+backend/public/app/gear-kinds.js  kinds of gear (label, icon, sports, usual unit): one list
+                              for the browser and the server's validation
+backend/public/app/gear.js    the #/gear page (list, item, add/edit), the form's gear picker,
+                              helpers for day view, bulk edit and CSV; loaded before app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
                               and the template dropdown (require on the server)
 backend/public/vendor/leaflet Leaflet 1.9.4, vendored unmodified (BSD-2, LICENSE.txt)
@@ -143,6 +149,25 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   synced activities share a day), else a new day; undated / month-only
   entries never join others; a new date moves the activity (tracks along),
   a day left empty goes.
+- `gear` (1.1, per user: name, kind from gear-kinds.js, brand, bought,
+  retired, `start_*` = use before the log, `life_*` / `service_*` = value +
+  unit km|hm|days|h|activities, `serviced_at`, `defaults` = JSON list of
+  "sport" / "sport:type") and `activity_gear` (activity_id, gear_id; both
+  ON DELETE CASCADE: deleting an activity or an item drops the links only).
+  Usage is counted on every GET /api/gear (`listGear`: activities, days
+  weighted by day_count, km, hm, h, first/last; `since_service` counts only
+  exact dates from `serviced_at` on). Activities carry `gear: [ids]` in
+  every day answer. `insertActivity(userId, dayId, row, gear)`: a list
+  links exactly that gear; left out, the default gear is linked
+  (`applyDefaultGear`: listed for the sport or type, not retired by the
+  date, not bought after it) – that is how imports and the Garmin sync get
+  it. `saveActivity` takes `activity.gear` (always sent by the form; an
+  edit without it keeps the links); bulk edit `addGear` / `removeGear`;
+  `mergeActivities` keeps both sides' gear. Strava: the "Activity Gear"
+  column (name) → `gearByName` (any case; a new name becomes an item, kind
+  guessed from the sport), linked to new activities, earlier imports and a
+  watch twin (links are only added). Bad input throws the one
+  `InputError` (= `GearInputError`, shared by days-store.js and gear.js).
 - `training_profile` (one row per user: birth year, sex, max/rest/threshold
   heart rate, weekly load target – all optional, missing ones come from the
   tracks or the age) and `training_goals` (metric, period, target, optional
@@ -336,6 +361,19 @@ once a season.
   (`multiPick`; `placeMultipick` keeps an open list inside the visual
   viewport – opens upwards or scrolls – and closes the on-screen keyboard),
   `showIf` fields are hidden unless the other field matches.
+  Ausrüstung (`#/gear`, `viewGear` in gear.js, highlights Mehr; `#/gear/<id>`
+  = one item: tiles, lifetime/service bars – normal ones in --accent, amber
+  from 85 %, red when due, never the sport colour (running is red) –
+  "Service erledigt", details, per year, its activities via
+  `dayGroupsHtml`). Add/edit is a drawer (`openGearForm`): "Standard für"
+  as chips per sport ("– alle" replaces the single types); a new item of a
+  kind not owned yet starts with the kind's sports as defaults; "Auch … bisherige
+  Aktivitäten zuordnen" links matching earlier activities (from the
+  purchase date) via bulk edit. The activity form's "Ausrüstung" chips
+  (`gearPickHtml`): gear in use on the date that fits the sport, the rest
+  behind "+ n weitere"; a new activity follows the default gear of its
+  type and date until a chip is tapped. Day view: links to the gear; bulk
+  dialog: "Ausrüstung" add/remove; CSV: column "Ausrüstung".
   Mehr has a "Garmin Connect" card (`mountGarmin`: set up with key and
   start date, status, sync now, polls while running).
   Import and Duplikate are pages of Mehr (`#/import`, `#/duplicates`,
