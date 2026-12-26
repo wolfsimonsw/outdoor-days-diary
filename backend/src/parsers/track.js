@@ -92,6 +92,7 @@ function probeTrack(originalName, original) {
     format,
     label: [s.sport, s.subSport].filter(Boolean).join(' / ') || null,
     name: parsed.name || null,
+    desc: parsed.desc || null,
     start: start ? new Date(start).toISOString() : null,
     elapsed_s: s.elapsed ? Math.round(s.elapsed) : (first !== null && last !== null ? Math.round((last - first) / 1000) : null),
     moving_s: s.timer ? Math.round(s.timer) : null,
@@ -211,7 +212,9 @@ function processTrack(originalName, original, hint = '') {
 
   const summary = {
     format,
-    name: parsed.name || null,
+    name: parsed.name || null, // GPX <name>: the activity's title (goes to its notes)
+    desc: parsed.desc || null, // GPX <desc> / TCX <Notes>
+    site: parsed.site || null, // IGC launch site: a place
     sport: [s.sport, s.subSport].filter(Boolean).join(' / ') || null,
     start_time: t0 ? new Date(t0).toISOString() : (s.start ? new Date(s.start).toISOString() : null),
     // the recording's own start (FIT session); the first point may come minutes

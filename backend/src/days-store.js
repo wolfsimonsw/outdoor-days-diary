@@ -541,6 +541,20 @@ const saveActivity = db.transaction((userId, body, actId = null) => {
   return { dayId: target.id, activityId };
 });
 
+/** A recording's title and description as notes text ('' when it has neither). */
+function trackNote(name, description) {
+  return [name, description].map((x) => (x == null ? '' : String(x).trim())).filter(Boolean)
+    .filter((x, i, a) => a.indexOf(x) === i).join('\n').slice(0, 5000);
+}
+
+/** Adds a recording's title/description to an activity's notes, once. */
+function appendNote(activityId, note) {
+  if (!note) return;
+  const a = db.prepare('SELECT notes FROM activities WHERE id = ?').get(activityId);
+  if (!a || (a.notes || '').includes(note)) return;
+  db.prepare('UPDATE activities SET notes = ? WHERE id = ?').run([a.notes, note].filter(Boolean).join('\n\n').slice(0, 5000), activityId);
+}
+
 const BULK_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes', 'conditions'];
 
 /**
@@ -616,5 +630,5 @@ module.exports = {
   mergeDays, mergeActivities, bulkSetDetails, saveActivity, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
-  fillActivityFromTracks,
+  fillActivityFromTracks, trackNote, appendNote,
 };

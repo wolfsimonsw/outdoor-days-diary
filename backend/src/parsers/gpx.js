@@ -22,6 +22,9 @@ function parseGpx(buf) {
   const trk = /<trk\b[\s\S]*?<\/trk>/.exec(xml);
   const name = trk ? tag(trk[0].replace(/<trkseg[\s\S]*$/, ''), 'name') : tag(xml.replace(/<trk[\s\S]*$/, ''), 'name');
   const typ = trk ? tag(trk[0].replace(/<trkseg[\s\S]*$/, ''), 'type') : null;
+  // the track's description, else the file's (<metadata>; never a waypoint's)
+  const meta = /<metadata\b[\s\S]*?<\/metadata>/.exec(xml);
+  const desc = (trk && tag(trk[0].replace(/<trkseg[\s\S]*$/, ''), 'desc')) || (meta && tag(meta[0], 'desc')) || null;
 
   // Prefer the recorded track; fall back to a planned route.
   const which = /<trkpt\b/.test(xml) ? "trkpt" : "rtept";
@@ -45,7 +48,7 @@ function parseGpx(buf) {
       dist: null, speed: null, temp: null,
     });
   }
-  return { points, summary: { sport: typ || null }, name };
+  return { points, summary: { sport: typ || null }, name, desc };
 }
 
 module.exports = { parseGpx };

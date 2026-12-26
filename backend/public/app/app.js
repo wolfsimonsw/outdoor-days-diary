@@ -2255,7 +2255,7 @@ function viewImport(main) {
 
   function renderTrackItem(item, { track: tr, matches, duplicateOfDay }) {
     const date = tr.local_date ? parseYMD(tr.local_date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : t('ohne Datum');
-    const guess = nearestPlace(tr.summit_lat ?? tr.start_lat, tr.summit_lon ?? tr.start_lon) || nearestPlace(tr.start_lat, tr.start_lon) || tr.name || '';
+    const guess = nearestPlace(tr.summit_lat ?? tr.start_lat, tr.summit_lon ?? tr.start_lon) || nearestPlace(tr.start_lat, tr.start_lon) || tr.site || ''; // an IGC launch site, never a GPX title
     const suggested = { sport: tr.suggested_sport || 'ski', type: tr.suggested_type };
     // the best guess: an activity of the same sport and type without a track, else of the same sport
     const actsOf = matches.flatMap((m) => m.activities.map((a) => ({ ...a, day: m })));

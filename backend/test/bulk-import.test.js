@@ -145,7 +145,7 @@ test('ZIP64 archives and streamed extraction', async () => {
 test('Garmin summaries', () => {
   const s = readGarminSummaries(summaries);
   assert.strictEqual(s.length, 2);
-  assert.deepStrictEqual(s[1], { id: '9002', name: 'Kraft', type: 'strength_training', gmt: Date.parse('2026-01-12T17:00:00Z'), local: Date.parse('2026-01-12T18:00:00Z') });
+  assert.deepStrictEqual(s[1], { id: '9002', name: 'Kraft', description: null, type: 'strength_training', gmt: Date.parse('2026-01-12T17:00:00Z'), local: Date.parse('2026-01-12T18:00:00Z') });
   assert.deepStrictEqual(readGarminSummaries('not json'), []);
 });
 

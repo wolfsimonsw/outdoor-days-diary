@@ -190,6 +190,7 @@ async function runImport(req, res) {
         mapped: choice === 'auto' ? null : choice,
         hint: [it.garmin?.type, it.garmin?.name].filter(Boolean).join(' '),
         name: it.garmin?.name || null,
+        description: it.garmin?.description || null,
         date: it.garmin?.date || null,
         source: it.garmin ? 'garmin' : (MANUFACTURER_SOURCE[it.probe.manufacturer] || 'track'),
       });

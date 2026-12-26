@@ -36,7 +36,10 @@ function parseTcx(buf) {
       speed: null, temp: null,
     });
   }
-  return { points, summary: { sport: sport && sport !== 'Other' ? sport.toLowerCase() : null }, name: null };
+  // the activity's own notes (Garmin Connect writes the description there)
+  const raw = tag(xml.replace(/<Lap\b[\s\S]*<\/Lap>/, ''), 'Notes');
+  const notes = raw ? raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').trim() || null : null;
+  return { points, summary: { sport: sport && sport !== 'Other' ? sport.toLowerCase() : null }, name: null, desc: notes };
 }
 
 module.exports = { parseTcx };

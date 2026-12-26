@@ -43,7 +43,8 @@ function parseIgc(buf) {
       ele, hr: null, dist: null, speed: null, temp: null,
     });
   }
-  return { points, summary: { sport: 'paragliding', glider }, name: site };
+  // the launch site is a place, not a title (the new day's place)
+  return { points, summary: { sport: 'paragliding', glider }, name: null, site };
 }
 
 module.exports = { parseIgc };

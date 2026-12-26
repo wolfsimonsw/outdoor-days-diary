@@ -53,6 +53,7 @@ function readGarminSummaries(text) {
       out.push({
         id: String(v.activityId).replace(/\.0+$/, ''),
         name: typeof v.name === 'string' ? v.name : (typeof v.activityName === 'string' ? v.activityName : null),
+        description: typeof v.description === 'string' && v.description.trim() ? v.description : null,
         type: typeof v.activityType === 'string' ? v.activityType : (v.activityType?.typeKey || null),
         gmt,
         local: Number.isFinite(local) ? local : null,
@@ -169,7 +170,7 @@ async function scanUploads(dir, uploads, { onProgress = () => {} } = {}) {
         if (Math.abs(s.gmt - t) <= TWIN_MS && (!best || Math.abs(s.gmt - t) < Math.abs(best.gmt - t))) best = s;
       }
       if (!best) continue;
-      it.garmin = { id: best.id, name: best.name, type: best.type, date: best.local != null ? new Date(best.local).toISOString().slice(0, 10) : null };
+      it.garmin = { id: best.id, name: best.name, description: best.description, type: best.type, date: best.local != null ? new Date(best.local).toISOString().slice(0, 10) : null };
     }
   }
   kept.sort((a, b) => String(a.probe.start).localeCompare(String(b.probe.start)));

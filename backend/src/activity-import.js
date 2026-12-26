@@ -68,7 +68,8 @@ function createImporter(userId, { tz = 0 } = {}) {
    *                          device's own sport (suggestSport)
    *   skipIndoor             leave out activities that end up as an indoor sport
    *   hint                   extra label for the sport guess (Garmin's type, a name)
-   *   name, description      go into the day's notes
+   *   name, description      go into the activity's notes (else the file's own
+   *                          GPX name/desc or TCX notes)
    *   date                   the local date if known (Garmin's startTimeLocal)
    *   source                 days.source for a new day
    *   probe                  probeTrack() result, for files without GPS
@@ -138,7 +139,9 @@ function createImporter(userId, { tz = 0 } = {}) {
     try {
       db.transaction(() => {
         dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
-        const note = [o.name, o.description].filter(Boolean).join('\n');
+        // the title and description: given (Strava, Garmin), else the file's own (GPX name/desc, TCX notes)
+        const own = track || o.probe || {};
+        const note = store.trackNote(o.name || own.name, o.description || own.desc);
         if (!dayId) {
           const day = store.normalizeDay({ date });
           day.source = o.source || 'track';

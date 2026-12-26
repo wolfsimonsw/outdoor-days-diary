@@ -90,24 +90,28 @@ router.post('/:id/attach', express.json(), (req, res) => {
   const summary = JSON.parse(t.summary);
   const b = req.body || {};
   let activityId;
+  // the file's title and description (GPX name/desc, TCX notes) go to the activity's notes
+  const note = store.trackNote(summary.name, summary.desc);
   if (b.activityId) {
     const a = store.getActivity(req.user.id, b.activityId);
     if (!a) return res.status(404).json({ error: 'Activity not found' });
     activityId = a.id;
+    store.appendNote(a.id, note);
     // An undated or month-only day gets the track's exact date.
     const day = store.getDay(req.user.id, a.day_id);
     if (day.date_precision !== 'day' && summary.local_date) store.updateDay(day.id, store.normalizeDay({ date: summary.local_date }, day));
   } else if (b.dayId) {
     const day = store.getDay(req.user.id, b.dayId);
     if (!day) return res.status(404).json({ error: 'Day not found' });
-    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, ...(b.activity || {}) });
+    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, notes: note, ...(b.activity || {}) });
     const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(day.id).p;
     activityId = store.insertActivity(req.user.id, day.id, { ...act, position: pos });
     if (day.date_precision !== 'day' && summary.local_date) store.updateDay(day.id, store.normalizeDay({ date: summary.local_date }, day));
   } else {
-    const day = store.normalizeDay({ date: summary.local_date, location: summary.name || '', ...(b.day || {}) });
+    // only an IGC launch site names the place; a GPX name ("Morning Ride") is a title, not a place
+    const day = store.normalizeDay({ date: summary.local_date, location: summary.site || '', ...(b.day || {}) });
     day.source = 'track';
-    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, ...(b.activity || {}) });
+    const act = store.normalizeActivity({ sport: summary.suggested_sport, type: summary.suggested_type, notes: note, ...(b.activity || {}) });
     const dayId = store.createDay(req.user.id, day, [act]);
     activityId = db.prepare('SELECT id FROM activities WHERE day_id = ?').get(dayId).id;
   }

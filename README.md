@@ -145,7 +145,7 @@
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.
   The app looks into every ZIP inside (also ZIP64, for exports over
-  4 GB), takes Garmin's activity names from the export, and keeps only the
+  4 GB), takes Garmin's activity names and descriptions from the export, and keeps only the
   FIT file when a workout also comes as GPX. A preview groups the
   activities by the sport the watch recorded, and you choose what each
   becomes. Nothing is imported twice: recordings are recognised by their
@@ -154,13 +154,20 @@
 - **Garmin Connect sync.** With a key from Garmin's Personal API (Garmin
   Connect → Settings → Personal API Token; your own data only, read
   only), the app fetches new activities with their original FIT files
-  every few hours, or on "Sync now". Indoor sessions can be left out.
-  The key is stored on the server.
+  every few hours, or on "Sync now", with their names and descriptions.
+  Indoor sessions can be left out. The key is stored on the server.
 - **GPS tracks:** `.fit` (Garmin, Coros, Suunto, Wahoo …), `.gpx`, `.tcx`
   and `.igc` from a vario, also gzipped. The app works out ascent,
   descent, distance, time, highest point, speed, heart rate and airtime,
   and suggests the sport. Each day gets a topo map with a linked
   elevation profile.
+- **Titles and descriptions come along from every source that has
+  them:** Strava, the Garmin export and sync, a GPX file's name and
+  description, a TCX file's notes – into the activity's notes (once, also
+  when a track is added to an activity that already exists). A GPX name
+  such as "Morning Ride" is a title, not a place; an IGC file's launch
+  site is used as the place. FIT files (Suunto, most watches) carry no
+  title.
 - **One map for everything:** a pin per place, all GPS tracks, a choice
   of base layers and an optional OpenSnowMap piste overlay.
 - **Excel ski log import and template** (one sheet per season), checked

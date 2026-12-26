@@ -264,6 +264,15 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   stand-in (`GARMIN_API_BASE`, `GARMIN_PAUSE_MS=0`). The key is never
   sent back to the browser (only its last 4 characters).
 
+- Titles and descriptions (1.1.1): `trackNote(name, description)` in
+  days-store.js makes the notes text (no doubles), `appendNote` adds it to
+  an existing activity once. Sources: Strava CSV, Garmin sync
+  (`activityName`, `description`), Garmin export summaries (`name`,
+  `description`, export-scan.js), else the file's own: GPX `<name>` /
+  `<desc>` (track, else `<metadata>`, never a waypoint's), TCX activity
+  `<Notes>` (not a lap's) – `summary.name` / `summary.desc`. IGC's launch
+  site is `summary.site`: the new day's place; a GPX name never fills the
+  place (server and the import screen's pre-fill).
 - Positions at 0°/0° are no position (`hasFix` in parsers/track.js):
   Sports Tracker (Suunto) writes its GPX of an indoor session with every
   point at 0/0 and no <type>. Such a file (no fix, no sport label) is
