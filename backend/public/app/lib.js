@@ -353,10 +353,10 @@ const LOGO = `<svg viewBox="0 0 48 48" aria-hidden="true">
 
 /* ---------------- classification of free-text cells ---------------- */
 const COND_CATS = [
-  { key: 'powder', label: t('Powder'), color: 'var(--cat-blue)', test: /pow|powder|fresh|blower|deep|neuschnee|tiefschnee|\d+\s*cms?\b|nipple/ },
+  { key: 'powder', label: t('Powder'), color: 'var(--cat-blue)', test: /pow|powder|pulver|fresh|blower|deep|neuschnee|tiefschnee|\d+\s*cms?\b|nipple/ },
   { key: 'groomers', label: t('Pisten'), color: 'var(--cat-aqua)', test: /groom|grom|piste|slopes?\b|soft|grippy|good/ },
-  { key: 'hard', label: t('Hart / eisig'), color: 'var(--cat-violet)', test: /ic[ey]|hard|firm|brick|crust|frozen|ice\b|rock/ },
-  { key: 'spring', label: t('Sulz / nass'), color: 'var(--cat-yellow)', dark: true, test: /slush|spring|sulz|wet|sticky|heavy/ },
+  { key: 'hard', label: t('Hart / eisig'), color: 'var(--cat-violet)', test: /ic[ey]|hard|firm|brick|crust|frozen|ice\b|rock|eisig|harsch|hart\b|vereist/ },
+  { key: 'spring', label: t('Sulz / nass'), color: 'var(--cat-yellow)', dark: true, test: /slush|spring|sulz|firn|wet|nass|sticky|heavy|faul/ },
   { key: 'variable', label: t('Variabel / Wind'), color: 'var(--cat-magenta)', test: /./ },
 ];
 function condCategory(text) {

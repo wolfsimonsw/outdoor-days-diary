@@ -202,10 +202,10 @@ const inPeriod = (days, p, kind = activeKind()) => (p === 'all' ? days : days.fi
 function startApp() {
   root.innerHTML = `<div class="app">
     <header class="topbar"><div class="topbar-inner">
-      <a class="brand" href="#/overview">${LOGO}<div>${APP_NAME}<small>${t('Tagebuch für draußen')}</small></div></a>
+      <a class="brand" href="#/overview" aria-label="${APP_NAME}">${LOGO}<div>${APP_NAME}<small>${t('Tagebuch für draußen')}</small></div></a>
       <nav class="nav" id="nav">${navLinks()}</nav>
       <div class="spacer"></div>
-      <button class="btn primary" id="add-day" aria-label="${t('Tag eintragen')}">${icon('plus')}<span class="add-label">${t('Tag')}</span></button>
+      <button class="btn primary" id="add-day" aria-label="${t('Aktivität eintragen')}">${icon('plus')}<span class="add-label">${t('Aktivität')}</span></button>
     </div></header>
     <main id="main"></main>
   </div>`;
@@ -572,7 +572,7 @@ function emptyState() {
     <p>${t('Importier deinen Strava-Export, Tracks von Uhr oder Vario, dein Ski-Excel – oder trag deinen ersten Tag ein.')}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
       <a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a>
-      <button class="btn" data-empty-add>${icon('plus')}${t('Tag eintragen')}</button>
+      <button class="btn" data-empty-add>${icon('plus')}${t('Aktivität eintragen')}</button>
     </div></div>`;
 }
 function wireEmptyState(main) {

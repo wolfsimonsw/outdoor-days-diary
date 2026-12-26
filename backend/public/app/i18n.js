@@ -222,6 +222,9 @@ const EN = {
   'z. B. 62€': 'e.g. 62€',
   'für Sammel-Einträge wie „3 Days“': 'for combined entries like “3 Days”',
   'Bewertung': 'Rating',
+  // 1.1.2: the header button adds one activity
+  'Aktivität': 'Activity',
+  'Aktivität eintragen': 'Log an activity',
   // 1.1: gear tracker (gear.js)
   'h': 'h',
   'Lebensdauer': 'Lifetime',
@@ -714,7 +717,6 @@ const EN = {
   // outdoor redesign: shell, sports and periods
   'Melde dich an, um deine Outdoor-Tage zu sehen.': 'Sign in to see your outdoor days.',
   'Tagebuch für draußen': 'Outdoor logbook',
-  'Tag eintragen': 'Log a day',
   'Sportart': 'Sport',
   'Sportarten': 'Sports',
   'Alle Sportarten': 'All sports',
