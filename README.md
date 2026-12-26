@@ -20,13 +20,15 @@
 
 ## Features
 
-- **Days with several activities.** A day has one or more activities: a
-  ski tour in the morning and a flight in the afternoon are one day with
-  two activities. Each activity has its own place, map pin, weather, crew,
-  rating and notes, its sport and type, conditions, vertical, distance and
-  duration, the sport's own fields and its own GPS tracks. Lists show one
-  row per activity; statistics still count days (a day at two places counts
-  once for each place).
+- **Activities, grouped by day.** You enter one activity at a time; on a
+  date that already has activities it joins that day (so does an
+  activity from a Garmin sync or an import). A ski tour in the morning and a
+  flight in the afternoon are one day with two activities, listed together
+  under the day with its type ("Skitour + Hike & Fly", "2× Mountainbike").
+  Each activity has its own place, map pin, weather, crew, rating and
+  notes, its sport and type, conditions, vertical, distance and duration,
+  the sport's own fields and its own GPS tracks. The dashboard, list and
+  map count activities; the ski season tab counts ski days.
 - **Sports and types** – 9 sports, 71 types, covering what Garmin and
   Suunto watches (every FIT sport and sub-sport) and Strava (every sport
   type) record:

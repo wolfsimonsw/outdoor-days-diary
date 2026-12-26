@@ -120,10 +120,13 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   whom and how it was belong to the activity. The 1.0.17 migration copied
   them from each day to all its activities (notes to the first only). Day-level
   values in a request (older clients, imports that know only the day) go to
-  the activities without their own (`inheritDayFields`). Statistics still
-  count days (the user's rule: Skitage, days per place, crew days): a day
-  counts once for each distinct place or crew member of its activities
-  (`actsContext` in lib.js, used by `project()`). Empty
+  the activities without their own (`inheritDayFields`). Counting (the
+  user's rule, 1.0.18): the Skisaison tab counts days (Skitage, days per
+  place, crew days – a day counts once per distinct place or crew member,
+  `actsContext` in lib.js, used by `project()`); everything else (the
+  general overview, Tage list, map) counts activities: `viewOverview` feeds
+  `actRows` (one day-like row per activity) instead of days to
+  `computeStats` and the charts. Empty
   totals are filled from the activity's tracks, except vertical for
   assisted types and any flight (`ASSISTED_ASCENT`, derived from the
   `assisted` flags in sports.js). A type that moves to another sport needs a
@@ -133,6 +136,13 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   keeps a re-import from duplicating anything. `normalizeDay` / `normalizeActivity` are the only
   places that turn input into rows; PUT /api/days/:id syncs the whole
   activities list (with id = update, without = insert, missing = delete).
+  The app enters and edits one activity at a time (1.0.18):
+  `POST /api/days/activities` / `PUT /api/days/activities/:id`
+  (`saveActivity`): with an exact date it joins the user's day of that date
+  (the same lookup as the importers and the Garmin sync, so hand-entered and
+  synced activities share a day), else a new day; undated / month-only
+  entries never join others; a new date moves the activity (tracks along),
+  a day left empty goes.
 - `training_profile` (one row per user: birth year, sex, max/rest/threshold
   heart rate, weekly load target – all optional, missing ones come from the
   tracks or the age) and `training_goals` (metric, period, target, optional
@@ -286,10 +296,21 @@ once a season.
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
 - Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
-  Tage (`viewDays`) and the overview's "Zuletzt" list one row per activity
-  (`actRows`: a day-like object per activity, `actId` set, drawn by
-  `dayRowHtml`); counts in the list stay in days. "Mehrere bearbeiten"
-  (state `DS`, activity ids, kept while the app is open): `dayBulkDialog`
+  "+" opens `openForm()` for one new activity (date + one activity card,
+  `#join-hint` names the day it joins); the day view has "Bearbeiten" (one
+  activity) or a "Bearbeiten" per activity, and "Aktivität hinzufügen" (same
+  date). The form's "Aktivität löschen" takes the day along if it was the last.
+  Tage (`viewDays`) and the overview's "Zuletzt" list activities
+  (`actRows`: a day-like object per activity, `actId` set) via
+  `dayGroupsHtml`: a day with one activity is one row; several sit under a
+  head with the date, the day's type (`dayGroupType`: "2× Rennrad",
+  "Skitour + Hike & Fly"), places and totals; nested rows show the time
+  instead of the date. Counts in the list are activities. The general
+  dashboard's hero picture is `outdoorSvg()` (sun, hills, lake, glider,
+  trails in sport colours – key parts in the right third, all phones show);
+  the Skisaison tab keeps `ridgeSvg()`. "Mehrere bearbeiten"
+  (state `DS`, activity ids, kept while the app is open; a group head ticks
+  all its day's activities): `dayBulkDialog`
   sends only the ticked fields to `POST /api/days/bulk-edit`
   (`bulkEditActivities`: location, weather, squad, rating, notes,
   conditions; `addSquad` adds names without doubles; `retype` { sport, type }

@@ -9,6 +9,10 @@
 //                              of an existing activity updates it, one without id is added,
 //                              existing ones left out are deleted (with their tracks)
 //   DELETE /api/days/:id
+//   POST   /api/days/activities       { date | year/season, day_count?, activity: {...},
+//                                      applyPinToSameLocation } – one activity: joins the day
+//                                      of that date (or a new day); answers that day
+//   PUT    /api/days/activities/:id   same for an existing activity (a new date moves it)
 //   POST   /api/days/bulk-details        { activities: [ids], details: { field: value } } – the
 //                                         same detail values on many activities ('' clears)
 //   POST   /api/days/bulk-edit           { activities: [ids], set: { location, weather, squad,
@@ -116,6 +120,20 @@ router.post('/bulk-details', (req, res) => {
     throw e;
   }
 });
+
+// One activity on its own (the app's "+" and "Bearbeiten").
+const saveOne = (req, res, actId = null) => {
+  try {
+    const { dayId } = store.saveActivity(req.user.id, req.body, actId);
+    if (req.body?.applyPinToSameLocation) applyPin(req.user.id, dayId);
+    res.status(actId == null ? 201 : 200).json(store.dayWithActivities(store.getDay(req.user.id, dayId)));
+  } catch (e) {
+    if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+};
+router.post('/activities', (req, res) => saveOne(req, res));
+router.put('/activities/:id', (req, res) => saveOne(req, res, Number(req.params.id)));
 
 // Many activities at once (Tage → "Mehrere bearbeiten").
 router.post('/bulk-edit', (req, res) => {

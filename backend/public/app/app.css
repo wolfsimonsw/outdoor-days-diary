@@ -171,6 +171,13 @@ main.full { max-width: none; padding: 0; }
   border: 1px solid var(--border);
   margin-bottom: 16px;
 }
+/* the general dashboard: a warmer, greener glow than the ski tab's blue */
+.hero.hero-outdoor {
+  background:
+    radial-gradient(900px 260px at 80% -30%, color-mix(in srgb, var(--warn) 20%, transparent), transparent 70%),
+    radial-gradient(700px 240px at 10% 130%, color-mix(in srgb, var(--sport-hiking) 18%, transparent), transparent 70%),
+    var(--surface);
+}
 .hero .ridge { position: absolute; right: 0; bottom: 0; width: 62%; max-width: 760px; height: 100%; pointer-events: none; opacity: 0.9; }
 .hero-content { position: relative; display: flex; gap: 36px; flex-wrap: wrap; align-items: flex-end; }
 .hero-label { color: var(--text-2); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -288,6 +295,14 @@ table.data th { color: var(--text-2); font-weight: 600; }
 .dayrow:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .dayrow::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
 .dayrow::before { background: var(--c, var(--accent)); }
+/* several activities of one day: a head with the day's type, the activities under it */
+.daygroup { display: flex; flex-direction: column; gap: 6px; }
+.daygroup-head { background: color-mix(in srgb, var(--c, var(--accent)) 7%, var(--surface)); }
+.daygroup-head .title .loc { white-space: normal; overflow-wrap: anywhere; }
+.daygroup-acts { display: flex; flex-direction: column; gap: 6px; margin-left: 22px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--c, var(--accent)) 35%, var(--border)); }
+.datebox.timebox .d { font-size: 14px; font-variant-numeric: tabular-nums; }
+.datebox.timebox .w { text-transform: none; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .daygroup-acts { margin-left: 8px; padding-left: 8px; } }
 .datebox { text-align: center; border-radius: 10px; background: var(--surface-2); padding: 6px 0 5px; line-height: 1.05; }
 .datebox .d { font-size: 20px; font-weight: 750; letter-spacing: -0.02em; }
 .datebox .w { font-size: 11px; color: var(--text-2); font-weight: 650; text-transform: uppercase; margin-top: 2px; }
@@ -574,6 +589,9 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
 /* place, crew, rating, notes, pin of one activity (form) */
 .act-context { border-top: 1px dashed var(--border); padding-top: 12px; }
 .act-context .pinmap { height: 200px; }
+.act-title .act-edit { padding: 4px 8px; }
+.day-actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+.day-actions .spacer { flex: 1; }
 .act-title > svg { width: 20px; height: 20px; color: var(--c); }
 .act-title h3 { margin: 0; font-size: 17px; }
 .act-title .act-time { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }

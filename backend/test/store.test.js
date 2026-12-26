@@ -134,3 +134,39 @@ test('many activities at once: set fields, add crew, conditions, type, delete', 
   assert.strictEqual(store.getDay(user, a), null);
   store.bulkDeleteActivities(user, get(b).activities.map((x) => x.id));
 });
+
+test('one activity at a time: joins the day of its date, moves with a new date, undated entries stay apart', () => {
+  const save = (body, id) => store.saveActivity(user, body, id);
+  const a = save({ date: '2026-03-01', activity: { sport: 'ski', type: 'tour', location: 'Kühtai' } });
+  const b = save({ date: '2026-03-01', activity: { sport: 'paragliding', type: 'hikefly', location: 'Patscherkofel' } });
+  assert.strictEqual(a.dayId, b.dayId, 'same date, same day');
+  const d = store.dayWithActivities(store.getDay(user, a.dayId));
+  assert.deepStrictEqual(d.activities.map((x) => [x.sport, x.position]), [['ski', 0], ['paragliding', 1]]);
+  assert.strictEqual(d.location, 'Kühtai · Patscherkofel');
+  // editing keeps the day and changes only that activity
+  save({ date: '2026-03-01', activity: { rating: 5 } }, b.activityId);
+  assert.strictEqual(store.getActivity(user, b.activityId).rating, 5);
+  assert.strictEqual(store.getActivity(user, b.activityId).location, 'Patscherkofel');
+  // a new date moves the activity to that day (made if needed); the old day keeps the rest
+  const moved = save({ date: '2026-03-02', activity: {} }, b.activityId);
+  assert.notStrictEqual(moved.dayId, a.dayId);
+  assert.deepStrictEqual(store.dayWithActivities(store.getDay(user, a.dayId)).activities.map((x) => x.sport), ['ski']);
+  assert.strictEqual(store.getDay(user, a.dayId).location, 'Kühtai');
+  // moving the last activity away takes the empty day along
+  const back = save({ date: '2026-03-01', activity: {} }, b.activityId);
+  assert.strictEqual(back.dayId, a.dayId);
+  assert.strictEqual(store.getDay(user, moved.dayId), null);
+  // undated / month-only entries never join others; an edit keeps its own
+  const u1 = save({ season: '2018/19', day_count: 3, activity: { sport: 'ski', type: 'resort' } });
+  const u2 = save({ season: '2018/19', activity: { sport: 'ski', type: 'resort' } });
+  assert.notStrictEqual(u1.dayId, u2.dayId);
+  assert.strictEqual(store.getDay(user, u1.dayId).day_count, 3);
+  assert.strictEqual(save({ season: '2018/19', activity: { conditions: 'Pulver' } }, u1.activityId).dayId, u1.dayId);
+  const m1 = save({ date: '2019-02', activity: { sport: 'ski', type: 'resort' } });
+  assert.notStrictEqual(save({ date: '2019-02', activity: { sport: 'ski', type: 'resort' } }).dayId, m1.dayId);
+  // refusals
+  assert.throws(() => save({ activity: { sport: 'ski', type: 'tour' } }), /date, a year or a season/);
+  assert.throws(() => save({ date: '2026-03-01', activity: {} }, 999999), /not found/);
+  for (const id of [a.dayId, u1.dayId, u2.dayId, m1.dayId]) db.prepare('DELETE FROM days WHERE id = ?').run(id);
+  db.prepare("DELETE FROM days WHERE user_id = ? AND date = '2019-02'").run(user);
+});

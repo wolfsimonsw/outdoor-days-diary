@@ -188,7 +188,7 @@ function mountDayMap(el, day, tracks) {
       const m = L.marker([p.lat, p.lon], { icon: countPin(1, [{ value: 1, color: actColor(p) }]) }).addTo(map);
       if (p.location) m.bindTooltip(p.location, { direction: 'top', offset: [0, -14] });
     }
-    if (pins.length > 1) map.fitBounds(pins.map((p) => [p.lat, p.lon]), { padding: [36, 36], maxZoom: 13 });
+    if (pins.length > 1) map.fitBounds(pins.map((p) => [p.lat, p.lon]), { padding: [36, 36], maxZoom: 13, animate: false }); // no zoom animation: the view may close before it ends
   }
   sizeSoon(map);
   return {

@@ -476,6 +476,59 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
   return unique.length;
 });
 
+/**
+ * One activity entered or edited on its own (the "+" and "Bearbeiten" of the
+ * app since 1.0.18): `body` = { date | year/season, day_count?, activity }.
+ * With an exact date the activity joins the user's day of that date (made
+ * if there is none); an undated or month-only entry gets a day of its own,
+ * unless it is edited and keeps its date. Moving an activity to another
+ * date takes its tracks along; a day left empty goes. Answers
+ * { dayId, activityId }.
+ */
+const saveActivity = db.transaction((userId, body, actId = null) => {
+  const b = body || {};
+  const existing = actId != null ? getActivity(userId, actId) : null;
+  if (actId != null && !existing) throw new InputError(`Activity ${actId} not found`);
+  const when = normalizeDay({ date: b.date ?? null, ...(has(b, 'year') ? { year: b.year } : {}), ...(has(b, 'season') ? { season: b.season } : {}) });
+  let target = null;
+  const cur = existing ? getDay(userId, existing.day_id) : null;
+  if (when.date_precision === 'day') {
+    target = cur && cur.date === when.date && cur.date_precision === 'day' ? cur
+      : db.prepare("SELECT * FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1").get(userId, when.date) || null;
+  } else if (cur && cur.date_precision === when.date_precision && (cur.date || null) === (when.date || null)
+    && (when.date || ((cur.year ?? null) === (when.year ?? null) && (cur.season ?? null) === (when.season ?? null)))) target = cur;
+  if (!target) {
+    const id = insertDay(userId, { ...when, source: 'manual', day_count: has(b, 'day_count') ? intOrNull(b.day_count, 1, 60) || 1 : 1 });
+    target = getDay(userId, id);
+  } else if (has(b, 'day_count')) {
+    db.prepare('UPDATE days SET day_count = ? WHERE id = ?').run(intOrNull(b.day_count, 1, 60) || 1, target.id);
+  }
+  const nextPos = () => db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(target.id).p;
+  let activityId;
+  if (existing) {
+    activityId = existing.id;
+    const act = normalizeActivity(b.activity || {}, existing);
+    if (target.id !== existing.day_id) {
+      act.position = nextPos();
+      db.prepare('UPDATE activities SET day_id = ? WHERE id = ?').run(target.id, existing.id);
+      db.prepare('UPDATE tracks SET day_id = ? WHERE activity_id = ?').run(target.id, existing.id);
+      const left = db.prepare('SELECT id FROM activities WHERE day_id = ? ORDER BY position, id').all(existing.day_id);
+      if (!left.length) db.prepare('DELETE FROM days WHERE id = ?').run(existing.day_id);
+      else {
+        left.forEach((a, i) => db.prepare('UPDATE activities SET position = ? WHERE id = ?').run(i, a.id));
+        touchDay(existing.day_id);
+        pinDayToTrack(existing.day_id);
+      }
+    }
+    updateActivity(existing.id, act);
+  } else {
+    activityId = insertActivity(userId, target.id, { ...normalizeActivity(b.activity || {}), position: nextPos() });
+  }
+  pinDayToTrack(target.id);
+  touchDay(target.id);
+  return { dayId: target.id, activityId };
+});
+
 const BULK_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes', 'conditions'];
 
 /**
@@ -543,7 +596,7 @@ const bulkDeleteActivities = db.transaction((userId, activities) => {
 });
 
 module.exports = {
-  mergeDays, mergeActivities, bulkSetDetails, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
+  mergeDays, mergeActivities, bulkSetDetails, saveActivity, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,

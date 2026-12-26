@@ -298,6 +298,40 @@ function ridgeSvg() {
   </svg>`;
 }
 
+/**
+ * The general dashboard's hero picture (the ski tab keeps ridgeSvg): a low
+ * sun over rolling hills and a lake, a glider up high, a trail and a bike
+ * line winding through – in the sport colours, so it reads "all outdoors".
+ */
+function outdoorSvg() {
+  // phones show only the right third (x > ~520): sun, glider and trail ends live there
+  return `<svg class="ridge outdoor" viewBox="0 0 760 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="og-hill1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sport-hiking)" stop-opacity=".34"/><stop offset="1" stop-color="var(--sport-hiking)" stop-opacity="0"/></linearGradient>
+      <linearGradient id="og-hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sport-bike)" stop-opacity=".24"/><stop offset="1" stop-color="var(--sport-bike)" stop-opacity="0"/></linearGradient>
+      <linearGradient id="og-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sport-water)" stop-opacity=".34"/><stop offset="1" stop-color="var(--sport-water)" stop-opacity=".04"/></linearGradient>
+      <radialGradient id="og-sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="var(--warn)" stop-opacity=".45"/><stop offset=".55" stop-color="var(--warn)" stop-opacity=".12"/><stop offset="1" stop-color="var(--warn)" stop-opacity="0"/></radialGradient>
+    </defs>
+    <circle cx="728" cy="40" r="42" fill="url(#og-sun)"/>
+    <circle cx="728" cy="40" r="12" fill="var(--warn)" opacity=".4"/>
+    <path d="M0 220 L0 150 C 90 120, 160 118, 250 138 S 400 100, 480 112 S 620 92, 760 112 L760 220Z" fill="url(#og-hill2)"/>
+    <path d="M0 220 L0 178 C 110 150, 200 160, 300 170 S 470 140, 560 150 S 690 132, 760 146 L760 220Z" fill="url(#og-hill1)"/>
+    <path d="M300 200 C 420 188, 600 186, 750 196 C 640 208, 420 210, 300 200Z" fill="url(#og-lake)"/>
+    <path d="M360 200 h60 M540 196 h80 M660 200 h50" stroke="var(--snow)" stroke-width="1.2" stroke-linecap="round" opacity=".4"/>
+    <g fill="var(--sport-hiking)" opacity=".5">
+      <path d="M150 168 l9 -26 l9 26z"/><path d="M168 170 l7 -20 l7 20z"/><path d="M596 150 l8 -24 l8 24z"/><path d="M612 152 l6 -17 l6 17z"/><path d="M728 146 l7 -22 l7 22z"/>
+    </g>
+    <path d="M60 214 C 180 200, 260 176, 360 166 S 500 150, 560 136 S 650 104, 700 96" fill="none" stroke="var(--sport-hiking)" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".85"/>
+    <path d="M160 220 C 280 208, 420 200, 520 184 S 640 168, 760 170" fill="none" stroke="var(--sport-bike)" stroke-width="2" stroke-dasharray="7 5" stroke-linecap="round" opacity=".75"/>
+    <g transform="translate(694 98) rotate(-8) scale(.85)" opacity=".9">
+      <path d="M-22 0 C -12 -11, 12 -11, 22 0 C 12 -5, -12 -5, -22 0Z" fill="var(--sport-paragliding)"/>
+      <path d="M-20 0 L0 22 M20 0 L0 22 M-8 -4 L0 22 M8 -4 L0 22" stroke="var(--text)" stroke-width=".7" opacity=".45"/>
+      <circle cx="0" cy="24" r="2.4" fill="var(--text)" opacity=".6"/>
+    </g>
+    <path d="M612 66 c 5 -4 9 -4 12 0 c 3 -4 7 -4 12 0 M640 84 c 4 -3 7 -3 10 0 c 3 -3 6 -3 10 0" fill="none" stroke="var(--text)" stroke-width="1.2" stroke-linecap="round" opacity=".3"/>
+  </svg>`;
+}
+
 /** "Outdoor-Tage" in the all view, else "Skitage", "Flugtage" … */
 function daysWord(sport, n) {
   const words = {
@@ -321,7 +355,9 @@ function viewOverview(main, { ski = false } = {}) {
   const period = activePeriod(kind, sport);
   const cats = catsFor(sport);
   const catBy = new Map(cats.map((c) => [c.key, c]));
-  const allDays = sportDays(sport);
+  // the ski tab counts days; everything else counts activities (one row per activity, actRows)
+  const allDays = ski ? sportDays(sport) : sportDays(sport).flatMap(actRows);
+  const unitTitle = ski ? daysTitle(sport) : t('Aktivitäten');
   const days = inPeriod(allDays, period, kind);
   const st = computeStats(days, cats);
   const allPeriods = periods(kind, allDays).slice().reverse();
@@ -361,29 +397,34 @@ function viewOverview(main, { ski = false } = {}) {
     tiles.push(tile('peak', t('Tourenhöhenmeter'), fmtInt(st.vert), st.vertDays ? t('Ø {vert} hm pro Tour', { vert: fmtInt(st.vert / st.vertDays) }) : t('noch keine Touren')));
     tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), st.total ? t('{pct} % aller Tage', { pct: Math.round((st.powder / st.total) * 100) }) : ''));
     tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
-  } else if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Tag mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
+  } else if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Aktivität mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
   if (!ski && st.distance) tiles.push(tile('route', t('Distanz'), `${fmtInt(st.distance / 1000)} km`, st.duration ? t('{time} unterwegs', { time: fmtDuration(st.duration) }) : ''));
   if (!ski && (sport === 'ski' || (sport === 'all' && st.withCat.ski))) {
     const skiDays = sport === 'ski' ? st.total : st.withCat.ski;
-    tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), skiDays ? t('{pct} % der Skitage', { pct: Math.round((st.powder / skiDays) * 100) }) : ''));
+    tiles.push(tile('snow', t('Powder'), fmtInt(st.powder), skiDays ? t('{pct} % der Ski-Aktivitäten', { pct: Math.round((st.powder / skiDays) * 100) }) : ''));
   }
   if (!ski && (st.airtime || sport === 'paragliding')) tiles.push(tile('glider', t('Flugzeit'), fmtDuration(st.airtime * 60), tn(st.flights, '{n} Flug', '{n} Flüge') + (st.xc ? ` · ${fmt1(st.xc)} km XC` : '')));
-  if (!ski && sport === 'ski') tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
-  if (sport === 'all' && st.activities > st.entries) tiles.push(tile('list', t('Aktivitäten'), fmtInt(st.activities), t('an {n} Tagen', { n: fmtInt(st.entries) })));
+  if (!ski && sport === 'ski') tiles.push(tile('sun', t('Bluebird'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
+  if (!ski) {
+    // how many days these activities were on
+    const dayW = new Map(days.map((d) => [d.id, d.day_count || 1]));
+    const dayTotal = [...dayW.values()].reduce((a, n) => a + n, 0);
+    if (dayTotal < st.total) tiles.push(tile('calendar', t('Tage draußen'), fmtInt(dayTotal), t('mit {n} Aktivitäten', { n: fmtInt(st.total) })));
+  }
   tiles.push(tile('pin', t('Orte'), fmtInt(st.places.length), st.places[0] ? t('meist: {place}', { place: st.places[0].name }) : ''));
-  tiles.push(tile('users', t('Top-Crew'), st.crew[0]?.name || '–', st.crew[0] ? tn(st.crew[0].count, '{n} Tag zusammen', '{n} Tage zusammen') : '', true));
+  tiles.push(tile('users', t('Top-Crew'), st.crew[0]?.name || '–', st.crew[0] ? (ski ? tn(st.crew[0].count, '{n} Tag zusammen', '{n} Tage zusammen') : tn(st.crew[0].count, '{n} Aktivität zusammen', '{n} Aktivitäten zusammen')) : '', true));
   tiles.push(tile('calendar', t('Längste Serie'), st.streak ? tn(st.streak, '{n} Tag', '{n} Tage') : '–', st.streakEnd ? t('bis {date}', { date: parseYMD(st.streakEnd).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: '2-digit' }) }) : '', true));
 
   const per = allPeriods.map((p) => ({ key: p, days: inPeriod(allDays, p, kind) }));
   const perWord = kind === 'season' ? t('pro Saison') : t('pro Jahr');
   main.innerHTML = `
     ${pageHead(title, { ski })}
-    ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${ski ? t('Trag einen Skitag ein oder importier Tracks unter Mehr → Import.') : t('Trag einen Tag ein oder wähl oben eine andere Sportart.')}</p></div>` : `
-    <section class="hero">
-      ${ridgeSvg()}
+    ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${ski ? t('Trag einen Skitag ein oder importier Tracks unter Mehr → Import.') : t('Trag eine Aktivität ein oder wähl oben eine andere Sportart.')}</p></div>` : `
+    <section class="hero${ski ? ' hero-ski' : ' hero-outdoor'}">
+      ${ski ? ridgeSvg() : outdoorSvg()}
       <div class="hero-content">
         <div>
-          <div class="hero-label">${isAll ? (kind === 'season' ? tn(periodsWithData, '{days} in {n} Saison', '{days} in {n} Saisons', { days: daysTitle(sport) }) : tn(periodsWithData, '{days} in {n} Jahr', '{days} in {n} Jahren', { days: daysTitle(sport) })) : period === currentPeriod(kind) ? t('{days} bisher', { days: daysTitle(sport) }) : daysTitle(sport)}</div>
+          <div class="hero-label">${isAll ? (kind === 'season' ? tn(periodsWithData, '{days} in {n} Saison', '{days} in {n} Saisons', { days: unitTitle }) : tn(periodsWithData, '{days} in {n} Jahr', '{days} in {n} Jahren', { days: unitTitle })) : period === currentPeriod(kind) ? t('{days} bisher', { days: unitTitle }) : unitTitle}</div>
           <div class="hero-number">${fmtInt(st.total)}${isAll ? `<small>${kind === 'season' ? t('Ø {avg} pro Saison', { avg: fmt1(st.total / Math.max(1, periodsWithData)) }) : t('Ø {avg} pro Jahr', { avg: fmt1(st.total / Math.max(1, periodsWithData)) })}</small>` : ''}</div>
           <div class="hero-split">
             ${shownCats.map((c) => `<span><i class="swatch" style="background:${c.color}"></i>${fmtInt(st.withCat[c.key])} ${esc(c.label)}</span>`).join('')}
@@ -396,30 +437,30 @@ function viewOverview(main, { ski = false } = {}) {
     </section>
     <section class="tiles">${tiles.slice(0, 6).join('')}</section>
     <div class="grid cols-2" style="margin-bottom:16px">
-      <section class="card"><div class="card-head"><div><h2>${esc(daysTitle(sport))} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: erste Sportart des Tages')}` : ''}</div></div></div><div id="c-periods"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${esc(unitTitle)} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: Sportart')}` : ''}</div></div></div><div id="c-periods"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Höhenmeter')} ${perWord}</h2><div class="card-sub">${t('Aus eigener Kraft – Lift und Thermik zählen nicht')}</div></div></div><div id="c-vert"></div></section>
     </div>
-    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${kind === 'season' ? t('Saisonverlauf') : t('Jahresverlauf')}</h2><div class="card-sub">${kind === 'season' ? t('Tage kumuliert ab 1. Oktober') : t('Tage kumuliert ab 1. Jänner')}${allDays.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
+    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${kind === 'season' ? t('Saisonverlauf') : t('Jahresverlauf')}</h2><div class="card-sub">${kind === 'season' ? (ski ? t('Tage kumuliert ab 1. Oktober') : t('Aktivitäten kumuliert ab 1. Oktober')) : (ski ? t('Tage kumuliert ab 1. Jänner') : t('Aktivitäten kumuliert ab 1. Jänner'))}${allDays.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
     <div class="grid cols-2" style="margin-bottom:16px">
-      <section class="card"><div class="card-head"><div><h2>${t('Tage pro Monat')}</h2><div class="card-sub">${isAll ? (kind === 'season' ? t('alle Saisons zusammen') : t('alle Jahre zusammen')) : esc(periodLabel(period, kind))}</div></div></div><div id="c-months"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${(ski ? t('Tage pro Monat') : t('Aktivitäten pro Monat'))}</h2><div class="card-sub">${isAll ? (kind === 'season' ? t('alle Saisons zusammen') : t('alle Jahre zusammen')) : esc(periodLabel(period, kind))}</div></div></div><div id="c-months"></div></section>
       ${isAll
         ? `<section class="card"><div class="card-head"><div><h2>${t('Wochentage')}</h2><div class="card-sub">${t('Wann du am liebsten draußen bist')}</div></div></div><div id="c-weekdays"></div></section>`
         : `<section class="card"><div class="card-head"><div><h2>${t('Kalender')}</h2><div class="card-sub">${t('Jeder Tag im Zeitraum')}</div></div></div><div id="c-cal"></div></section>`}
     </div>
     <div class="grid cols-3" style="margin-bottom:16px">
-      <section class="card"><div class="card-head"><div><h2>${t('Top-Spots')}</h2><div class="card-sub">${t('Tage pro Ort')}</div></div></div><div id="c-places"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${t('Crew')}</h2><div class="card-sub">${t('Mit wem du unterwegs warst')}${st.solo ? ` · ${tn(st.solo, '{n} Tag ohne Angabe', '{n} Tage ohne Angabe')}` : ''}</div></div></div><div id="c-crew"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Top-Spots')}</h2><div class="card-sub">${(ski ? t('Tage pro Ort') : t('Aktivitäten pro Ort'))}</div></div></div><div id="c-places"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Crew')}</h2><div class="card-sub">${t('Mit wem du unterwegs warst')}${st.solo ? ` · ${(ski ? tn(st.solo, '{n} Tag ohne Angabe', '{n} Tage ohne Angabe') : tn(st.solo, '{n} Aktivität ohne Angabe', '{n} Aktivitäten ohne Angabe'))}` : ''}</div></div></div><div id="c-crew"></div></section>
       ${sport === 'ski'
         ? `<section class="card"><div class="card-head"><div><h2>${t('Schnee &amp; Wetter')}</h2><div class="card-sub">${t('aus deinen Notizen zu Bedingungen und Wetter')}</div></div></div>
         <div class="small muted" style="font-weight:600">${t('Bedingungen')}</div><div id="c-cond"></div>
         <div class="small muted" style="font-weight:600;margin-top:16px">${t('Wetter')}</div><div id="c-weather"></div></section>`
-        : `<section class="card"><div class="card-head"><div><h2>${sport === 'all' ? t('Sportarten') : t('Arten')}</h2><div class="card-sub">${t('Tage je Kategorie und Wetter')}</div></div></div>
+        : `<section class="card"><div class="card-head"><div><h2>${sport === 'all' ? t('Sportarten') : t('Arten')}</h2><div class="card-sub">${t('Aktivitäten je Kategorie und Wetter')}</div></div></div>
         <div id="c-mix"></div>
         <div class="small muted" style="font-weight:600;margin-top:16px">${t('Wetter')}</div><div id="c-weather"></div></section>`}
     </div>
     <div class="grid cols-2">
       <section class="card"><div class="card-head"><div><h2>${t('Bestwerte')}</h2><div class="card-sub">${st.trackCount ? tn(st.trackCount, '{n} GPS-Track · {km} km aufgezeichnet', '{n} GPS-Tracks · {km} km aufgezeichnet', { km: fmtInt(st.trackKm) }) : t('Importier Tracks von Uhr oder Vario für mehr Bestwerte')}</div></div></div><div id="c-records"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${t('Zuletzt')}</h2></div><div class="spacer"></div><a class="btn sm ghost" href="#/days">${t('Alle Tage')}</a></div><div id="c-recent" class="daylist"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Zuletzt')}</h2></div><div class="spacer"></div><a class="btn sm ghost" href="#/days">${ski ? t('Alle Tage') : t('Alle Aktivitäten')}</a></div><div id="c-recent" class="daylist"></div></section>
     </div>`}
     <footer class="app-foot">${versionText()}</footer>`;
   wireBars(main);
@@ -455,7 +496,7 @@ function viewOverview(main, { ski = false } = {}) {
     const order = [1, 2, 3, 4, 5, 6, 0];
     charts.push(columnChart(main.querySelector('#c-weekdays'), {
       categories: order.map((i) => ({ key: i, label: WEEKDAYS[i] })),
-      series: [{ key: 'n', label: t('Tage'), color: 'var(--accent)', values: order.map((i) => st.weekdays[i]) }],
+      series: [{ key: 'n', label: ski ? t('Tage') : t('Aktivitäten'), color: 'var(--accent)', values: order.map((i) => st.weekdays[i]) }],
       tipTitle: (c) => WEEKDAYS_LONG[c.key],
     }));
   } else {
@@ -479,8 +520,8 @@ function viewOverview(main, { ski = false } = {}) {
   else segBar(main.querySelector('#c-mix'), shownCats.map((c) => ({ label: c.label, color: c.color, dark: /yellow/.test(c.color), value: st.withCat[c.key] })));
   segBar(main.querySelector('#c-weather'), WEATHER_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.weather.get(c.key) || 0 })));
   renderRecords(main.querySelector('#c-records'), st, catBy);
-  const recent = [...days].sort(byDateDesc).flatMap(actRows).slice(0, 5);
-  main.querySelector('#c-recent').innerHTML = recent.map((d) => dayRowHtml(d)).join('');
+  const recent = [...days].sort(byDateDesc).flatMap((d) => (d.actId ? [d] : actRows(d))).slice(0, 5);
+  main.querySelector('#c-recent').innerHTML = dayGroupsHtml(recent);
   wireDayRows(main.querySelector('#c-recent'));
 
   const onResize = debounce(() => charts.forEach((c) => c.redraw()), 150);
@@ -611,9 +652,59 @@ function placeRows(d) {
   });
 }
 
-/** One row of the days list (one activity, see actRows, or a whole day); `sel` true/false = selection mode (ticked or not). */
-function dayRowHtml(d, sel = null) {
-  const dateBox = dateBoxHtml(d);
+/**
+ * The type of a day with several activities, for its group head: "2× Rennrad"
+ * when all are the same, else the kinds joined ("Skitour + Hike & Fly").
+ */
+function dayGroupType(acts) {
+  const labels = [...new Set(acts.map(actLabel))];
+  if (labels.length === 1) return `${acts.length}× ${labels[0]}`;
+  return labels.length > 3 ? `${labels.slice(0, 3).join(' + ')} + …` : labels.join(' + ');
+}
+
+/**
+ * Activity rows (actRows, sorted by day) as a list: a day with one activity
+ * is one row; several activities of a day sit together under a head with the
+ * day's date, its type (dayGroupType), places and totals. `selOf(row)` =
+ * selection mode (true/false per row) or null.
+ */
+function dayGroupsHtml(rows, selOf = () => null) {
+  const groups = [];
+  for (const r of rows) {
+    const g = groups[groups.length - 1];
+    if (g && g[0].id === r.id) g.push(r); else groups.push([r]);
+  }
+  return groups.map((g) => {
+    if (g.length === 1) return dayRowHtml(g[0], selOf(g[0]));
+    const d = g[0];
+    const sels = g.map(selOf);
+    const selecting = sels[0] !== null;
+    const all = selecting && sels.every(Boolean);
+    const some = selecting && sels.some(Boolean);
+    const places = uniqText(g.map((r) => r.location));
+    const num = (k) => g.reduce((a, r) => a + (r[k] || 0), 0);
+    const air = g.reduce((a, r) => a + r.acts.reduce((x, y) => x + (Number(y.details?.airtime_min) || 0), 0), 0);
+    return `<div class="daygroup" style="--c:${actColor(d.acts[0])}">
+      <div class="dayrow daygroup-head${selecting ? ' selecting' : ''}${all ? ' selected' : ''}" data-day="${d.id}" data-group-acts="${g.map((r) => r.actId).join(',')}" tabindex="0" role="${selecting ? 'checkbox' : 'button'}"${selecting ? ` aria-checked="${all ? 'true' : some ? 'mixed' : 'false'}"` : ''}>
+        ${selecting ? `<span class="tour-check" aria-hidden="true">${all ? '✓' : some ? '–' : ''}</span>` : ''}
+        ${dateBoxHtml(d)}
+        <div style="min-width:0">
+          <div class="title"><span class="loc">${esc(dayGroupType(g.flatMap((r) => r.acts)))}</span><span class="badge neutral">${tn(g.length, '{n} Aktivität', '{n} Aktivitäten')}</span></div>
+          ${places.length ? `<div class="meta"><span>${icon('pin')}${esc(places.join(' · '))}</span></div>` : ''}
+        </div>
+        <div class="right">${rowNumbers({ vertical: num('vertical'), distance: num('distance'), air })}</div>
+      </div>
+      <div class="daygroup-acts">${g.map((r, i) => dayRowHtml(r, sels[i], { nested: true })).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+/** One row of the days list (one activity, see actRows, or a whole day); `sel` true/false = selection mode (ticked or not); `nested` = inside a day group (time instead of the date). */
+function dayRowHtml(d, sel = null, { nested = false } = {}) {
+  const span = nested ? actSpan(d.acts[0]) : null;
+  const dateBox = nested
+    ? `<div class="datebox timebox"><div class="d">${span ? hhmm(span.start) : '·'}</div>${span && span.toKnown ? `<div class="w">${hhmm(span.end)}</div>` : ''}</div>`
+    : dateBoxHtml(d);
   const meta = [];
   if (d.conditions) meta.push(`<span>${icon('snow')}${esc(d.conditions)}</span>`);
   if (d.weather) meta.push(`<span>${icon(weatherCategory(d.weather)?.key === 'sun' ? 'sun' : 'cloud')}${esc(d.weather)}</span>`);
@@ -624,7 +715,7 @@ function dayRowHtml(d, sel = null) {
   const big = rowNumbers({ vertical: d.vertical, distance: d.distance, air, runs, pace: paceOf(d.acts) });
   const others = d.actId ? 0 : d.activities.length - d.acts.length;
   const avy = d.acts.map((a) => a.details?.avy).find(Boolean);
-  return `<div class="dayrow${sel === null ? '' : ' selecting'}${sel ? ' selected' : ''}" style="--c:${actColor(d.acts[0])}" data-day="${d.id}"${d.actId ? ` data-act="${d.actId}"` : ''} tabindex="0" role="${sel === null ? 'button' : 'checkbox'}"${sel === null ? '' : ` aria-checked="${sel}"`}>
+  return `<div class="dayrow${nested ? ' nested' : ''}${sel === null ? '' : ' selecting'}${sel ? ' selected' : ''}" style="--c:${actColor(d.acts[0])}" data-day="${d.id}"${d.actId ? ` data-act="${d.actId}"` : ''} tabindex="0" role="${sel === null ? 'button' : 'checkbox'}"${sel === null ? '' : ` aria-checked="${sel}"`}>
     ${sel === null ? '' : `<span class="tour-check" aria-hidden="true">${sel ? '✓' : ''}</span>`}
     ${dateBox}
     <div style="min-width:0">
@@ -656,7 +747,7 @@ function viewDays(main) {
   const shownCats = cats.filter((c) => sportDays().some((d) => d.cats.includes(c.key)));
   if (App.filters.cat !== 'all' && App.filters.cat !== 'track' && !shownCats.some((c) => c.key === App.filters.cat)) App.filters.cat = 'all';
   main.innerHTML = `
-    ${pageHead(sport === 'all' ? t('Tage') : esc(daysTitle(sport)), { extra: App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '' })}
+    ${pageHead(sport === 'all' ? t('Tage') : esc(sportLabel(sport)), { extra: App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '' })}
     <div class="filters">
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(App.filters.q)}"></label>
       <div class="seg" id="catseg">
@@ -686,8 +777,8 @@ function viewDays(main) {
         .some((v) => String(v ?? '').toLowerCase().includes(q));
     });
     shown = rows;
-    // counts stay in days: a day with three activities is one day
-    const dayCount = (rs) => { const seen = new Map(); for (const r of rs) seen.set(r.id, r.day_count || 1); return [...seen.values()].reduce((a, n) => a + n, 0); };
+    // the list counts activities (the ski tab counts days)
+    const dayCount = (rs) => rs.reduce((a, r) => a + (r.day_count || 1), 0);
     if (!App.days.length) { list.innerHTML = emptyState(); wireEmptyState(list); return; }
     if (!rows.length) { list.innerHTML = `<div class="card empty-state"><h2>${t('Nichts gefunden')}</h2><p>${t('Keine Tage passen zu deiner Auswahl.')}</p></div>`; return; }
     const groups = [];
@@ -700,12 +791,19 @@ function viewDays(main) {
     const total = dayCount(rows);
     const vert = rows.reduce((a, d) => a + d.vertical, 0);
     const dist = rows.reduce((a, d) => a + (d.distance || 0), 0);
-    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${daysWord(sport, total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}${dist ? ` · ${fmtKm(dist)} km` : ''}</div>` + groups.map((g) => {
+    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${tn(total, '{n} Aktivität', '{n} Aktivitäten', { n: fmtInt(total) })}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}${dist ? ` · ${fmtKm(dist)} km` : ''}</div>` + groups.map((g) => {
       const n = dayCount(g.days);
       const title = g.key.startsWith('x-') ? g.label : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
-      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Tag', '{n} Tage')}</span></div><div class="daylist">${g.days.map((d) => dayRowHtml(d, DS.select ? DS.sel.has(d.actId) : null)).join('')}</div>`;
+      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Aktivität', '{n} Aktivitäten')}</span></div><div class="daylist">${dayGroupsHtml(g.days, (r) => (DS.select ? DS.sel.has(r.actId) : null))}</div>`;
     }).join('');
     if (!DS.select) { wireDayRows(list); return; }
+    // a group head ticks (or unticks) all activities of its day
+    list.querySelectorAll('[data-group-acts]').forEach((h) => {
+      const ids = h.dataset.groupActs.split(',').map(Number);
+      const toggle = () => { const all = ids.every((id) => DS.sel.has(id)); ids.forEach((id) => (all ? DS.sel.delete(id) : DS.sel.add(id))); draw(); };
+      h.addEventListener('click', toggle);
+      h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    });
     list.querySelectorAll('[data-act]').forEach((r) => {
       const toggle = () => { const id = Number(r.dataset.act); if (DS.sel.has(id)) DS.sel.delete(id); else DS.sel.add(id); draw(); };
       r.addEventListener('click', toggle);
@@ -895,7 +993,7 @@ async function openDay(id) {
       a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
     ].join('');
     return `<section class="act-section" style="--c:${actColor(a)}">
-      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}</div>
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}${day.activities.length > 1 ? `<button class="btn sm ghost act-edit" data-edit-act="${a.id}" title="${t('Diese Aktivität bearbeiten')}">${icon('edit')}<span>${t('Bearbeiten')}</span></button>` : ''}</div>
       ${ctx.length ? `<div class="act-meta">${ctx.join('')}</div>` : ''}
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
@@ -912,7 +1010,7 @@ async function openDay(id) {
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Schließen')}" aria-label="${t('Schließen')}">${icon('back')}</button>
       <h2>${esc(dayName(all))}</h2>
-      <button class="btn sm" data-edit>${icon('edit')}<span>${t('Bearbeiten')}</span></button>
+      ${day.activities.length === 1 ? `<button class="btn sm" data-edit>${icon('edit')}<span>${t('Bearbeiten')}</span></button>` : '<span></span>'}
     </div>
     <div class="drawer-body">
       <div class="day-hero">
@@ -925,12 +1023,16 @@ async function openDay(id) {
       ${tracks.length ? `<div class="card" style="padding:14px">${tracks.length > 1 ? `<select class="profile-pick" data-profile>${tracks.map((tr, i) => `<option value="${i}">${esc(actLabel(tr.act))} · ${esc(tr.filename)}</option>`).join('')}</select>` : ''}<div id="profile"></div></div>` : ''}
       ${actHtml}
       ${dayFields ? `<dl class="fields card" style="margin:0">${dayFields}</dl>` : ''}
-      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px">
+      <div class="day-actions">
         <button class="btn danger" data-delete>${icon('trash')}${t('Tag löschen')}</button>
+        <div class="spacer"></div>
+        <button class="btn" data-add-act>${icon('plus')}${t('Aktivität hinzufügen')}</button>
         <button class="btn" data-close>${t('Schließen')}</button>
       </div>
     </div>`);
-  el.querySelector('[data-edit]').addEventListener('click', () => openForm(day));
+  el.querySelector('[data-edit]')?.addEventListener('click', () => openForm(day, { act: day.activities[0] }));
+  el.querySelectorAll('[data-edit-act]').forEach((b) => b.addEventListener('click', () => openForm(day, { act: day.activities.find((a) => a.id === Number(b.dataset.editAct)) })));
+  el.querySelector('[data-add-act]').addEventListener('click', () => openForm(day));
   el.querySelector('[data-delete]').addEventListener('click', async () => {
     if (!(await confirmDialog(t('Tag löschen?'), t(tracks.length ? '„{name}“ ({date}) mit allen Aktivitäten und Tracks wird gelöscht.' : '„{name}“ ({date}) mit allen Aktivitäten wird gelöscht.', { name: dayName(all), date: fmtDayDate(day, { long: false }) }), t('Löschen')))) return;
     try {
@@ -1229,14 +1331,23 @@ function pinState(x) {
   };
 }
 
-function openForm(existing, preset = {}) {
-  const d = existing ? { ...existing } : {
-    date: ymd(new Date()), date_precision: 'day', season: null, year: null, location: '', squad: '', weather: '',
-    day_count: 1, notes: '', rating: null, lat: null, lon: null, coord_source: null,
-    activities: [{ sport: defaultSport(), type: null, details: {}, tracks: [] }], ...preset,
+/**
+ * The activity form (1.0.18: entry is per activity). `day` given: the date
+ * comes from it – `act` edits one of its activities, else a new one is added
+ * to it. Neither: a new activity on a date of the user's choice; it joins the
+ * day of that date if there is one (POST/PUT /api/days/activities).
+ */
+function openForm(day = null, { act = null, preset = {} } = {}) {
+  const existing = act;
+  const d = day ? { ...day } : { date: ymd(new Date()), date_precision: 'day', season: null, year: null, day_count: 1, ...preset };
+  // a new activity on a day starts with the place, weather and crew of the day's last one
+  const last = day && !act ? day.activities[day.activities.length - 1] : null;
+  const one = act || {
+    sport: preset.sport || (last?.sport === 'ski' ? 'paragliding' : defaultSport()), type: preset.type || null, details: {}, tracks: [],
+    location: last?.location ?? '', weather: last?.weather ?? '', squad: last?.squad ?? '', notes: '', rating: null, lat: null, lon: null, coord_source: null,
   };
-  // the form's working copy of the activities
-  const acts = d.activities.map((a) => ({
+  // the form's working copy of the activity (a list of one: the card code is shared)
+  const acts = [one].map((a) => ({
     id: a.id, sport: a.sport, type: a.type || sportDef(a.sport).types[0].key, conditions: a.conditions || '',
     vertical_m: a.vertical_m ?? '', distance_km: a.distance_m ? Math.round(a.distance_m / 100) / 10 : '', duration: fmtHm(a.duration_s),
     time_from: a.time_from || '', time_to: a.time_to || '',
@@ -1255,7 +1366,7 @@ function openForm(existing, preset = {}) {
   const { el, cleanups } = openDrawer(`
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Abbrechen')}" aria-label="${t('Abbrechen')}">${icon('x')}</button>
-      <h2>${existing ? t('Tag bearbeiten') : t('Neuer Tag')}</h2>
+      <h2>${existing ? t('Aktivität bearbeiten') : t('Neue Aktivität')}</h2>
       <button class="btn primary" form="dayform" type="submit">${t('Speichern')}</button>
     </div>
     <div class="drawer-body">
@@ -1268,18 +1379,18 @@ function openForm(existing, preset = {}) {
         <label class="field" data-show="none"><span>${t('Skisaison (optional)')}</span><select name="season"><option value="">–</option>${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="field" data-daycount><span>${t('Anzahl Tage')}</span><input name="day_count" type="number" min="1" max="60" value="${d.day_count || 1}"><span class="hint">${t('für Sammel-Einträge wie „3 Days“')}</span></label>
 
-        <div class="full acts-head"><h3>${t('Aktivitäten')}</h3><span class="hint">${t('Mehrere an einem Tag, z. B. Skitour am Vormittag und Flug am Nachmittag')}</span></div>
+        <div class="full hint" id="join-hint" hidden></div>
         <div class="full" id="acts"></div>
-        <div class="full"><button type="button" class="btn sm" id="add-act">${icon('plus')}${t('Aktivität hinzufügen')}</button></div>
 
         <div class="error-text full" id="form-error" hidden></div>
+        ${existing ? `<div class="full"><button type="button" class="btn danger" id="del-act">${icon('trash')}${t('Aktivität löschen')}</button></div>` : ''}
       </form>
       <datalist id="dl-cond">${topValues('conditions', 40, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-weather">${topValues('weather').map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dl-pass">${['FTT', ...topValues('pass', 40, { actKey: true })].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
       ${['launch', 'landing', 'glider'].map((k) => `<datalist id="dl-${k}">${topValues(k, 60, { actKey: true }).map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`).join('')}
     </div>`, {
-    onClose: () => { if (existing) openDay(existing.id); else closeDrawer(); },
+    onClose: () => { if (day) openDay(day.id); else closeDrawer(); },
   });
   const form = el.querySelector('#dayform');
   const actsEl = el.querySelector('#acts');
@@ -1306,7 +1417,7 @@ function openForm(existing, preset = {}) {
     const ph = sp.placeholders || {};
     return `<div class="act-card" data-i="${i}" style="--c:${actColor(a)}">
       <div class="act-card-head">
-        <span class="act-num">${i + 1}</span>
+        
         <select data-k="sport" aria-label="${t('Sportart')}">${SPORTS.map((s) => `<option value="${s.key}" ${s.key === a.sport ? 'selected' : ''}>${esc(sportLabel(s.key))}</option>`).join('')}</select>
         <div class="spacer"></div>
         ${acts.length > 1 ? `<button type="button" class="btn sm ghost danger" data-remove title="${t('Aktivität entfernen')}" aria-label="${t('Aktivität entfernen')}">${icon('trash')}</button>` : ''}
@@ -1423,6 +1534,30 @@ function openForm(existing, preset = {}) {
   };
   form.dateMode.value = dateMode;
   form.dateMode.addEventListener('change', sync);
+  // which day the activity will belong to (an exact date joins the day there)
+  const joinHint = () => {
+    const box = el.querySelector('#join-hint');
+    const date = form.dateMode.value === 'day' ? form.date_day.value : '';
+    const other = date && App.days.find((x) => x.date === date && x.date_precision === 'day' && x.id !== existing?.day_id);
+    box.hidden = !other;
+    if (other) box.textContent = t('Kommt zum Tag {date} dazu – mit {acts}.', { date: fmtDayDate(other, { long: false }), acts: other.activities.map(actLabel).join(', ') });
+  };
+  form.date_day.addEventListener('change', joinHint);
+  form.date_day.addEventListener('input', joinHint);
+  form.dateMode.addEventListener('change', joinHint);
+  joinHint();
+  el.querySelector('#del-act')?.addEventListener('click', async () => {
+    const alone = day && day.activities.length === 1;
+    if (!(await confirmDialog(t('Aktivität löschen?'), alone ? t('Es ist die einzige Aktivität des Tages – der Tag wird mitgelöscht.') : t('Die Aktivität wird mit ihren Tracks gelöscht.'), t('Löschen')))) return;
+    try {
+      await Api.post('/api/days/bulk-delete', { activities: [existing.id] });
+      await loadDays();
+      closeDrawer(true);
+      toast(t('Aktivität gelöscht'));
+      renderView(App.view === 'day' ? 'days' : App.view);
+      if (!alone && day) { location.hash = `#/day/${day.id}`; if (location.hash === `#/day/${day.id}`) openDay(day.id); }
+    } catch (e) { toast(e.message, true); }
+  });
   actsEl.addEventListener('input', (e) => {
     const card = e.target.closest('.act-card');
     if (card && (e.target.dataset.k === 'squad' || e.target.dataset.k === 'location')) syncCard(card);
@@ -1493,7 +1628,7 @@ function openForm(existing, preset = {}) {
       drawActs();
     }
   });
-  el.querySelector('#add-act').addEventListener('click', () => {
+  el.querySelector('#add-act')?.addEventListener('click', () => {
     collect();
     const last = acts[acts.length - 1];
     const next = last?.sport === 'ski' ? 'paragliding' : defaultSport();
@@ -1552,10 +1687,11 @@ function openForm(existing, preset = {}) {
         ...pinBody(a),
       });
     }
+    const { id: _id, ...activity } = activities[0];
     const body = {
       date: mode === 'day' ? form.date_day.value : mode === 'month' ? form.date_month.value : null,
       day_count: mode === 'day' && (d.day_count || 1) <= 1 ? 1 : Number(form.day_count.value || 1),
-      activities,
+      activity,
       applyPinToSameLocation: [...actsEl.querySelectorAll('[data-apply]')].some((x) => x.checked && !x.closest('[hidden]')),
     };
     if (mode === 'none') {
@@ -1566,14 +1702,10 @@ function openForm(existing, preset = {}) {
     if (mode === 'day' && !body.date) { fail(t('Bitte wähl ein Datum.')); return; }
     if (mode === 'month' && !body.date) { fail(t('Bitte wähl einen Monat.')); return; }
     try {
-      const savedDay = existing ? await Api.put(`/api/days/${existing.id}`, body) : await Api.post('/api/days', body);
-      if (body.applyPinToSameLocation) await loadDays();
-      else {
-        const i = App.days.findIndex((x) => x.id === savedDay.id);
-        if (i >= 0) App.days[i] = savedDay; else App.days.push(savedDay);
-      }
+      const savedDay = existing ? await Api.put(`/api/days/activities/${existing.id}`, body) : await Api.post('/api/days/activities', body);
+      await loadDays(); // a moved activity may have changed (or emptied) another day
       closeDrawer(true);
-      toast(existing ? t('Gespeichert') : t('Tag eingetragen'));
+      toast(existing ? t('Gespeichert') : t('Aktivität eingetragen'));
       // show the new day: switch sport/period if it would be hidden
       if (!existing) {
         const sp = activeSport();
@@ -1621,9 +1753,11 @@ function viewMap(main) {
     const pv = previews.filter((p) => ids.has(p.day_id) && (sport === 'all' || p.sport === sport) && state.cats.has(sport === 'all' ? p.sport : p.type));
     // pins per activity position (placeRows): a day at two places has two pins
     BigMap.mount(main.querySelector('#bigmap'), state.pins ? days.flatMap(placeRows) : [], { previews: state.tracks ? pv : [], cats, sport, days });
-    const missing = days.filter((d) => d.lat == null).length;
-    main.querySelector('#mp-sum').textContent = `${t('{shown} von {total} Tagen auf der Karte', { shown: withPos.length, total: days.length })} · ${tn(pv.length, '{n} Track', '{n} Tracks')}${missing ? ` · ${t('{n} ohne Position', { n: missing })}` : ''}`;
-    const places = computeStats(withPos, cats).places.slice(0, 12);
+    // counted in activities, like everything outside the ski tab
+    const actsShown = days.flatMap((d) => d.acts);
+    const missing = actsShown.filter((a) => a.lat == null).length;
+    main.querySelector('#mp-sum').textContent = `${t('{shown} von {total} Aktivitäten auf der Karte', { shown: actsShown.length - missing, total: actsShown.length })} · ${tn(pv.length, '{n} Track', '{n} Tracks')}${missing ? ` · ${t('{n} ohne Position', { n: missing })}` : ''}`;
+    const places = computeStats(withPos.flatMap(actRows).filter((r) => r.lat != null), cats).places.slice(0, 12);
     main.querySelector('#mp-list').innerHTML = places.map((p, i) => {
       const top = Object.entries(p.byCat).sort((a, b) => b[1] - a[1])[0]?.[0];
       return `<a href="#" data-i="${i}"><i class="swatch" style="background:${catColor.get(top) || 'var(--accent)'}"></i><span class="grow">${esc(p.name)}</span><span class="muted num">${p.total}</span></a>`;
