@@ -140,17 +140,11 @@ function createImporter(userId, { tz = 0 } = {}) {
         dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
         const note = [o.name, o.description].filter(Boolean).join('\n');
         if (!dayId) {
-          const day = store.normalizeDay({ date, notes: note });
+          const day = store.normalizeDay({ date });
           day.source = o.source || 'track';
           dayId = store.insertDay(userId, day);
           report.daysCreated++;
-        } else {
-          const day = store.getDay(userId, dayId);
-          if (note && !(day.notes || '').includes(note)) {
-            db.prepare('UPDATE days SET notes = ? WHERE id = ?').run([day.notes, note].filter(Boolean).join('\n\n').slice(0, 5000), dayId);
-          }
-          if (!dayByDate.has(date)) report.daysAdded++;
-        }
+        } else if (!dayByDate.has(date)) report.daysAdded++;
         dayByDate.set(date, dayId);
         const num = (v, max) => (v != null && Number.isFinite(Number(v)) && v >= 0 && v <= max ? Math.round(v) : null);
         const act = store.normalizeActivity({
@@ -159,6 +153,7 @@ function createImporter(userId, { tz = 0 } = {}) {
           distance_m: track ? null : num(p.distance_m ?? t.distance_m, 2000000),
           duration_s: track ? null : num(p.moving_s ?? t.moving_s ?? p.elapsed_s ?? t.elapsed_s, 30 * 86400),
           vertical_m: track || store.isAssisted(mapped) ? null : num(p.ascent_m ?? t.ascent_m, 20000),
+          notes: note, // the recording's name and description belong to this activity
         });
         const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(dayId).p;
         const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: externalId });

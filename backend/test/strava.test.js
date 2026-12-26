@@ -114,6 +114,9 @@ test('preview, import, and a second run that adds nothing', async () => {
   assert.strictEqual(tour.tracks[0].format, 'gpx');
   assert.match(days[0].notes, /Skitour Rosskogel/);
   assert.match(days[0].notes, /Gleitschirm Flug Hausberg/);
+  // each activity keeps its own name and description (notes are per activity)
+  assert.match(tour.notes, /^Skitour Rosskogel\nPulver/);
+  assert.strictEqual(days[0].activities[1].notes, 'Gleitschirm Flug Hausberg');
   // a description without a name still reaches the notes of an existing day
   assert.match(days[1].notes, /Laufband, locker/);
   assert.strictEqual(days[0].source, 'strava');
@@ -192,4 +195,30 @@ test('an empty upload is refused and leaves nothing behind', async () => {
   const r = await post('/api/import/strava', Buffer.alloc(0), false);
   assert.strictEqual(r.status, 400);
   assert.deepStrictEqual(fs.readdirSync(path.join(process.env.DATA_DIR, 'tmp')), []);
+});
+
+test('the same recording again (a watch import, here a second Strava id): not added, its name and description go to the existing activity once', async () => {
+  const zipOf = (id, name, desc) => makeZip([
+    { name: 'e/activities.csv', data: [HEADER, row(id, 'Sep 1, 2026, 8:00:00 AM', name, 'Hike', desc, 6, `activities/${id}.gpx`, 500)].join('\n') },
+    { name: `e/activities/${id}.gpx`, data: gpx('2026-09-01T08:00:00Z', 60) },
+  ]);
+  const run = async (zip) => {
+    const up = await post('/api/import/strava?tz=-60', zip, false);
+    return (await post(`/api/import/strava/${up.body.token}`, { tz: -60 })).body;
+  };
+  const first = await run(zipOf(201, 'Watch hike', ''));
+  assert.strictEqual(first.imported, 1);
+  const day = () => store.listDays(userId).find((d) => d.date === '2026-09-01');
+  const before = day().activities;
+  assert.strictEqual(before.length, 1);
+  const second = await run(zipOf(202, 'Hike to the hut', 'Great view'));
+  assert.strictEqual(second.duplicates, 1);
+  assert.strictEqual(second.merged, 1);
+  const acts = day().activities;
+  assert.strictEqual(acts.length, 1);
+  assert.strictEqual(acts[0].notes, 'Watch hike\n\nHike to the hut\nGreat view');
+  assert.strictEqual(acts[0].tracks.length, 1);
+  // a third copy adds nothing twice
+  await run(zipOf(203, 'Hike to the hut', 'Great view'));
+  assert.strictEqual(day().activities[0].notes, 'Watch hike\n\nHike to the hut\nGreat view');
 });

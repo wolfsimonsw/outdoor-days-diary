@@ -90,6 +90,7 @@ function repairNullIsland() {
     const hasTrack = db.prepare('SELECT 1 FROM tracks WHERE day_id = ? LIMIT 1').get(id);
     if (before && !hasTrack && before.location && shared.get(before.location) > 1) {
       db.prepare("UPDATE days SET location = '' WHERE id = ?").run(id);
+      db.prepare('UPDATE activities SET location = NULL WHERE day_id = ? AND lower(trim(location)) = lower(trim(?))').run(id, before.location);
       out.placesCleared++;
     }
     store.pinDayToTrack(id);

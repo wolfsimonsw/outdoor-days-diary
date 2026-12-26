@@ -20,11 +20,13 @@
 
 ## Features
 
-- **Days with several activities.** A day has a place, weather, crew,
-  rating and notes, and one or more activities: a ski tour in the morning
-  and a flight in the afternoon are one day with two activities. Each
-  activity has its sport and type, conditions, vertical, distance and
-  duration, the sport's own fields and its own GPS tracks.
+- **Days with several activities.** A day has one or more activities: a
+  ski tour in the morning and a flight in the afternoon are one day with
+  two activities. Each activity has its own place, map pin, weather, crew,
+  rating and notes, its sport and type, conditions, vertical, distance and
+  duration, the sport's own fields and its own GPS tracks. Lists show one
+  row per activity; statistics still count days (a day at two places counts
+  once for each place).
 - **Sports and types** – 9 sports, 71 types, covering what Garmin and
   Suunto watches (every FIT sport and sub-sport) and Strava (every sport
   type) record:
@@ -68,10 +70,10 @@
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
-- **Edit several days at once** in the Days list: select days (or all
-  shown after a search or filter) and set place, weather, crew (replace, or
-  add a person), rating, conditions, notes or the sport/type (e.g. all trail
-  runs → road runs) on all of them – or delete them.
+- **Edit several activities at once** in the Days list: select activities
+  (or all shown after a search or filter) and set place, weather, crew
+  (replace, or add a person), rating, conditions, notes or the sport/type
+  (e.g. all trail runs → road runs) on all of them – or delete them.
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the
@@ -92,7 +94,8 @@
   peak the track tops out on (within 80 m, at summit height) or the ski
   area it runs through – what the activity benefits from, as above.
   Older days get the same as proposals to pick from (More → Import →
-  Fill in places and summits).
+  Fill in places and summits); "Details" shows a proposal on a map with the
+  track, where it comes from and how far from the track it lies.
 - **Find duplicates** (More → Duplicates): several days on one date, the
   same sport twice on one day (logged by hand *and* imported from Strava;
   two recorded rides only when their times overlap),
@@ -119,7 +122,10 @@
   earlier too, which re-maps them in bulk. Activities land on their
   day (added to an existing day if there is one), with their GPS tracks.
   Flights are recognised by name, since Strava has no paragliding type.
-  Re-importing a newer export adds only what's new.
+  Re-importing a newer export adds only what's new – nothing is
+  overwritten. Name and description go to the activity's notes; when the
+  same recording came from your watch already, they are added to that
+  activity instead. Photos are not imported.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.

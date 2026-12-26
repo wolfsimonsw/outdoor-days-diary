@@ -566,6 +566,14 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
 /* day detail: one section per activity */
 .act-section { border-left: 3px solid var(--c); padding: 2px 0 2px 14px; display: flex; flex-direction: column; gap: 12px; }
 .act-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* place, weather, crew, rating of one activity (day view) */
+.act-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--text-2); font-size: 14px; }
+.act-meta > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.act-meta svg { width: 15px; height: 15px; flex: none; opacity: 0.75; }
+.act-meta .stars { font-size: 14px; }
+/* place, crew, rating, notes, pin of one activity (form) */
+.act-context { border-top: 1px dashed var(--border); padding-top: 12px; }
+.act-context .pinmap { height: 200px; }
 .act-title > svg { width: 20px; height: 20px; color: var(--c); }
 .act-title h3 { margin: 0; font-size: 17px; }
 .act-title .act-time { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -722,6 +730,20 @@ svg.tiny { width: 11px; height: 11px; color: var(--danger); }
 .dialog.dup-compare { width: min(980px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; }
 .dup-compare-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
 .dup-compare-head > div { flex: 1; min-width: 0; }
+/* place/summit proposals (Import) and their details popup */
+.pp-wrap { overflow: auto; max-height: 420px; }
+.pp-table td { vertical-align: top; }
+.pp-table td:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pp-act { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-act + .pp-act { margin-top: 8px; }
+.pp-act-name { font-size: 12px; font-weight: 700; color: var(--c); }
+.pp-act .check { overflow-wrap: anywhere; }
+.pp-sec { margin-top: 14px; border-left: 3px solid var(--c); padding-left: 10px; }
+.pp-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; }
+.pp-sec h3 svg { width: 18px; height: 18px; color: var(--c); }
+.pp-detail tr.pp-prop th, .pp-detail tr.pp-prop td { background: color-mix(in srgb, var(--c) 10%, transparent); }
+.pp-mark-icon { background: none; border: none; }
+.pp-mark { width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; color: #fff; box-sizing: border-box; }
 .dup-map { height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
 .dup-table-wrap { overflow-x: auto; margin-top: 14px; }
 table.dup-table th[scope=row] { text-align: left; color: var(--text-2); font-weight: 550; white-space: nowrap; }

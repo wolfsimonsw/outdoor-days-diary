@@ -96,8 +96,11 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
 
 ## Data model
 
-- `days`: one row per day (or log entry), owned by a user: place, weather,
-  crew, rating, notes, position. `date` is `YYYY-MM-DD` (`date_precision`
+- `days`: one row per day (or log entry), owned by a user: date, day_count,
+  source. Its place, weather, crew, rating, notes and position are only a
+  summary of its activities (`syncDay` in days-store.js: places and crews
+  joined without repeats, the best rating, the strongest pin) – kept up to
+  date by every write, never edited directly. `date` is `YYYY-MM-DD` (`date_precision`
   'day'), `YYYY-MM` ('month' – older logs only have months) or NULL
   ('none'); then `year` and/or `season` say where it belongs. `year` is
   the calendar year, `season` the ski season (Aug 1 – Jul 31, "2025/26");
@@ -106,12 +109,21 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   manual | xlsx | track | strava | garmin | suunto. Coordinates: `coord_source` is 'track'
   (from an attached track: summit for types flagged `summit`, else start),
   'manual' (user pin; wins over everything) or 'approx' (from `places.js`
-  by name).
+  by name) – per activity, like the place.
 - `activities`: 1..n per day (`position` orders them; the first is the
   day's "primary" one for stacked charts). `sport` + `type` must exist in
   `sports.js`; `details` is JSON holding only the fields that sport/type
   defines (validated by kind: text/int/num/select). `conditions`,
-  `vertical_m`, `distance_m`, `duration_s` are common to all. Empty
+  `vertical_m`, `distance_m`, `duration_s` are common to all, and (since
+  1.0.17, the user's choice "fully per activity") `location`, `squad`,
+  `weather`, `rating`, `notes`, `lat`/`lon`/`coord_source`: where, with
+  whom and how it was belong to the activity. The 1.0.17 migration copied
+  them from each day to all its activities (notes to the first only). Day-level
+  values in a request (older clients, imports that know only the day) go to
+  the activities without their own (`inheritDayFields`). Statistics still
+  count days (the user's rule: Skitage, days per place, crew days): a day
+  counts once for each distinct place or crew member of its activities
+  (`actsContext` in lib.js, used by `project()`). Empty
   totals are filled from the activity's tracks, except vertical for
   assisted types and any flight (`ASSISTED_ASCENT`, derived from the
   `assisted` flags in sports.js). A type that moves to another sport needs a
@@ -152,7 +164,12 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   claims the file (renamed `.importing`, so a token is single use) and
   yields to the event loop every 25 activities. Files without positions
   (indoor sessions) throw `code: 'no_gps'`: imported without a track and
-  counted as `noGps`, not as an error. Dates in activities.csv are UTC; the browser sends its
+  counted as `noGps`, not as an error. Name and description go to the new
+  activity's notes; an activity already imported is skipped (never
+  overwritten); a Strava activity whose track starts with one already there
+  (a watch import) is not added, but its name and description are appended
+  to that activity's notes once (and it gets the Strava id if it has none).
+  Photos are not imported. Dates in activities.csv are UTC; the browser sends its
   offset (`tz`), so a day can be off by one around DST changes at most.
 
 - Garmin/Suunto bulk import (`routes/files.js`): the browser uploads each
@@ -185,9 +202,14 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   track pins), else by the types' `places`: peak → the summit, resort →
   nearest ski area within 3.5 km of the track (FTT short name via
   `resortName`), both (flying) → summit, else ski area / peak near the
-  launch. `fillDay` runs after each import (activity-import.js, Strava,
-  track attach); older days: Import → "Orte und Gipfel ergänzen"
-  (GET/POST /api/days/place-proposals, the user ticks what is applied).
+  launch. Per activity: `guessDay` answers `locations` and `summits`
+  { activityId: name } and `at` (where each guess lies, its source own |
+  resort | peak, height, distance from the track). `fillDay` runs after
+  each import (activity-import.js, Strava, track attach); older days: Import
+  → "Orte und Gipfel ergänzen" (GET/POST /api/days/place-proposals, the user
+  ticks what is applied; "Details" opens `openProposalDetails`: map with the
+  tracks and a marker per guess, the activity's values, tick boxes mirrored
+  to the list).
 - Garmin sync (`garmin.js`): per user `garmin_sync` (Personal API key,
   since, include_indoor, enabled, synced_until, last run/ok/error/report)
   and `garmin_seen` (every Garmin activityId looked at, with its outcome –
@@ -264,16 +286,19 @@ once a season.
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
 - Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
-  Tage (`viewDays`) has "Mehrere bearbeiten" too (state `DS`, kept while the
-  app is open; `dayRowHtml(d, sel)` renders the tick box): `dayBulkDialog`
-  sends only the ticked fields to `POST /api/days/bulk-edit` (`bulkEditDays`:
-  location, weather, squad, rating, notes; `addSquad` adds names without
-  doubles; `conditions` only on the activities shown under the sport chips;
-  `retype` { sport, type, activities } switches activities – the dialog offers
-  "von" (types among the selection) → "nach"; details the new type lacks are
-  dropped by normalizeActivity);
-  "Löschen …" → `POST /api/days/bulk-delete` (one transaction, then the
-  track files). Both refuse everything if one id is not the user's.
+  Tage (`viewDays`) and the overview's "Zuletzt" list one row per activity
+  (`actRows`: a day-like object per activity, `actId` set, drawn by
+  `dayRowHtml`); counts in the list stay in days. "Mehrere bearbeiten"
+  (state `DS`, activity ids, kept while the app is open): `dayBulkDialog`
+  sends only the ticked fields to `POST /api/days/bulk-edit`
+  (`bulkEditActivities`: location, weather, squad, rating, notes,
+  conditions; `addSquad` adds names without doubles; `retype` { sport, type }
+  – the dialog's "von" narrows the type change to one type of the selection,
+  sent as a second request; details the new type lacks are dropped by
+  normalizeActivity); "Löschen …" → `POST /api/days/bulk-delete`
+  (`bulkDeleteActivities`: a day left empty goes too; then the track files).
+  Both refuse everything if one id is not the user's. The map pins per
+  activity position (`placeRows`), the day map too.
   Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
   tours of the chosen season with the tour fields of sports.js (summit,
   outcome/turn_reason, aspect_up/down, avy, avy_problems, alarm); linked

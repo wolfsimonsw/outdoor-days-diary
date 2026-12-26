@@ -93,7 +93,7 @@ function dayLinkHtml(d, color) {
 /* ---------------- overview map ---------------- */
 const BigMap = {
   map: null,
-  async mount(el, days, { previews, cats, sport }) {
+  async mount(el, days, { previews, cats, sport, days: allDays }) {
     const catColor = new Map(cats.map((c) => [c.key, c.color]));
     const colorOf = (d) => catColor.get(d.cat) || 'var(--accent)';
     this.destroy();
@@ -124,7 +124,7 @@ const BigMap = {
     }
 
     // tracks
-    const byId = new Map(days.map((d) => [d.id, d]));
+    const byId = new Map((allDays || days).map((d) => [d.id, d]));
     const trackLayer = L.layerGroup().addTo(map);
     for (const p of previews) {
       const d = byId.get(p.day_id);
@@ -179,10 +179,16 @@ function mountDayMap(el, day, tracks) {
     }
   }
   if (!tracks.length && day.lat != null) {
-    if (day.coord_source === 'approx') {
-      L.circle([day.lat, day.lon], { radius: 1500, color, weight: 1.5, dashArray: '5 5', fillOpacity: 0.08 }).addTo(map);
+    // a pin per activity position (place is per activity); the day's own as a fallback
+    const spots = new Map();
+    for (const a of day.activities) if (a.lat != null && a.lon != null) spots.set(`${a.lat.toFixed(4)},${a.lon.toFixed(4)}`, a);
+    const pins = spots.size ? [...spots.values()] : [{ ...firstAct, lat: day.lat, lon: day.lon, coord_source: day.coord_source }];
+    for (const p of pins) {
+      if (p.coord_source === 'approx') L.circle([p.lat, p.lon], { radius: 1500, color: resolveColor(actColor(p)), weight: 1.5, dashArray: '5 5', fillOpacity: 0.08 }).addTo(map);
+      const m = L.marker([p.lat, p.lon], { icon: countPin(1, [{ value: 1, color: actColor(p) }]) }).addTo(map);
+      if (p.location) m.bindTooltip(p.location, { direction: 'top', offset: [0, -14] });
     }
-    L.marker([day.lat, day.lon], { icon: countPin(1, [{ value: 1, color: actColor(firstAct) }]) }).addTo(map);
+    if (pins.length > 1) map.fitBounds(pins.map((p) => [p.lat, p.lon]), { padding: [36, 36], maxZoom: 13 });
   }
   sizeSoon(map);
   return {

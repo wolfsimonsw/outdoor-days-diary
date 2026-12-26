@@ -19,7 +19,8 @@
 const fs = require('fs');
 const path = require('path');
 const { db } = require('./db');
-const { SPORTS } = require('./days-store');
+const store = require('./days-store');
+const { SPORTS } = store;
 const FTT_RESORTS = require('../public/app/ftt-resorts');
 
 const PLACES_FILE = path.join(__dirname, '..', 'public', 'app', 'data', 'places.json');
@@ -132,87 +133,116 @@ function nearest(index, points, maxM, step = 1) {
 function ownPlace(userId, dayId, lat, lon) {
   if (lat == null || lon == null) return null;
   const box = OWN_M / 111000;
-  const rows = db.prepare(`SELECT location, lat, lon FROM days WHERE user_id = ? AND id != ? AND location != ''
+  // the places of the user's activities on other days (since 1.0.17 the place is per activity)
+  const rows = db.prepare(`SELECT location, lat, lon FROM activities WHERE user_id = ? AND day_id != ? AND trim(COALESCE(location, '')) != ''
     AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND coord_source IN ('manual', 'track')`)
     .all(userId, dayId, lat - box, lat + box, lon - box * 1.6, lon + box * 1.6);
   let best = null;
   let bestD = Infinity;
   for (const r of rows) {
     const d = dist(lat, lon, r.lat, r.lon);
-    if (d <= OWN_M && d < bestD) { best = r.location; bestD = d; }
+    if (d <= OWN_M && d < bestD) { best = r; bestD = d; }
   }
-  return best;
+  return best && { name: best.location, lat: best.lat, lon: best.lon, dist_m: Math.round(bestD) };
+}
+
+/** Distance in metres from the nearest track point to a position. */
+function minDist(points, lat, lon) {
+  let m = Infinity;
+  for (const p of points) m = Math.min(m, dist(p[0], p[1], lat, lon));
+  return Number.isFinite(m) ? Math.round(m) : null;
 }
 
 /**
- * What could be filled in on a day: { location, summits: { activityId: name } }
- * with only the fields that are empty now and have a guess (null if nothing).
+ * What could be filled in on a day: { location, locations: { activityId:
+ * name }, summits: { activityId: name }, at: { 'loc:<id>' | 'summit:<id>':
+ * { lat, lon, ele?, from: own | resort | peak, dist_m } } } with only the
+ * fields that are empty now and have a guess (null if nothing). The place is
+ * per activity (1.0.17); `location` is the first guess, for lists; `at` says
+ * where a guess lies and how far from the track (the import's detail popup).
  */
 function guessDay(userId, dayId) {
   const day = db.prepare('SELECT * FROM days WHERE id = ? AND user_id = ?').get(dayId, userId);
   if (!day) return null;
   const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(dayId);
-  const needLocation = !String(day.location || '').trim();
-  const out = { location: null, summits: {} };
-  const found = []; // [{ summit, points, places }]
+  const out = { location: null, locations: {}, summits: {}, at: {} };
+  const P = loadPlaces();
   for (const a of acts) {
     const t = typeOf(a.sport, a.type);
     const details = (() => { try { return JSON.parse(a.details || '{}'); } catch { return {}; } })();
     const needSummit = hasSummitField(a.sport, a.type) && !String(details.summit || '').trim();
-    if (!needSummit && !(needLocation && t?.places)) continue;
+    const needLocation = !String(a.location || '').trim();
+    if (!needSummit && !needLocation) continue;
     const points = pointsOf(a.id);
     const summit = points.length && (needSummit || t?.places?.includes('peak')) ? summitOf(points) : null;
-    if (summit && needSummit) out.summits[a.id] = summit.name;
-    found.push({ summit, points, places: t?.places || [] });
-  }
-  if (needLocation) {
-    let loc = ownPlace(userId, dayId, day.lat, day.lon);
-    const P = loadPlaces();
-    for (const f of found) {
-      if (loc || !P) break;
-      const wantsPeak = f.places.includes('peak');
-      const wantsResort = f.places.includes('resort');
-      if (wantsPeak && !wantsResort && f.summit) loc = f.summit.name;
-      else if (wantsResort && !wantsPeak && f.points.length) {
-        const r = nearest(P.resorts, f.points, RESORT_M, Math.max(1, Math.floor(f.points.length / 300)));
-        if (r) loc = resortName(r.name);
-      } else if (wantsPeak && wantsResort && f.points.length) {
+    if (summit && needSummit) {
+      out.summits[a.id] = summit.name;
+      out.at[`summit:${a.id}`] = { lat: summit.lat, lon: summit.lon, ele: summit.ele ?? null, from: 'peak', dist_m: minDist(points, summit.lat, summit.lon) };
+    }
+    if (!needLocation) continue;
+    const own = ownPlace(userId, dayId, a.lat, a.lon);
+    let loc = own?.name || null;
+    let where = own ? { lat: own.lat, lon: own.lon, from: 'own', dist_m: points.length ? minDist(points, own.lat, own.lon) : own.dist_m } : null;
+    const places = t?.places || [];
+    const at = (it, from) => ({ lat: it.lat, lon: it.lon, ele: it.ele ?? null, from, dist_m: minDist(points, it.lat, it.lon) });
+    if (!loc && P && points.length) {
+      const wantsPeak = places.includes('peak');
+      const wantsResort = places.includes('resort');
+      if (wantsPeak && !wantsResort && summit) { loc = summit.name; where = at(summit, 'peak'); }
+      else if (wantsResort && !wantsPeak) {
+        const r = nearest(P.resorts, points, RESORT_M, Math.max(1, Math.floor(points.length / 300)));
+        if (r) { loc = resortName(r.name); where = at(r, 'resort'); }
+      } else if (wantsPeak && wantsResort) {
         // a flight: the summit of a hike & fly, else what is near the launch
-        const start = [f.points[0]];
-        const r = f.summit ? null : nearest(P.resorts, start, RESORT_M);
-        const p = f.summit || nearest(P.peaks, start, LAUNCH_PEAK_M);
-        loc = f.summit ? f.summit.name : r ? resortName(r.name) : p ? p.name : null;
+        const start = [points[0]];
+        const r = summit ? null : nearest(P.resorts, start, RESORT_M);
+        const p = summit || nearest(P.peaks, start, LAUNCH_PEAK_M);
+        if (summit) { loc = summit.name; where = at(summit, 'peak'); }
+        else if (r) { loc = resortName(r.name); where = at(r, 'resort'); }
+        else if (p) { loc = p.name; where = at(p, 'peak'); }
       }
     }
-    if (loc) out.location = loc;
+    if (loc) {
+      out.locations[a.id] = loc;
+      out.location = out.location || loc;
+      if (where) out.at[`loc:${a.id}`] = where;
+    }
   }
   return out.location || Object.keys(out.summits).length ? out : null;
 }
 
 /**
- * Writes a guess (or the parts of it the user kept) into the day, again
- * only into fields that are still empty. Returns what was filled.
+ * Writes a guess (or the parts of it the user kept) into the day's
+ * activities, again only into fields that are still empty: `locations` per
+ * activity, or one `location` for every activity without a place. Returns
+ * what was filled.
  */
 function applyGuess(userId, dayId, g) {
   const res = { location: false, summits: 0 };
   db.transaction(() => {
     const day = db.prepare('SELECT * FROM days WHERE id = ? AND user_id = ?').get(dayId, userId);
     if (!day) return;
-    const loc = String(g.location || '').trim().slice(0, 120);
-    if (loc && !String(day.location || '').trim()) {
-      db.prepare('UPDATE days SET location = ? WHERE id = ?').run(loc, dayId);
+    const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(dayId);
+    const one = String(g.location || '').trim().slice(0, 120);
+    const per = g.locations && typeof g.locations === 'object' ? g.locations : null;
+    for (const a of acts) {
+      if (String(a.location || '').trim()) continue;
+      const loc = per ? String(per[a.id] || '').trim().slice(0, 120) : one;
+      if (!loc) continue;
+      db.prepare('UPDATE activities SET location = ? WHERE id = ?').run(loc, a.id);
       res.location = true;
     }
     for (const [actId, name] of Object.entries(g.summits || {})) {
-      const a = db.prepare('SELECT * FROM activities WHERE id = ? AND day_id = ?').get(actId, dayId);
-      const s = String(name || '').trim().slice(0, 200);
-      if (!a || !s || !hasSummitField(a.sport, a.type)) continue;
+      const a = acts.find((x) => String(x.id) === String(actId));
+      const s2 = String(name || '').trim().slice(0, 200);
+      if (!a || !s2 || !hasSummitField(a.sport, a.type)) continue;
       const details = (() => { try { return JSON.parse(a.details || '{}'); } catch { return {}; } })();
       if (String(details.summit || '').trim()) continue;
-      details.summit = s;
+      details.summit = s2;
       db.prepare('UPDATE activities SET details = ? WHERE id = ?').run(JSON.stringify(details), a.id);
       res.summits++;
     }
+    if (res.location) store.pinDayToTrack(dayId); // approximate pins for the new names; and the summary
   })();
   return res;
 }

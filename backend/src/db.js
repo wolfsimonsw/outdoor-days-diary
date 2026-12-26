@@ -72,6 +72,16 @@ const SCHEMA = `
     duration_s INTEGER,
     time_from TEXT,            -- 'HH:MM' local, typed by hand (tracks carry their own times)
     time_to TEXT,
+    -- where, with whom, how it was: per activity since 1.0.17 (the day's
+    -- columns of the same names are a summary of these, see syncDay)
+    location TEXT,
+    squad TEXT,
+    weather TEXT,
+    rating INTEGER,
+    notes TEXT,
+    lat REAL,
+    lon REAL,
+    coord_source TEXT,         -- 'manual' | 'track' | 'approx', as on days
     details TEXT NOT NULL DEFAULT '{}',
     external_id TEXT,          -- 'strava:<id>', 'garmin:<id>', 'fit:<serial>:<created>', 'file:<sha1>': skips re-imports
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -225,7 +235,8 @@ const MOVED_TYPES = [
  * from an older version, including the ski-only layout.
  */
 function migrate() {
-  if (!migrateFromSkiSeasonStats()) db.exec(SCHEMA);
+  const fromSki = migrateFromSkiSeasonStats();
+  if (!fromSki) db.exec(SCHEMA);
   db.exec(SCHEMA); // tables added in later versions (all CREATE ... IF NOT EXISTS)
   // Columns added later (SCHEMA has them for new databases).
   const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
@@ -234,6 +245,26 @@ function migrate() {
   const actCols = db.prepare('PRAGMA table_info(activities)').all().map((c) => c.name);
   // hand-entered start and end time of an activity (1.0.14)
   if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');
+  // place, crew, weather, rating, notes and pin per activity (1.0.17): each
+  // activity takes its day's values once – the notes only the first one
+  if (!actCols.includes('location') || fromSki) {
+    db.transaction(() => {
+      if (!actCols.includes('location') && !fromSki) {
+        for (const c of ['location TEXT', 'squad TEXT', 'weather TEXT', 'rating INTEGER', 'notes TEXT', 'lat REAL', 'lon REAL', 'coord_source TEXT']) db.exec(`ALTER TABLE activities ADD COLUMN ${c}`);
+      }
+      const n = db.prepare(`UPDATE activities SET
+          location = (SELECT NULLIF(trim(d.location), '') FROM days d WHERE d.id = activities.day_id),
+          squad = (SELECT d.squad FROM days d WHERE d.id = activities.day_id),
+          weather = (SELECT d.weather FROM days d WHERE d.id = activities.day_id),
+          rating = (SELECT d.rating FROM days d WHERE d.id = activities.day_id),
+          lat = (SELECT d.lat FROM days d WHERE d.id = activities.day_id),
+          lon = (SELECT d.lon FROM days d WHERE d.id = activities.day_id),
+          coord_source = (SELECT d.coord_source FROM days d WHERE d.id = activities.day_id)`).run().changes;
+      db.exec(`UPDATE activities SET notes = (SELECT d.notes FROM days d WHERE d.id = activities.day_id)
+        WHERE id IN (SELECT (SELECT a2.id FROM activities a2 WHERE a2.day_id = d.id ORDER BY a2.position, a2.id LIMIT 1) FROM days d)`);
+      if (n) console.log(`[db] place, crew, weather, rating, notes and pin moved to ${n} activities`);
+    })();
+  }
   for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
     const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
     if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);

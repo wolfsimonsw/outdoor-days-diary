@@ -1,23 +1,26 @@
 // Days and their activities.
 //   GET    /api/days          all of the user's days, each with activities[] (each with tracks[])
 //   GET    /api/days/:id
-//   POST   /api/days          { ...day fields, activities: [{ sport, type, conditions, vertical_m,
-//                              distance_m, duration_s, details }], applyPinToSameLocation }
+//   POST   /api/days          { date …, activities: [{ sport, type, conditions, vertical_m,
+//                              distance_m, duration_s, time_from, time_to, location, squad,
+//                              weather, rating, notes, lat, lon, details }], applyPinToSameLocation }
+//                              (place … at day level still work: they go to activities without)
 //   PUT    /api/days/:id      same; activities given = the day's new list: an entry with the id
 //                              of an existing activity updates it, one without id is added,
 //                              existing ones left out are deleted (with their tracks)
 //   DELETE /api/days/:id
 //   POST   /api/days/bulk-details        { activities: [ids], details: { field: value } } – the
 //                                         same detail values on many activities ('' clears)
-//   POST   /api/days/bulk-edit           { days: [ids], set: { location, weather, squad, rating,
-//                                         notes }, addSquad, activities: [ids], conditions,
-//                                         retype: { sport, type, activities: [ids] } } (Tage)
-//   POST   /api/days/bulk-delete         { days: [ids] } – with activities and track files
+//   POST   /api/days/bulk-edit           { activities: [ids], set: { location, weather, squad,
+//                                         rating, notes, conditions }, addSquad, retype: { sport,
+//                                         type } } (Tage → "Mehrere bearbeiten")
+//   POST   /api/days/bulk-delete         { activities: [ids] } – with tracks; emptied days go too
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one
 //   POST   /api/days/:id/merge-activities { keep, drop } – two activities of this day into one
 //   GET    /api/days/place-proposals      places and summits the tracks suggest for days
 //                                         where they are empty (place-guess.js)
-//   POST   /api/days/place-proposals      { items: [{ dayId, location?, summits?: { activityId: name } }] }
+//   POST   /api/days/place-proposals      { items: [{ dayId, locations?: { activityId: name } (or one
+//                                         location?), summits?: { activityId: name } }] }
 //                                         – fills the chosen ones, only where still empty
 const express = require('express');
 const { db } = require('../db');
@@ -39,7 +42,8 @@ router.post('/place-proposals', (req, res) => {
   for (const it of items) {
     if (!it || !Number.isInteger(Number(it.dayId))) continue;
     const summitsIn = it.summits && typeof it.summits === 'object' ? it.summits : {};
-    const r = placeGuess.applyGuess(req.user.id, Number(it.dayId), { location: typeof it.location === 'string' ? it.location : null, summits: summitsIn });
+    const locations = it.locations && typeof it.locations === 'object' ? it.locations : null;
+    const r = placeGuess.applyGuess(req.user.id, Number(it.dayId), { location: typeof it.location === 'string' ? it.location : null, locations, summits: summitsIn });
     if (r.location) places++;
     summits += r.summits;
   }
@@ -63,7 +67,7 @@ router.post('/', (req, res) => {
   day.source = 'manual';
   const list = activitiesFrom(req.body);
   if (!list || !list.length) throw new store.InputError('A day needs at least one activity');
-  const acts = list.map((a) => store.normalizeActivity(a));
+  const acts = store.inheritDayFields(req.body, list).map((a) => store.normalizeActivity(a));
   const id = store.createDay(req.user.id, day, acts);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, id);
   res.status(201).json(store.dayWithActivities(store.getDay(req.user.id, id)));
@@ -84,7 +88,7 @@ router.put('/:id', (req, res) => {
     const current = db.prepare('SELECT * FROM activities WHERE day_id = ?').all(existing.id);
     const byId = new Map(current.map((a) => [a.id, a]));
     const keep = new Set();
-    list.forEach((a, i) => {
+    store.inheritDayFields(req.body, list).forEach((a, i) => {
       const old = a.id != null ? byId.get(Number(a.id)) : null;
       if (a.id != null && !old) throw new store.InputError('Activity does not belong to this day');
       const row = { ...store.normalizeActivity(a, old), position: i };
@@ -97,8 +101,8 @@ router.put('/:id', (req, res) => {
     }
   })();
   store.deleteTrackFiles(removedTracks);
-  // Removing a manual pin (or a track) falls back to the track's position.
-  if (day.coord_source !== 'manual') store.pinDayToTrack(existing.id);
+  // Removing a manual pin (or a track) falls back to the track's position; then the day's summary.
+  store.pinDayToTrack(existing.id);
   if (req.body?.applyPinToSameLocation) applyPin(req.user.id, existing.id);
   res.json(store.dayWithActivities(store.getDay(req.user.id, existing.id)));
 });
@@ -113,10 +117,10 @@ router.post('/bulk-details', (req, res) => {
   }
 });
 
-// Many days at once (Tage → "Mehrere bearbeiten").
+// Many activities at once (Tage → "Mehrere bearbeiten").
 router.post('/bulk-edit', (req, res) => {
   try {
-    res.json({ updated: store.bulkEditDays(req.user.id, req.body) });
+    res.json({ updated: store.bulkEditActivities(req.user.id, req.body) });
   } catch (e) {
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
@@ -124,9 +128,9 @@ router.post('/bulk-edit', (req, res) => {
 });
 router.post('/bulk-delete', (req, res) => {
   try {
-    const { deleted, tracks } = store.bulkDeleteDays(req.user.id, req.body?.days);
+    const { deleted, daysDeleted, tracks } = store.bulkDeleteActivities(req.user.id, req.body?.activities);
     store.deleteTrackFiles(tracks);
-    res.json({ deleted });
+    res.json({ deleted, daysDeleted });
   } catch (e) {
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
@@ -167,15 +171,21 @@ router.delete('/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-/** Copies a day's manual pin to the user's other days at the same place that have no better position. */
+/** Copies the day's manual pins to the user's other activities at the same place that have no better position. */
 function applyPin(userId, dayId) {
-  const day = store.getDay(userId, dayId);
-  if (!day || day.coord_source !== 'manual' || !day.location) return;
-  db.prepare(
-    `UPDATE days SET lat = ?, lon = ?, coord_source = 'manual'
-     WHERE user_id = ? AND id != ? AND lower(trim(location)) = lower(trim(?))
-       AND (coord_source IS NULL OR coord_source = 'approx')`,
-  ).run(day.lat, day.lon, userId, day.id, day.location);
+  const pins = db.prepare("SELECT id, location, lat, lon FROM activities WHERE day_id = ? AND user_id = ? AND coord_source = 'manual' AND trim(COALESCE(location, '')) != ''").all(dayId, userId);
+  const touched = new Set();
+  for (const p of pins) {
+    const others = db.prepare(
+      `SELECT id, day_id FROM activities WHERE user_id = ? AND id != ? AND lower(trim(location)) = lower(trim(?))
+         AND (coord_source IS NULL OR coord_source = 'approx')`,
+    ).all(userId, p.id, p.location);
+    for (const o of others) {
+      db.prepare("UPDATE activities SET lat = ?, lon = ?, coord_source = 'manual' WHERE id = ?").run(p.lat, p.lon, o.id);
+      touched.add(o.day_id);
+    }
+  }
+  for (const d of touched) store.syncDay(d);
 }
 
 module.exports = router;

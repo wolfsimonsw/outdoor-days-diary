@@ -214,11 +214,41 @@ function catsFor(sport) {
   return sportDef(sport).types.map((x) => ({ key: x.key, label: typeLabel(sport, x.key, true), color: `var(${x.color})`, icon: x.icon }));
 }
 
+/** Distinct non-empty texts, first spelling kept, any case. */
+function uniqText(values) {
+  const seen = new Set();
+  return values.map((v) => String(v ?? '').trim()).filter((v) => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+}
+
+/**
+ * Place, crew, weather, rating, notes and pin of some activities of a day
+ * (they hold them since 1.0.17): places = the distinct places (statistics
+ * count a day once per place), location = them joined, crew joined without
+ * repeats, the best rating, the strongest pin (manual > track > approx).
+ */
+function actsContext(acts) {
+  const places = uniqText(acts.map((a) => a.location));
+  const rank = { manual: 0, track: 1, approx: 2 };
+  const pin = acts.filter((a) => a.lat != null && a.lon != null).sort((x, y) => (rank[x.coord_source] ?? 3) - (rank[y.coord_source] ?? 3))[0];
+  return {
+    places,
+    location: places.join(' · '),
+    squad: uniqText(acts.flatMap((a) => String(a.squad || '').split(','))).join(', '),
+    weather: uniqText(acts.map((a) => a.weather)).join(', '),
+    rating: Math.max(0, ...acts.map((a) => a.rating || 0)) || null,
+    notes: uniqText(acts.map((a) => a.notes)).join('\n\n'),
+    lat: pin?.lat ?? null,
+    lon: pin?.lon ?? null,
+    coord_source: pin?.coord_source ?? null,
+  };
+}
+
 /**
  * A day as one sport's view sees it (null if it has none of that sport):
  * acts = the matching activities, cat = the first one's category (sport in
  * the "all" view, else type), vertical = climbed metres (assisted ascents
- * left out), tracks of those activities (each with .act).
+ * left out), tracks of those activities (each with .act); place, crew,
+ * weather, rating, notes and pin from those activities (actsContext).
  */
 function project(d, sport) {
   const acts = sport === 'all' ? d.activities : d.activities.filter((a) => a.sport === sport);
@@ -226,7 +256,9 @@ function project(d, sport) {
   const catOf = (a) => (sport === 'all' ? a.sport : a.type);
   return {
     ...d,
+    ...actsContext(acts),
     acts,
+    catOf,
     cat: catOf(acts[0]),
     cats: [...new Set(acts.map(catOf))],
     tracks: acts.flatMap((a) => a.tracks.map((tr) => ({ ...tr, act: a }))),
@@ -408,14 +440,17 @@ function computeStats(days, cats) {
   const tracks = days.flatMap((d) => d.tracks.map((tr) => ({ ...tr, day: d })));
   const locations = new Map();
   for (const d of days) {
-    const key = (d.location || '').trim();
-    if (!key) continue;
-    const e = locations.get(key.toLowerCase()) || { name: key, total: 0, byCat: zero(), vert: 0, days: [] };
-    e.total += w(d);
-    e.byCat[d.cat] = (e.byCat[d.cat] || 0) + w(d);
-    e.vert += d.vertical;
-    e.days.push(d);
-    locations.set(key.toLowerCase(), e);
+    // a day counts once for each of its places (places are per activity)
+    for (const key of d.places || uniqText([d.location])) {
+      const here = d.acts.filter((a) => String(a.location || '').trim().toLowerCase() === key.toLowerCase());
+      const e = locations.get(key.toLowerCase()) || { name: key, total: 0, byCat: zero(), vert: 0, days: [] };
+      e.total += w(d);
+      const cat = here.length && d.catOf ? d.catOf(here[0]) : d.cat;
+      e.byCat[cat] = (e.byCat[cat] || 0) + w(d);
+      e.vert += here.length ? here.reduce((x, a) => x + (isAssisted(a) ? 0 : a.vertical_m || 0), 0) : d.vertical;
+      e.days.push(d);
+      locations.set(key.toLowerCase(), e);
+    }
   }
   const crew = new Map();
   for (const d of days) {

@@ -10,6 +10,10 @@ const SPORTS = require('../public/app/sports');
 class InputError extends Error {}
 
 const DAY_TEXT = { location: 200, squad: 300, weather: 200, notes: 5000 };
+// where, with whom, how it was: per activity (1.0.17); the day's columns of
+// the same names are only a summary (syncDay)
+const ACT_TEXT = DAY_TEXT;
+const CONTEXT = ['location', 'squad', 'weather', 'rating', 'notes', 'lat', 'lon', 'coord_source'];
 
 function text(v, max) {
   if (v === null || v === undefined) return null;
@@ -41,6 +45,29 @@ function sportOf(key) {
 /** Lifts or thermals do the climbing (sports.js: assisted): its ascent is no vertical. */
 function isAssisted({ sport, type }) {
   return !!sportOf(sport)?.types.find((t) => t.key === type)?.assisted;
+}
+
+/**
+ * Pin of a day or an activity: a pin the user set (lat/lon in the body) wins;
+ * a track's position is set by pinDayToTrack and kept until the user moves it;
+ * else the gazetteer's approximate position for the place name.
+ */
+function setPin(out, b, locationBefore) {
+  if (has(b, 'lat') || has(b, 'lon')) {
+    const lat = b.lat === null || b.lat === '' || b.lat === undefined ? null : Number(b.lat);
+    const lon = b.lon === null || b.lon === '' || b.lon === undefined ? null : Number(b.lon);
+    if (lat === null || lon === null) {
+      out.lat = null; out.lon = null; out.coord_source = null;
+    } else {
+      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw new InputError('Invalid coordinates');
+      out.lat = Math.round(lat * 1e6) / 1e6; out.lon = Math.round(lon * 1e6) / 1e6; out.coord_source = 'manual';
+    }
+  }
+  if (!out.coord_source || (out.coord_source === 'approx' && out.location !== locationBefore)) {
+    const place = lookupPlace(out.location);
+    if (place) { out.lat = place.lat; out.lon = place.lon; out.coord_source = 'approx'; }
+    else if (out.coord_source === 'approx') { out.lat = null; out.lon = null; out.coord_source = null; }
+  }
 }
 
 /**
@@ -85,23 +112,7 @@ function normalizeDay(body, existing = null) {
   if (has(b, 'day_count')) out.day_count = intOrNull(b.day_count, 1, 60) || 1;
   if (has(b, 'rating')) out.rating = intOrNull(b.rating, 1, 5);
 
-  // Coordinates: a pin the user set wins over the gazetteer; a track's
-  // position is set by the track routes and kept unless the user moves it.
-  if (has(b, 'lat') || has(b, 'lon')) {
-    const lat = b.lat === null || b.lat === '' || b.lat === undefined ? null : Number(b.lat);
-    const lon = b.lon === null || b.lon === '' || b.lon === undefined ? null : Number(b.lon);
-    if (lat === null || lon === null) {
-      out.lat = null; out.lon = null; out.coord_source = null;
-    } else {
-      if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw new InputError('Invalid coordinates');
-      out.lat = Math.round(lat * 1e6) / 1e6; out.lon = Math.round(lon * 1e6) / 1e6; out.coord_source = 'manual';
-    }
-  }
-  if (!out.coord_source || (out.coord_source === 'approx' && out.location !== locationBefore)) {
-    const place = lookupPlace(out.location);
-    if (place) { out.lat = place.lat; out.lon = place.lon; out.coord_source = 'approx'; }
-    else if (out.coord_source === 'approx') { out.lat = null; out.lon = null; out.coord_source = null; }
-  }
+  setPin(out, b, locationBefore);
   return out;
 }
 
@@ -124,7 +135,8 @@ function normalizeActivity(body, existing = null) {
   const b = body || {};
   const out = existing
     ? { ...existing, details: typeof existing.details === 'string' ? JSON.parse(existing.details) : { ...(existing.details || {}) } }
-    : { sport: 'ski', type: 'resort', conditions: null, vertical_m: null, distance_m: null, duration_s: null, time_from: null, time_to: null, details: {} };
+    : { sport: 'ski', type: 'resort', conditions: null, vertical_m: null, distance_m: null, duration_s: null, time_from: null, time_to: null,
+      location: null, squad: null, weather: null, rating: null, notes: null, lat: null, lon: null, coord_source: null, details: {} };
   delete out.tracks;
   if (has(b, 'sport')) out.sport = String(b.sport || '');
   const sport = sportOf(out.sport);
@@ -141,6 +153,10 @@ function normalizeActivity(body, existing = null) {
   if (has(b, 'time_from')) out.time_from = hhmmOrNull(b.time_from, 'time_from');
   if (has(b, 'time_to')) out.time_to = hhmmOrNull(b.time_to, 'time_to');
   if (out.time_from && out.time_to && out.time_to <= out.time_from) throw new InputError('End time must be after start time');
+  const locationBefore = out.location;
+  for (const [k, max] of Object.entries(ACT_TEXT)) if (has(b, k)) out[k] = text(b[k], max);
+  if (has(b, 'rating')) out.rating = intOrNull(b.rating, 1, 5);
+  setPin(out, b, locationBefore);
 
   const given = b.details && typeof b.details === 'object' ? b.details : {};
   const details = {};
@@ -169,7 +185,7 @@ function normalizeActivity(body, existing = null) {
 
 const DAY_COLUMNS = ['date', 'date_precision', 'year', 'season', 'location', 'squad', 'weather', 'day_count', 'notes',
   'rating', 'lat', 'lon', 'coord_source', 'source', 'sort_key'];
-const ACT_COLUMNS = ['sport', 'type', 'position', 'conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'details', 'external_id'];
+const ACT_COLUMNS = ['sport', 'type', 'position', 'conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'details', 'external_id', ...CONTEXT];
 
 const actValues = (a) => ACT_COLUMNS.map((c) => (c === 'details' ? JSON.stringify(a.details || {}) : a[c] ?? null));
 
@@ -184,26 +200,76 @@ function updateDay(id, day) {
   db.prepare(
     `UPDATE days SET ${DAY_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
   ).run(...DAY_COLUMNS.map((c) => day[c] ?? null), id);
+  syncDay(id);
+}
+
+/**
+ * The day's place, crew, weather, rating, notes and pin as a summary of its
+ * activities (which hold them since 1.0.17): places, crews, weather and notes
+ * joined without repeats, the best rating, the strongest pin (manual >
+ * track > approx). Kept up to date by every write; never edited directly.
+ */
+function syncDay(dayId) {
+  const acts = db.prepare(`SELECT ${CONTEXT.join(', ')} FROM activities WHERE day_id = ? ORDER BY position, id`).all(dayId);
+  if (!acts.length) return;
+  const uniq = (vals) => {
+    const seen = new Set();
+    return vals.map((v) => String(v ?? '').trim()).filter((v) => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+  };
+  const rank = { manual: 0, track: 1, approx: 2 };
+  const pin = acts.filter((a) => a.lat != null && a.lon != null).sort((x, y) => (rank[x.coord_source] ?? 3) - (rank[y.coord_source] ?? 3))[0];
+  db.prepare('UPDATE days SET location = ?, squad = ?, weather = ?, rating = ?, notes = ?, lat = ?, lon = ?, coord_source = ? WHERE id = ?').run(
+    uniq(acts.map((a) => a.location)).join(' · ').slice(0, 200),
+    uniq(acts.flatMap((a) => String(a.squad || '').split(','))).join(', ').slice(0, 300) || null,
+    uniq(acts.map((a) => a.weather)).join(', ').slice(0, 200) || null,
+    Math.max(0, ...acts.map((a) => a.rating || 0)) || null,
+    uniq(acts.map((a) => a.notes)).join('\n\n').slice(0, 5000) || null,
+    pin?.lat ?? null, pin?.lon ?? null, pin?.coord_source ?? null, dayId,
+  );
+}
+
+/**
+ * Day-level place, crew, weather, rating, notes or pin (an older client, an
+ * import that knows only the day) go to the activities that don't have their
+ * own: all of them, the notes to the first one only. Works on bodies and rows.
+ */
+function inheritDayFields(day, acts) {
+  if (!day || !acts.length) return acts;
+  const own = (a, k) => a[k] !== undefined && a[k] !== null && a[k] !== '';
+  return acts.map((a, i) => {
+    const out = { ...a };
+    for (const k of ['location', 'squad', 'weather', 'rating']) if (!own(out, k) && own(day, k)) out[k] = day[k];
+    if (i === 0 && !own(out, 'notes') && own(day, 'notes')) out.notes = day.notes;
+    if (!own(out, 'lat') && own(day, 'lat') && own(day, 'lon')) Object.assign(out, { lat: day.lat, lon: day.lon, coord_source: day.coord_source });
+    return out;
+  });
 }
 
 function insertActivity(userId, dayId, act) {
-  return db.prepare(
+  const id = db.prepare(
     `INSERT INTO activities (user_id, day_id, ${ACT_COLUMNS.join(', ')}) VALUES (?, ?, ${ACT_COLUMNS.map(() => '?').join(', ')})`,
   ).run(userId, dayId, ...actValues(act)).lastInsertRowid;
+  syncDay(dayId);
+  return id;
 }
 
 function updateActivity(id, act) {
   db.prepare(`UPDATE activities SET ${ACT_COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...actValues(act), id);
+  const row = db.prepare('SELECT day_id FROM activities WHERE id = ?').get(id);
+  if (row) syncDay(row.day_id);
 }
 
 function touchDay(id) {
   db.prepare("UPDATE days SET updated_at = datetime('now') WHERE id = ?").run(id);
 }
 
-/** Inserts a day with its activities (rows already normalised) in one go. */
+/**
+ * Inserts a day with its activities (rows already normalised) in one go; the
+ * day's own place, crew … go to activities without them (inheritDayFields).
+ */
 const createDay = db.transaction((userId, day, activities) => {
   const id = insertDay(userId, day);
-  activities.forEach((a, i) => insertActivity(userId, id, { ...a, position: i }));
+  inheritDayFields(day, activities).forEach((a, i) => insertActivity(userId, id, { ...a, position: i }));
   return id;
 });
 
@@ -265,27 +331,28 @@ function deleteTrackFiles(tracks) {
 const SUMMIT_TYPES = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.summit).map((t) => `${s.key}:${t.key}`)));
 
 /**
- * Puts the day's pin on its first track (summit for tours and hikes, start
- * otherwise) unless the user placed it.
+ * Puts each activity's pin on its first track (summit for tours and hikes,
+ * start otherwise) unless the user placed it; an activity that lost its
+ * track falls back to its place name. Then the day's summary.
  */
 function pinDayToTrack(dayId) {
-  const day = db.prepare('SELECT * FROM days WHERE id = ?').get(dayId);
-  if (!day || day.coord_source === 'manual') return;
-  const t = db.prepare(
-    `SELECT t.summary, a.sport, a.type FROM tracks t JOIN activities a ON a.id = t.activity_id
-     WHERE t.day_id = ? ORDER BY a.position, t.start_time LIMIT 1`,
-  ).get(dayId);
-  if (t) {
-    const s = JSON.parse(t.summary);
-    const summit = SUMMIT_TYPES.has(`${t.sport}:${t.type}`) && s.summit_lat != null;
-    const lat = summit ? s.summit_lat : s.start_lat;
-    const lon = summit ? s.summit_lon : s.start_lon;
-    db.prepare("UPDATE days SET lat = ?, lon = ?, coord_source = 'track' WHERE id = ?").run(lat, lon, dayId);
-  } else if (day.coord_source === 'track') {
-    const place = lookupPlace(day.location);
-    db.prepare('UPDATE days SET lat = ?, lon = ?, coord_source = ? WHERE id = ?')
-      .run(place?.lat ?? null, place?.lon ?? null, place ? 'approx' : null, dayId);
+  const first = db.prepare('SELECT summary FROM tracks WHERE activity_id = ? ORDER BY start_time LIMIT 1');
+  for (const a of db.prepare('SELECT id, sport, type, location, coord_source FROM activities WHERE day_id = ?').all(dayId)) {
+    if (a.coord_source === 'manual') continue;
+    const t = first.get(a.id);
+    if (t) {
+      const s = JSON.parse(t.summary);
+      const summit = SUMMIT_TYPES.has(`${a.sport}:${a.type}`) && s.summit_lat != null;
+      const lat = summit ? s.summit_lat : s.start_lat;
+      const lon = summit ? s.summit_lon : s.start_lon;
+      if (lat != null && lon != null) db.prepare("UPDATE activities SET lat = ?, lon = ?, coord_source = 'track' WHERE id = ?").run(lat, lon, a.id);
+    } else if (a.coord_source === 'track' || !a.coord_source) {
+      const place = lookupPlace(a.location);
+      db.prepare('UPDATE activities SET lat = ?, lon = ?, coord_source = ? WHERE id = ?')
+        .run(place?.lat ?? null, place?.lon ?? null, place ? 'approx' : null, a.id);
+    }
   }
+  syncDay(dayId);
 }
 
 /**
@@ -341,11 +408,9 @@ const mergeDays = db.transaction((userId, keepId, fromId) => {
     db.prepare('UPDATE activities SET day_id = ?, position = ? WHERE id = ?').run(keep.id, ++pos, a.id);
   }
   db.prepare('UPDATE tracks SET day_id = ? WHERE day_id = ?').run(keep.id, from.id);
-  const out = { ...keep };
-  for (const c of ['location', 'squad', 'weather', 'rating']) if (empty(out[c]) && !empty(from[c])) out[c] = from[c];
-  if (empty(out.lat) && !empty(from.lat)) Object.assign(out, { lat: from.lat, lon: from.lon, coord_source: from.coord_source });
-  if (!empty(from.notes) && from.notes !== out.notes) out.notes = empty(out.notes) ? from.notes : `${out.notes}\n\n${from.notes}`;
-  updateDay(keep.id, out);
+  // place, crew, notes … travel with their activities; the summary follows
+  touchDay(keep.id);
+  syncDay(keep.id);
   db.prepare('DELETE FROM days WHERE id = ?').run(from.id);
   return keep.id;
 });
@@ -361,7 +426,9 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   if (!keep || !drop || keep.id === drop.id || keep.day_id !== drop.day_id) throw new InputError('Two different activities of the same day are needed');
   db.prepare('UPDATE tracks SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
   const out = { ...keep, details: { ...JSON.parse(drop.details || '{}'), ...JSON.parse(keep.details || '{}') } };
-  for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
+  for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'location', 'squad', 'weather', 'rating']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
+  if (!empty(drop.notes) && drop.notes !== out.notes) out.notes = empty(out.notes) ? drop.notes : `${out.notes}\n\n${drop.notes}`.slice(0, 5000);
+  if (empty(out.lat) && !empty(drop.lat)) Object.assign(out, { lat: drop.lat, lon: drop.lon, coord_source: drop.coord_source });
   const ext = empty(out.external_id) ? drop.external_id : out.external_id;
   db.prepare('DELETE FROM activities WHERE id = ?').run(drop.id); // frees its external_id
   updateActivity(keep.id, { ...out, external_id: ext });
@@ -409,82 +476,74 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
   return unique.length;
 });
 
-const BULK_DAY_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes'];
+const BULK_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes', 'conditions'];
 
 /**
- * Many days at once (Tage → "Mehrere bearbeiten"). `set` holds only the
- * ticked day fields (location, weather, squad, rating, notes; '' clears);
- * `addSquad` adds names to each day's crew (no doubles, any case);
- * `conditions` (when given, '' clears) goes to `activities`, which must
- * belong to those days; `retype` { sport, type, activities } switches those
- * activities to another sport/type (details that don't fit it are dropped,
- * as in the day form). One transaction: one bad id changes nothing.
+ * Many activities at once (Tage → "Mehrere bearbeiten"). `set` holds only
+ * the ticked fields (location, weather, squad, rating, notes, conditions;
+ * '' clears); `addSquad` adds names to each crew (no doubles, any case);
+ * `retype` { sport, type } switches them to another sport/type (details the
+ * new type lacks are dropped, as in the day form). One transaction: one bad
+ * id changes nothing. Answers the number of activities.
  */
-const bulkEditDays = db.transaction((userId, body) => {
-  const { days, set = {}, addSquad, activities = [], conditions, retype } = body || {};
-  if (!Array.isArray(days) || !days.length || days.length > 5000) throw new InputError('days must be a list of 1 to 5000 ids');
+const bulkEditActivities = db.transaction((userId, body) => {
+  const { activities, set = {}, addSquad, retype } = body || {};
+  if (!Array.isArray(activities) || !activities.length || activities.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
   if (!set || typeof set !== 'object' || Array.isArray(set)) throw new InputError('set must be an object');
-  const bad = Object.keys(set).find((k) => !BULK_DAY_FIELDS.includes(k));
-  if (bad) throw new InputError(`${bad} cannot be set on many days`);
+  const bad = Object.keys(set).find((k) => !BULK_FIELDS.includes(k));
+  if (bad) throw new InputError(`${bad} cannot be set on many activities`);
   const add = text(addSquad, 300);
   if (add && has(set, 'squad')) throw new InputError('Either set or add the crew');
-  if (!Object.keys(set).length && !add && conditions === undefined && !retype) throw new InputError('Nothing to change');
-  if (retype && (typeof retype !== 'object' || !Array.isArray(retype.activities) || !retype.activities.length || !retype.sport || !retype.type)) throw new InputError('retype needs sport, type and activities');
-  if (conditions !== undefined && (!Array.isArray(activities) || !activities.length)) throw new InputError('conditions need the activities');
-  const ids = [...new Set(days.map(Number))];
+  if (retype && (typeof retype !== 'object' || !retype.sport || !retype.type)) throw new InputError('retype needs sport and type');
+  if (!Object.keys(set).length && !add && !retype) throw new InputError('Nothing to change');
+  const ids = [...new Set(activities.map(Number))];
   for (const id of ids) {
-    const day = getDay(userId, id);
-    if (!day) throw new InputError(`Day ${id} not found`);
+    const a = getActivity(userId, id);
+    if (!a) throw new InputError(`Activity ${id} not found`);
     const patch = { ...set };
     if (add) {
-      const names = (day.squad || '').split(',').map((x) => x.trim()).filter(Boolean);
+      const names = (a.squad || '').split(',').map((x) => x.trim()).filter(Boolean);
       for (const n of add.split(',').map((x) => x.trim()).filter(Boolean)) {
         if (!names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
       }
       patch.squad = names.join(', ');
     }
-    if (Object.keys(patch).length) updateDay(day.id, normalizeDay(patch, day));
-  }
-  const inDays = new Set(ids);
-  const own = (aid) => {
-    const a = getActivity(userId, aid);
-    if (!a || !inDays.has(a.day_id)) throw new InputError(`Activity ${aid} is not one of these days`);
-    return a;
-  };
-  if (conditions !== undefined) {
-    const value = text(conditions, 300);
-    for (const aid of new Set(activities.map(Number))) {
-      const a = own(aid);
-      updateActivity(a.id, { ...a, details: JSON.parse(a.details || '{}'), conditions: value });
-      touchDay(a.day_id);
-    }
-  }
-  if (retype) {
-    for (const aid of new Set(retype.activities.map(Number))) {
-      const a = own(aid);
-      updateActivity(a.id, normalizeActivity({ sport: String(retype.sport), type: String(retype.type) }, a));
-      touchDay(a.day_id);
-    }
+    if (retype) Object.assign(patch, { sport: String(retype.sport), type: String(retype.type) });
+    updateActivity(a.id, normalizeActivity(patch, a));
+    touchDay(a.day_id);
   }
   return ids.length;
 });
 
-/** Deletes many days (with their activities and tracks); answers the track files to remove. */
-const bulkDeleteDays = db.transaction((userId, days) => {
-  if (!Array.isArray(days) || !days.length || days.length > 5000) throw new InputError('days must be a list of 1 to 5000 ids');
-  const ids = [...new Set(days.map(Number))];
+/**
+ * Deletes many activities (with their tracks); a day left without any goes
+ * too. Answers { deleted, daysDeleted, tracks } – the track files to remove.
+ */
+const bulkDeleteActivities = db.transaction((userId, activities) => {
+  if (!Array.isArray(activities) || !activities.length || activities.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
+  const ids = [...new Set(activities.map(Number))];
+  const rows = ids.map((id) => getActivity(userId, id) || (() => { throw new InputError(`Activity ${id} not found`); })());
   const tracks = [];
-  for (const id of ids) {
-    const day = getDay(userId, id);
-    if (!day) throw new InputError(`Day ${id} not found`);
-    tracks.push(...db.prepare('SELECT id, format FROM tracks WHERE day_id = ?').all(day.id));
-    db.prepare('DELETE FROM days WHERE id = ?').run(day.id);
+  const days = new Set();
+  for (const a of rows) {
+    tracks.push(...db.prepare('SELECT id, format FROM tracks WHERE activity_id = ?').all(a.id));
+    db.prepare('DELETE FROM tracks WHERE activity_id = ?').run(a.id);
+    db.prepare('DELETE FROM activities WHERE id = ?').run(a.id);
+    days.add(a.day_id);
   }
-  return { deleted: ids.length, tracks };
+  let daysDeleted = 0;
+  for (const d of days) {
+    const left = db.prepare('SELECT id FROM activities WHERE day_id = ? ORDER BY position, id').all(d);
+    if (!left.length) { db.prepare('DELETE FROM days WHERE id = ?').run(d); daysDeleted++; continue; }
+    left.forEach((a, i) => db.prepare('UPDATE activities SET position = ? WHERE id = ?').run(i, a.id));
+    touchDay(d);
+    syncDay(d);
+  }
+  return { deleted: ids.length, daysDeleted, tracks };
 });
 
 module.exports = {
-  mergeDays, mergeActivities, bulkSetDetails, bulkEditDays, bulkDeleteDays,
+  mergeDays, mergeActivities, bulkSetDetails, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
   InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks,

@@ -178,7 +178,7 @@ async function importActivities(req, res, { activities, readFile }, map) {
   const existingByExt = db.prepare("SELECT * FROM activities WHERE user_id = ? AND external_id = ?");
   const dayByDate = new Map();
   const findDay = db.prepare("SELECT id FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1");
-  const sameTrack = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND start_time = ? AND activity_id IS NOT NULL LIMIT 1');
+  const sameTrack = db.prepare('SELECT id, activity_id FROM tracks WHERE user_id = ? AND start_time = ? AND activity_id IS NOT NULL LIMIT 1');
 
   let n = 0;
   for (const a of [...activities].sort((x, y) => String(x.start).localeCompare(String(y.start)))) {
@@ -220,9 +220,23 @@ async function importActivities(req, res, { activities, readFile }, map) {
         else if (report.errors.length < 30) report.errors.push(`${a.name || a.id} (${path.basename(a.file)}): ${e.message}`);
       }
     }
-    if (track?.start_time && sameTrack.get(userId, track.start_time)) {
+    const twin = track?.start_time ? sameTrack.get(userId, track.start_time) : null;
+    if (twin) {
       db.prepare('DELETE FROM tracks WHERE id = ?').run(track.id);
       store.deleteTrackFiles([track]);
+      // the same recording came in from the watch already: it keeps its data
+      // and gets Strava's name and description (once) and, if it has none, the Strava id
+      const note = [a.name, a.description].filter(Boolean).join('\n');
+      const ex = db.prepare('SELECT * FROM activities WHERE id = ?').get(twin.activity_id);
+      if (ex && ((note && !(ex.notes || '').includes(note)) || !ex.external_id)) {
+        store.updateActivity(ex.id, {
+          ...ex,
+          details: JSON.parse(ex.details || '{}'),
+          notes: note && !(ex.notes || '').includes(note) ? [ex.notes, note].filter(Boolean).join('\n\n').slice(0, 5000) : ex.notes,
+          external_id: ex.external_id || `strava:${a.id}`,
+        });
+        report.merged = (report.merged || 0) + 1;
+      }
       report.duplicates++;
       continue;
     }
@@ -236,17 +250,11 @@ async function importActivities(req, res, { activities, readFile }, map) {
         let dayId = dayByDate.get(date) || findDay.get(userId, date)?.id;
         const note = [a.name, a.description].filter(Boolean).join('\n');
         if (!dayId) {
-          const day = store.normalizeDay({ date, notes: note });
+          const day = store.normalizeDay({ date });
           day.source = 'strava';
           dayId = store.insertDay(userId, day);
           report.daysCreated++;
-        } else {
-          const day = store.getDay(userId, dayId);
-          if (note && !(day.notes || '').includes(note)) {
-            db.prepare('UPDATE days SET notes = ? WHERE id = ?').run([day.notes, note].filter(Boolean).join('\n\n').slice(0, 5000), dayId);
-          }
-          if (!dayByDate.has(date)) report.daysAdded++;
-        }
+        } else if (!dayByDate.has(date)) report.daysAdded++;
         dayByDate.set(date, dayId);
         const act = store.normalizeActivity({
           sport: mapped.sport,
@@ -254,6 +262,7 @@ async function importActivities(req, res, { activities, readFile }, map) {
           distance_m: a.distance_m != null && a.distance_m <= 2000000 ? a.distance_m : null,
           duration_s: a.moving_s || a.elapsed_s || null,
           vertical_m: a.elevation_m != null && a.elevation_m <= 20000 && !store.isAssisted(mapped) ? Math.round(a.elevation_m) : null,
+          notes: note, // Strava's name and description belong to this activity
         });
         const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(dayId).p;
         const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: `strava:${a.id}` });

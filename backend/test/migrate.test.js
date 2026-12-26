@@ -44,6 +44,7 @@ test('old ski days become days with one ski activity, tracks follow', () => {
   assert.deepStrictEqual(days[0].activities.map((a) => [a.sport, a.type, a.vertical_m, a.details]), [['ski', 'tour', 1100, { avy: '3' }]]);
   assert.deepStrictEqual(days[1].activities[0].details, { pass: 'FTT', ticket_price: '62€' });
   assert.strictEqual(days[0].activities[0].tracks.length, 1);
+  assert.deepStrictEqual(days.map((d) => d.activities[0].location), ['Kühtai', 'Ischgl']); // per activity since 1.0.17
   assert.deepStrictEqual(db.pragma('foreign_key_check'), []);
   assert.ok(!db.prepare("SELECT name FROM sqlite_master WHERE name LIKE '%_ski'").get());
 });

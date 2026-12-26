@@ -53,12 +53,17 @@ test('import: the 0/0 GPX twin of an indoor FIT is skipped, even in another run'
 
 test('repair: 0/0 tracks of earlier imports, their guessed ski tours and the spread place name', () => {
   const uid = db.prepare("INSERT INTO users (username, password_hash) VALUES ('old', 'x')").run().lastInsertRowid;
-  // as an import before 1.0.11 left it: rowing (FIT, no track) + "ski tour" (GPX twin with a 0/0 track)
+  // as an import before 1.0.11 left it: rowing (FIT, no track) + "ski tour" (GPX twin with a 0/0 track);
+  // place and 0/0 pin on every activity, as the 1.0.17 migration copies them from the day
+  const oldPin = (dayId, location) => {
+    db.prepare("UPDATE activities SET location = ?, lat = 0, lon = 0, coord_source = 'track' WHERE day_id = ?").run(location, dayId);
+    store.syncDay(dayId);
+  };
   const mkDay = (date, location) => {
     const dayId = store.insertDay(uid, { ...store.normalizeDay({ date, location }), source: 'suunto' });
-    db.prepare("UPDATE days SET lat = 0, lon = 0, coord_source = 'track' WHERE id = ?").run(dayId);
     store.insertActivity(uid, dayId, { ...store.normalizeActivity({ sport: 'water', type: 'rowing' }), position: 0, external_id: `file:row${date}` });
     const ski = store.insertActivity(uid, dayId, { ...store.normalizeActivity({ sport: 'ski', type: 'tour' }), position: 1, external_id: `file:gpx${date}` });
+    oldPin(dayId, location);
     const buf = nullGpx(`${date}T19:23:58Z`);
     const tid = db.prepare(`INSERT INTO tracks (user_id, activity_id, day_id, filename, format, summary, points, preview, bbox, start_time)
       VALUES (?, ?, ?, 'r.gpx', 'gpx', ?, ?, '[]', '[0,0,0,0]', ?)`)
@@ -71,8 +76,8 @@ test('repair: 0/0 tracks of earlier imports, their guessed ski tours and the spr
   // a real tour whose recording began at 0/0 before the GPS fix: kept, pin moves
   const tourPts = line('2026-02-03T08:00:00Z', 40);
   const tourDay = store.insertDay(uid, { ...store.normalizeDay({ date: '2026-02-03', location: 'Testgipfel' }), source: 'suunto' });
-  db.prepare("UPDATE days SET lat = 0, lon = 0, coord_source = 'track' WHERE id = ?").run(tourDay);
   const tourAct = store.insertActivity(uid, tourDay, { ...store.normalizeActivity({ sport: 'ski', type: 'tour' }), position: 0, external_id: 'file:tour' });
+  oldPin(tourDay, 'Testgipfel');
   const tourBuf = Buffer.from(gpx(tourPts.map((p, i) => (i < 5 ? { ...p, lat: 0, lon: 0 } : p))));
   const tourTrack = db.prepare(`INSERT INTO tracks (user_id, activity_id, day_id, filename, format, summary, points, preview, bbox, start_time)
     VALUES (?, ?, ?, 't.gpx', 'gpx', ?, ?, '[]', '[0,0,47,11]', ?)`)
