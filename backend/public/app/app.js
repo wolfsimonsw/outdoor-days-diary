@@ -3036,7 +3036,7 @@ function openProposalDetails(p, day, boxes) {
     <div class="dup-compare-head"><div><h2>${esc(t('Vorschläge prüfen'))}</h2><div class="muted small">${esc(`${title} · ${fmtDayDate(day, { long: false })}`)}</div></div>
       <button class="btn sm ghost" data-close aria-label="${t('Schließen')}">${icon('x')}</button></div>
     <div class="dup-map"></div>
-    <p class="muted small" style="margin:6px 0 0">${t('Linie = Track, Punkt = Vorschlag. Tipp auf einen Punkt für den Namen.')}</p>
+    <p class="muted small" style="margin:6px 0 0">${t('Linie = Track, großer Punkt = Vorschlag, kleiner Punkt = höchster Punkt des Tracks. Tipp auf einen Punkt für den Namen.')}</p>
     ${sections}
     <div class="actions"><a class="btn ghost" href="#/day/${day.id}">${t('Tag öffnen')}</a><div class="spacer"></div><button class="btn primary" data-close>${t('Fertig')}</button></div>
   </div>`;
@@ -3054,11 +3054,22 @@ function openProposalDetails(p, day, boxes) {
     const b = boxOf(kind, id);
     if (b) b.checked = c.checked;
   }));
-  const marks = Object.entries(p.at || {}).map(([key, g]) => {
+  // one marker per spot: a place that is the suggested summit too ("Ort & Gipfel") is one marker, not two on top of each other
+  const spots = new Map();
+  for (const [key, g] of Object.entries(p.at || {})) {
     const [kind, id] = key.split(':');
     const a = day.activities.find((x) => String(x.id) === id);
-    return { ...g, kind, a, name: kind === 'loc' ? p.locations?.[id] : p.summits[id] };
-  }).filter((m) => m.lat != null && m.a);
+    if (g.lat == null || !a) continue;
+    const k = `${g.lat.toFixed(5)},${g.lon.toFixed(5)}`;
+    const m = spots.get(k) || { lat: g.lat, lon: g.lon, ele: g.ele, a, kinds: new Set(), names: new Set(), peak: false };
+    m.kinds.add(kind);
+    m.names.add(kind === 'loc' ? p.locations?.[id] : p.summits[id]);
+    m.peak = m.peak || kind === 'summit' || g.from === 'peak';
+    m.ele = m.ele ?? g.ele;
+    spots.set(k, m);
+  }
+  const marks = [...spots.values()];
+  const markLabel = (m) => (m.kinds.size > 1 ? t('Ort & Gipfel') : m.kinds.has('loc') ? t('Ort') : t('Gipfel'));
   Promise.all(acts.flatMap((a) => a.tracks.map((tr) => Api.get(`/api/tracks/${tr.id}`).then((f) => ({ ...f, act: a })))))
     .then((trs) => {
       if (!document.body.contains(ov)) return;
@@ -3067,10 +3078,16 @@ function openProposalDetails(p, day, boxes) {
       map = makeMap(ov.querySelector('.dup-map'), { scrollWheelZoom: true });
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 }); // a view before any polyline
       for (const tr of trs) casedLine(tr.points.map((q) => [q[0], q[1]]), resolveColor(actColor(tr.act)), 4).addTo(map);
+      // where each track topped out (as in the day view): does the suggested summit fit it?
+      for (const tr of trs) {
+        if (tr.summit_lat == null || tr.summit_lon == null) continue;
+        L.marker([tr.summit_lat, tr.summit_lon], { icon: L.divIcon({ className: 'pp-mark-icon', iconSize: [18, 18], html: `<div class="pp-top" style="--c:${resolveColor(actColor(tr.act))}"></div>` }), zIndexOffset: -100 }).addTo(map)
+          .bindTooltip(`${t('Höchster Punkt des Tracks')}${tr.max_ele != null ? ` · ${fmtInt(tr.max_ele)} m` : ''}`, { direction: 'top', offset: [0, -10] });
+      }
       for (const m of marks) {
-        const html = `<div class="pp-mark ${m.kind}" style="--c:${resolveColor(actColor(m.a))}">${icon(m.kind === 'summit' || m.from === 'peak' ? 'peak' : 'pin').replace('<svg', '<svg width="15" height="15"')}</div>`;
+        const html = `<div class="pp-mark" style="--c:${resolveColor(actColor(m.a))}">${icon(m.peak ? 'peak' : 'pin').replace('<svg', '<svg width="15" height="15"')}</div>`;
         L.marker([m.lat, m.lon], { icon: L.divIcon({ className: 'pp-mark-icon', iconSize: [28, 28], html }) }).addTo(map)
-          .bindTooltip(`${esc(m.kind === 'loc' ? t('Ort') : t('Gipfel'))}: ${esc(m.name)}${m.ele ? ` · ${fmtInt(m.ele)} m` : ''}`, { direction: 'top', offset: [0, -14] });
+          .bindTooltip(`${esc(markLabel(m))}: ${esc([...m.names].filter(Boolean).join(' / '))}${m.ele ? ` · ${fmtInt(m.ele)} m` : ''}`, { direction: 'top', offset: [0, -14] });
       }
       sizeSoon(map);
     })

@@ -218,8 +218,9 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   each import (activity-import.js, Strava, track attach); older days: Import
   → "Orte und Gipfel ergänzen" (GET/POST /api/days/place-proposals, the user
   ticks what is applied; "Details" opens `openProposalDetails`: map with the
-  tracks and a marker per guess, the activity's values, tick boxes mirrored
-  to the list).
+  tracks, one marker per spot (a place that is also the suggested summit is
+  one "Ort & Gipfel" marker), each track's highest point as a small dot, the
+  activity's values, tick boxes mirrored to the list).
 - Garmin sync (`garmin.js`): per user `garmin_sync` (Personal API key,
   since, include_indoor, enabled, synced_until, last run/ok/error/report)
   and `garmin_seen` (every Garmin activityId looked at, with its outcome –
