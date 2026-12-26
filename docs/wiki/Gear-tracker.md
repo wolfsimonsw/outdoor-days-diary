@@ -13,6 +13,8 @@ Each item shows:
   85 % and red when reached, and the card gets a *Service* badge;
 - when it was last used.
 
+![The gear list with lifetime and service bars](images/gear.webp)
+
 Retired gear sits in a collapsed **Retired** section. Its numbers stay.
 
 ## One item
@@ -22,6 +24,8 @@ Tap a card to see:
 - lifetime and service, with **Service done** (*Service erledigt*): the service interval then counts
   from today;
 - details, a table **per year**, and every activity that used it.
+
+![One gear item with its usage](images/gear-item.webp)
 
 ## Adding and editing
 
@@ -41,6 +45,8 @@ Tap a card to see:
 - **Used before:** km, days or hours from before the diary, e.g. of a
   second-hand bike.
 
+![The form for a gear item](images/gear-form.webp)
+
 Prefer **Retired on** to deleting: deleting removes the item from all
 activities, while a retired item keeps its statistics.
 
@@ -54,3 +60,6 @@ activities, while a retired item keeps its statistics.
   activities at once.
 - **Strava export:** the gear picked on Strava comes along by name.
 - **CSV export:** a *Gear* column.
+
+<img src="images/phone-gear.webp" width="280" alt="The gear list on a phone">
+

@@ -3,6 +3,8 @@
 The **Training** tab works out what Garmin and Strava show, from your own
 data. Nothing is stored: everything is computed from your activities each time.
 
+![The Training page: status, load ratio, fitness and fatigue](images/training.webp)
+
 - **Training load per activity:** from heart rate where a track has it,
   otherwise from duration, the sport's intensity and self-powered vertical.
 - **Fitness, fatigue and form** over time (42- and 7-day averages) with form

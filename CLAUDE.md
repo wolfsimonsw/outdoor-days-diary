@@ -93,11 +93,16 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   (`:latest`, `:sha-…`; a push to main with a new version also gets
   `:X.Y.Z` + `:X.Y`, and the workflow creates the git tag `vX.Y.Z` itself –
   never tag by hand) with the workflow's own `GITHUB_TOKEN` – no secrets.
-  Setup, release, rollback and backup steps: `docs/DEPLOYMENT.md` – keep it
-  current when the workflow, compose file or data layout changes. The user
+  Setup and backup steps: `docs/DEPLOYMENT.md`; releases, image tags and
+  rollback: `deploy/README.md` (the README itself never describes the
+  release process – the user's rule) – keep both current when the
+  workflow, compose file or data layout changes. The user
   guide is `docs/wiki/` (the user's "wiki": one page per area, English UI
   labels with the German ones in brackets, relative links) – update the
   page(s) a feature change touches, like the README's feature list.
+  Screenshots live in `docs/wiki/images/` (webp, English UI, light mode,
+  1280 px desktop / 390 px phone at 2×) and show only made-up demo data –
+  never the user's own diary.
 - **One version number:** `"version"` in `backend/package.json` (+ the two
   entries at the top of `package-lock.json`). Bump the patch with every
   commit that changes the image or the app; docs-only commits keep it.

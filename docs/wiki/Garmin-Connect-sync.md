@@ -13,6 +13,8 @@ FIT files, names and descriptions.
 3. **Sync now** (*Jetzt synchronisieren*) runs it at once. After that it runs every few hours
    (`GARMIN_SYNC_HOURS`, default 6).
 
+![More: the Import, Garmin Connect, Gear and Tour log cards](images/more.webp)
+
 ## What it does
 
 - Each Garmin activity is looked at only once and never downloaded twice.

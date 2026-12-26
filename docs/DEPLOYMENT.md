@@ -5,10 +5,10 @@ push to main ──► GitHub Actions ──► tests ──► image ──► 
                                                                    │
                                                                    ▼
                           docker compose up -d  or  Portainer: "Pull and redeploy" (manual)
-
-new version in backend/package.json ──► also image tags :1.2.3 and :1.2,
-                                         and the workflow creates git tag v1.2.3
 ```
+
+Versions, release tags, image tags and rollback:
+[deploy/README.md](../deploy/README.md).
 
 - **Repository:** `github.com/wolfsimonsw/outdoor-days-diary` (public).
   The clone pushes with its own deploy key from the Bitwarden SSH agent,
@@ -22,18 +22,8 @@ new version in backend/package.json ──► also image tags :1.2.3 and :1.2,
   commits don't build.
 - **Deploying is manual:** run `docker compose up -d` (plain Docker, see
   below) or redeploy the Portainer stack when you want the new version. Nothing on your servers needs to be reachable from GitHub.
-- **Version:** `"version"` in `backend/package.json` (and the two entries at
-  the top of `package-lock.json`). Bump the patch with every commit that
-  changes the app or the image. Docs-only commits keep it.
-  `GET /health` returns `{"ok":true,"version":"1.0.2","revision":"<git sha>"}`,
-  and the app's footer shows the version, so after a redeploy you can see
-  what is live.
-
-| Image tag | Made by | Use |
-|---|---|---|
-| `:latest` | every build on `main` | the normal stack setting |
-| `:sha-1a2b3c4` | every build | pin or roll back to an exact commit |
-| `:1.0.1`, `:1.0` | tag `v1.0.1` | releases you want to keep |
+- **Version:** the app's footer and `GET /health` show what is live.
+  How versions and releases work: [deploy/README.md](../deploy/README.md).
 
 The package is public, like the repo, so pulling it needs no login. It
 appears under the repo's **Packages** (right sidebar) and under your
@@ -123,7 +113,8 @@ admin account. Then add days, import tracks, or import an Excel log under
 Mehr → Import.
 
 The app has no HTTPS or rate limiting of its own: keep it on the tailnet or
-LAN. For HTTPS, put it behind `tailscale serve` or the reverse proxy you
+LAN. For HTTPS, put it behind `tailscale serve` (below, and step by step in
+[the user guide](wiki/Tailscale-serve.md)) or the reverse proxy you
 already use.
 
 ### HTTPS and the app on the phone's home screen
@@ -148,24 +139,10 @@ the tailnet (with a real certificate). `tailscale serve status` shows it,
 
 ## Everyday use
 
-**Ship a change:** commit and push to `main` (with the version bumped).
-Then watch repo → **Actions** until both jobs are green, and in Portainer
-use the stack's **Pull and redeploy** with **Re-pull image** switched on.
-Check the version in the footer or at `/health`.
-
-**Releases are automatic:** the first push to `main` with a new version
-in `backend/package.json` publishes the image as `:1.2.3` and `:1.2` too
-and creates the git tag `v1.2.3` (job `image`, step "Tag the release";
-hence `contents: write`). A later commit that keeps the version gets only
-`:latest` and `:sha-…`, so a released version's image is never
-overwritten – bump the version for every image change. Pushing a `v*` tag
-by hand still works (e.g. for an old commit); the workflow refuses one
-that doesn't match package.json.
-
-**Roll back:** set `IMAGE_TAG` in the stack to an older `sha-…` or version
-tag and redeploy. The database schema is only ever added to (new tables and
-columns), so an older image still runs on newer data, as long as no
-migration says otherwise in the commit log.
+**Update:** in Portainer use the stack's **Pull and redeploy** with
+**Re-pull image** switched on (plain Docker: `docker compose up -d`), then
+check the version in the footer or at `/health`. Shipping a change, the
+automatic releases and rolling back: [deploy/README.md](../deploy/README.md).
 
 ## Data and backups
 

@@ -3,9 +3,11 @@
 The diary is made of **activities**, grouped by **day**. A ski tour in the
 morning and a flight in the afternoon are one day with two activities.
 
-## Adding one: "+"
+## Adding one: "+ Activity"
 
-The **+** button at the top opens *New activity* (*Neue Aktivität*). You enter one
+<img src="images/phone-form.webp" width="280" alt="The form for a new activity on a phone"> <img src="images/phone-form-gear.webp" width="280" alt="Crew and gear chips in the form">
+
+The **+ Activity** button (*Aktivität*) at the top – on a phone just **+** – opens *New activity* (*Neue Aktivität*). You enter one
 activity at a time:
 
 - **Date:** an exact date, only a month (for old logs), or no date (then a year
@@ -31,6 +33,8 @@ imports join days the same way.
 Open a day from the list. With one activity, **Edit** (*Bearbeiten*) at the top edits it.
 With several, each activity has its own **Edit** button. **Add activity**
 (*Aktivität hinzufügen*) adds another one on the same date.
+
+![The day view: two activities with their tracks on one map and the elevation profile](images/day.webp)
 
 Changing an activity's date moves it, with its tracks, to the other day. The
 form's **Delete activity** removes it; if it was the day's only one, the day goes

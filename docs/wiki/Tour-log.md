@@ -3,6 +3,8 @@
 The **Tour log** (*Tourenbuch*) lists every ski and splitboard tour of a season with its tour
 fields:
 
+![The tour log of a ski season](images/tour-log.webp)
+
 - summit / goal
 - reached or turned back, and why
 - aspect of ascent and descent

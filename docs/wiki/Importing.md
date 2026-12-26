@@ -5,6 +5,8 @@ entered, and importing the same file again adds nothing: recordings are
 recognised by their id, their FIT file id (device + time) and their start
 time.
 
+![The Import page](images/import.webp)
+
 What every import does:
 - **Joins days:** an imported activity lands on the day of its date, next to
   activities already there.

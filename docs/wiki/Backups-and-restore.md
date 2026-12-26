@@ -9,6 +9,8 @@ Under **More → Admin → Backups** (admins only):
 - **Download backup** (*Backup herunterladen*) makes one and downloads it straight to your browser.
   Nothing is stored on the server, so this works even without a backup folder.
 
+![Admin: accounts and backups](images/admin-backups.webp)
+
 A backup is one `.tar` with a consistent snapshot of the database and all
 original track files. Archives older than `BACKUP_KEEP_DAYS` (default 14) are
 deleted, but the newest always stays. For protection against a dead disk,

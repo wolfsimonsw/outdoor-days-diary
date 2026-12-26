@@ -5,6 +5,8 @@ climbing, water sports and more. You get statistics per year and ski season,
 GPS tracks on a topo map, a gear tracker, training load, and your Strava,
 Garmin or Suunto history imported in one go.
 
+![The overview: activities of the year by sport, tiles and charts](images/overview.webp)
+
 The app speaks **English and German** (switch under *More*). These pages use the
 English labels, with the German ones in brackets where they help. For the
 feature list see the [main README](../../README.md).
@@ -12,7 +14,7 @@ feature list see the [main README](../../README.md).
 ## Start here
 
 - [Installation](Installation.md): run it with Docker in two minutes
-- [Entering activities](Entering-activities.md): the "+" button, days with several activities
+- [Entering activities](Entering-activities.md): the "+ Activity" button, days with several activities
 - [Importing](Importing.md): Strava, Garmin, Suunto, track files, the Excel ski log
 - [Garmin Connect sync](Garmin-Connect-sync.md): new activities on their own
 
@@ -28,8 +30,12 @@ feature list see the [main README](../../README.md).
 
 ## Running it
 
+- [HTTPS with Tailscale serve](Tailscale-serve.md): HTTPS and the app on the phone's home screen
 - [Backups and restore](Backups-and-restore.md)
 - [FAQ](FAQ.md)
 
-Setup, updates, rollback and backups in full detail:
-[docs/DEPLOYMENT.md](../DEPLOYMENT.md).
+Setup, updates and backups in full detail:
+[docs/DEPLOYMENT.md](../DEPLOYMENT.md); releases and rollback:
+[deploy/README.md](../../deploy/README.md).
+
+The screenshots use made-up demo data.

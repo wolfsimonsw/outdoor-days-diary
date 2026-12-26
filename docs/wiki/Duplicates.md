@@ -3,6 +3,10 @@
 When the same outing came in twice (entered by hand *and* imported from
 Strava, or from both the watch and Strava), **More → Duplicates** finds it:
 
+![Duplicates: two entries of the same tour side by side](images/duplicates.webp)
+
+![Comparing a pair: map and value table](images/duplicates-compare.webp)
+
 - several days on one date;
 - the same sport twice on one day. Two recorded rides on one day are normal,
   so they count only when their times overlap;

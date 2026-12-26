@@ -4,6 +4,12 @@ The **Days** tab (*Tage*) lists your activities, newest first, by month. It foll
 sport chips and the period chips (calendar year, or ski season for skiing) and
 has a search and filters.
 
+![The Days list: a day with two activities grouped under its head](images/days.webp)
+
+On a phone, and a day opened from the list:
+
+<img src="images/phone-days.webp" width="280" alt="The Days list on a phone"> <img src="images/phone-day.webp" width="280" alt="A day with a ski tour and a flight on a phone">
+
 - A day with **one activity** is one row.
 - A day with **several activities** has a head with the date, the day's type
   ("Ski tour + Hike & Fly", "2× Mountain bike"), its places and totals. The
@@ -13,6 +19,8 @@ has a search and filters.
 - The counts in the list are activities.
 
 ## Editing several at once
+
+![Several activities selected in the Days list](images/days-select.webp)
 
 **Edit several** (*Mehrere bearbeiten*) switches to selection mode. Tap rows to select them,
 tap a day's head to select all of its activities, or use **All shown** to
@@ -27,6 +35,8 @@ select everything after a search or filter. Then:
   - gear: add or remove an item
 - **Delete …** (*Löschen …*): deletes the selected activities with their tracks. A day left
   empty goes too.
+
+![The dialog that sets values on all selected activities](images/bulk-edit.webp)
 
 ## Export
 

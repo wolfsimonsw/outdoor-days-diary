@@ -7,7 +7,8 @@
 <p align="center">
   A self-hosted logbook for days outside: skiing, paragliding, hiking,<br>
   biking, climbing. Statistics per year and ski season, GPS tracks on a
-  topo map, and your Strava history imported in one go.
+  topo map, a gear tracker, training load, and your Strava, Garmin or<br>
+  Suunto history imported in one go.
 </p>
 
 <p align="center">
@@ -17,6 +18,16 @@
   <img src="https://img.shields.io/badge/UI-English%20%7C%20Deutsch-e8622c" alt="UI in English and German">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
 </p>
+
+<p align="center">
+  <img src="docs/wiki/images/overview.webp" width="760" alt="The overview: a year's activities by sport, tiles and charts">
+</p>
+<p align="center">
+  <img src="docs/wiki/images/phone-days.webp" width="200" alt="The Days list on a phone">
+  <img src="docs/wiki/images/phone-day.webp" width="200" alt="A day with two activities on a phone">
+  <img src="docs/wiki/images/phone-gear.webp" width="200" alt="The gear tracker on a phone">
+</p>
+<p align="center"><sub>Screenshots with made-up demo data. More in the <a href="docs/wiki/README.md">user guide</a>.</sub></p>
 
 ## Features
 
@@ -57,7 +68,8 @@
   grade for hiking and climbing. They are defined in one file
   (`backend/public/app/sports.js`).
 - **Overview per sport or for all sports**, by calendar year, or by ski
-  season (Aug–Jul) for skiing: days split by sport or type, self-powered
+  season (Aug–Jul) for skiing: activities split by sport or type, days
+  outdoors, self-powered
   vertical (lifts and thermals don't count), distance, airtime, places,
   crew, longest streak, a comparison with the same date last year, charts
   per year/season, month and weekday, cumulative progress next to earlier
@@ -178,7 +190,8 @@
 - **English and German**, dark and light mode, works on phones.
 - **Installable web app** on Android and iPhone (home-screen icon, full
   screen, last data readable offline). Android needs HTTPS for that –
-  `tailscale serve` gives you that in one command (docs/DEPLOYMENT.md).
+  `tailscale serve` gives you that in one command
+  ([HTTPS with Tailscale serve](docs/wiki/Tailscale-serve.md)).
 - One small Docker image (Node + SQLite, no build step, no external
   services – only the optional Garmin sync talks to Garmin), for amd64 and arm64.
 
@@ -207,11 +220,12 @@ npm test
 ```
 
 The first visit asks you to create the admin account. Then add an
-activity with **+**, or import your Strava, Garmin or Suunto export, track
+activity with **+ Activity**, or import your Strava, Garmin or Suunto export, track
 files or an Excel ski log under **More → Import**.
 
-**User guide:** [docs/wiki](docs/wiki/README.md) – installation, entering
-activities, imports, Garmin sync, gear tracker, training, backups and a FAQ.
+**User guide:** [docs/wiki](docs/wiki/README.md) – installation, HTTPS with
+Tailscale serve, entering activities, imports, Garmin sync, gear tracker,
+training, backups and a FAQ, with screenshots.
 
 ### Getting your Strava export
 
@@ -237,19 +251,26 @@ Connect** (Suunto has no API for personal use).
 
 ## Deployment
 
-CI builds `ghcr.io/wolfsimonsw/outdoor-days-diary` on every push to
-`main` (`:latest`, `:sha-…`, and `:X.Y.Z` for `vX.Y.Z` tags).
-`docker-compose.yml` runs it with plain Docker Compose (data in folders
-next to the file); `deploy/compose.yml` is a ready-made Portainer stack. The app has no HTTPS
-or rate limiting of its own and is meant for a private network such as a
-Tailscale tailnet or a LAN.
+The image is `ghcr.io/wolfsimonsw/outdoor-days-diary` (amd64 and arm64,
+public). `docker-compose.yml` runs it with plain Docker Compose (data in
+folders next to the file); `deploy/compose.yml` is a ready-made Portainer
+stack. The app has no HTTPS or rate limiting of its own and is meant for a
+private network such as a Tailscale tailnet or a LAN. For HTTPS – and the
+app on a phone's home screen – put it behind `tailscale serve`:
 
+```sh
+sudo tailscale serve --bg 3010      # → https://<host>.<tailnet>.ts.net/
+```
+
+Step by step: [HTTPS with Tailscale serve](docs/wiki/Tailscale-serve.md).
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers the setup, updates,
-rollback, backups and restore.
+backups and restore; releases, image tags and rollback are in
+[deploy/](deploy/README.md).
 
 | Setting | Default | |
 |---|---|---|
-| `HOST_PORT` | `3010` | port on the host (stack) |
+| `HOST_PORT` | `3010` | port on the host |
+| `HOST_BIND` | `0.0.0.0` | address it listens on, e.g. `127.0.0.1` behind `tailscale serve` |
 | `TZ` | `Europe/Vienna` | time zone, also for the nightly backup |
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |

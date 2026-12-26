@@ -51,14 +51,14 @@ The first visit asks you to **create the admin account**. Or pick
 
 ## On the phone's home screen
 
-The app can be installed like an app: it gets its own icon, runs full screen,
-and keeps an offline copy of your data. **Android** needs HTTPS for that.
-With Tailscale, one command on the Docker host gives you HTTPS:
+The app can be installed like an app: its own icon, full screen, and an
+offline copy of your data. **Android** needs HTTPS for that. With
+Tailscale, one command on the Docker host gives you HTTPS:
 
 ```sh
 sudo tailscale serve --bg 3010
 ```
 
-Then open `https://<host>.<tailnet>.ts.net/`:
-- **Android (Chrome):** menu ⋮ → *Install app*
-- **iPhone (Safari):** Share → *Add to Home Screen*
+Then open `https://<host>.<tailnet>.ts.net/` and install it. Step by step,
+including the one-time switch in the Tailscale admin console:
+**[HTTPS with Tailscale serve](Tailscale-serve.md)**.
