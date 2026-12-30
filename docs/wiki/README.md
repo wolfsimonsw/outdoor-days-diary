@@ -44,7 +44,7 @@ Admins also get an **Admin** tab there (accounts, backups); **Sign out** sits at
 
 ## Running it
 
-- [HTTPS with Tailscale serve](Tailscale-serve.md): HTTPS and the app on the phone's home screen
+- [HTTPS with Tailscale serve](Tailscale-serve.md): HTTPS and the app on the phone's home screen, also as a Tailscale Service with a name of its own
 - [Backups and restore](Backups-and-restore.md)
 - [FAQ](FAQ.md)
 

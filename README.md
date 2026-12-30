@@ -262,6 +262,10 @@ app on a phone's home screen – put it behind `tailscale serve`:
 sudo tailscale serve --bg 3010      # → https://<host>.<tailnet>.ts.net/
 ```
 
+or, as a Tailscale Service with a name of its own on a tagged host,
+`sudo tailscale serve --service=svc:outdoor --https=443 127.0.0.1:3010`
+(→ `https://outdoor.<tailnet>.ts.net/`).
+
 Step by step: [HTTPS with Tailscale serve](docs/wiki/Tailscale-serve.md).
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers the setup, updates,
 backups and restore; releases, image tags and rollback are in

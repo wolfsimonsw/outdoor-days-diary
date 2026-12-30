@@ -131,7 +131,24 @@ sudo tailscale serve --bg 3010
 
 The app is then at `https://<host>.<tailnet>.ts.net/` for every device on
 the tailnet (with a real certificate). `tailscale serve status` shows it,
-`tailscale serve --https=443 off` removes it. Then on the phone:
+`tailscale serve --https=443 off` removes it.
+
+Or give the app a name of its own as a
+[Tailscale Service](https://tailscale.com/kb/1552/tailscale-services)
+(Tailscale 1.86+, the host needs a tag): define the service `outdoor` with
+port `tcp:443` in the admin console (Services), tag the host (e.g.
+`tag:outdoor`, with an `autoApprovers.services` entry for `svc:outdoor`),
+then
+
+```sh
+sudo tailscale serve --service=svc:outdoor --https=443 127.0.0.1:3010
+```
+
+The app is then at `https://outdoor.<tailnet>.ts.net/`, whichever machine
+serves it. Step by step, with the policy entries:
+[the user guide](wiki/Tailscale-serve.md#as-a-tailscale-service).
+
+Then on the phone:
 
 - **Android (Chrome):** open the address, log in, menu ⋮ → *Install app*
   (or the "Install" button under More).
