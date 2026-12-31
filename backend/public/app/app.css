@@ -971,6 +971,11 @@ table.data tr.total td { font-weight: 650; border-bottom: none; border-top: 1px 
 table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--surface-2); }
 .pass-members { display: grid; gap: 6px; }
+.cost-stack { display: grid; gap: 16px; min-width: 0; }
+.cost-stack > * { margin: 0; min-width: 0; }
+.cost-stack > h2.settings-group { margin: 8px 0 -6px; }
+.cost-tiles .foot { white-space: normal; }
+.cost-table td:first-child { text-align: left; }
 .pass-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
 .pass-head-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .pass-member { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }

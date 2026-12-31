@@ -74,8 +74,10 @@ backend/public/app/gear-kinds.js  kinds of gear (label, icon, sports, usual unit
                               for the browser and the server's validation
 backend/public/app/gear.js    the #/gear page (list, item, add/edit), the form's gear picker,
                               helpers for day view, bulk edit and CSV; loaded before app.js
-backend/public/app/passes.js  season pass card of the ski view (passStats, passCardHtml) and
-                              its drawer (openPassForm); loaded before app.js
+backend/public/app/passes.js  season pass card of the ski view (passStats, passCardHtml,
+                              passOneHtml) and its drawer (openPassForm); loaded before app.js
+backend/public/app/costs.js   the Kosten page (#/costs, a page of Mehr): passes, day tickets,
+                              gear prices per year/season; loaded before app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
                               and the template dropdown (require on the server)
 backend/public/vendor/leaflet Leaflet 1.9.4, vendored unmodified (BSD-2, LICENSE.txt)
@@ -165,7 +167,8 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
 - `gear` (1.1, per user: name, kind from gear-kinds.js, brand, bought,
   retired, `start_*` = use before the log, `life_*` / `service_*` = value +
   unit km|hm|days|h|activities, `serviced_at`, `defaults` = JSON list of
-  "sport" / "sport:type") and `activity_gear` (activity_id, gear_id; both
+  "sport" / "sport:type", `price` = purchase price €, 1.1.7, optional)
+  and `activity_gear` (activity_id, gear_id; both
   ON DELETE CASCADE: deleting an activity or an item drops the links only).
   Usage is counted on every GET /api/gear (`listGear`: activities, days
   weighted by day_count, km, hm, h, first/last; `since_service` counts only
@@ -204,6 +207,16 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   paragliding and bike overviews show the passes used for that sport in
   the period; "Alle" = one table (sorted by validity). In the JSON export
   as `passes`.
+- Kosten page (1.1.7, `viewCosts` in costs.js, `#/costs`, highlights
+  Mehr; listed under Mehr → Logbuch): nothing stored. Per calendar year or
+  ski season (`localStorage.odd_cost_kind`, chosen period
+  `odd_cost_period_<kind>`): passes at `passTotal` (family price, else
+  yours + the members' own) in the year their validity starts (season
+  view: `p.season`); day tickets = `euroSum` of the `TICKET_FIELDS`
+  (ski `ticket_price`, downhill `bike_ticket`; every "€" amount in the
+  text, a bare number too) on the activity's day; gear at `price` in the
+  period of `bought` (none: only "Alle"), € per day = price ÷ usage days.
+  Total ÷ days outdoors (all sports, day_count-weighted).
 - Downhill biking: `bike_ticket` ("Lift- / Bike-Ticket", always shown: a
   lift ticket at a bike park or the FTT resorts' bike ticket); the form's
   "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for
@@ -435,7 +448,7 @@ once a season.
   type and date until a chip is tapped. Day view: links to the gear; bulk
   dialog: "Ausrüstung" add/remove; CSV: column "Ausrüstung".
   Mehr (`viewSettings`) is grouped under small headings: Daten holen
-  (Import, Garmin Connect, Duplikate), Logbuch (Ausrüstung, Tourenbuch,
+  (Import, Garmin Connect, Duplikate), Logbuch (Ausrüstung, Kosten, Tourenbuch,
   Crew), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
   Info (Export, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
   the head is the summary) that always starts folded – the user's rule, never

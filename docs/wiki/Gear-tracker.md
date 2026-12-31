@@ -32,6 +32,10 @@ Tap a card to see:
 **New gear** asks for:
 - **Name**, **Type** (kind of gear), brand / model.
 - **Bought on** and **Retired on**: leave *retired* empty while it's in use.
+- **Purchase price** (*Kaufpreis*, optional): shown on the item with what a
+  day with it has cost so far, and counted on the
+  [Costs page](Overview-and-statistics.md#costs-page) in the year (or season)
+  of the purchase date.
 - **Default for:** sports or types (e.g. *Skiing – Ski tour*, or *Cycling –
   all*). New activities of those types get this gear on their own. That
   includes the [Garmin Connect sync](Garmin-Connect-sync.md) and

@@ -245,13 +245,13 @@ function renderView(view) {
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, costs: viewCosts, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -3384,6 +3384,9 @@ function viewSettings(main) {
           const due = act.filter(gearServiceDue).length;
           return act.length ? `${tn(act.length, '{n} in Gebrauch', '{n} in Gebrauch')}${due ? ` · <b class="warn-text">${tn(due, '{n} Service fällig', '{n} Services fällig')}</b>` : ''}` : t('Ski, Schuhe, Bikes, Schirme: wie viel sie mitgemacht haben und wann der Service fällig ist');
         })()}</div></div><div class="spacer"></div><a class="btn" href="#/gear">${icon('pack')}${t('Ausrüstung öffnen')}</a></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>${t('Kosten')}</h2><div class="card-sub">${t('Saisonkarten, Tagestickets und Ausrüstung – pro Jahr oder Saison, mit Preis pro Tag')}</div></div><div class="spacer"></div><a class="btn" href="#/costs">${icon('chart')}${t('Kosten öffnen')}</a></div>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>${t('Tourenbuch')}</h2><div class="card-sub">${t('Alle Skitouren mit Gipfel, Exposition, Lawinenlage und Alarmzeichen')}</div></div><div class="spacer"></div><a class="btn" href="#/tourbook">${icon('peak')}${t('Tourenbuch öffnen')}</a></div>

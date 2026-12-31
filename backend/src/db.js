@@ -235,6 +235,7 @@ const SCHEMA = `
     service_unit TEXT,
     serviced_at TEXT,
     defaults TEXT NOT NULL DEFAULT '[]',
+    price REAL,                -- what it cost (€, 1.1.7), for the Kosten page
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS gear_user ON gear(user_id);
@@ -305,6 +306,9 @@ function migrate() {
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
   // southern hemisphere mode (1.1.4): ski seasons are calendar years
   if (!userCols.includes('south')) db.exec('ALTER TABLE users ADD COLUMN south INTEGER NOT NULL DEFAULT 0');
+  // gear: purchase price (1.1.7)
+  const gearCols = db.prepare('PRAGMA table_info(gear)').all().map((c) => c.name);
+  if (!gearCols.includes('price')) db.exec('ALTER TABLE gear ADD COLUMN price REAL');
   // season passes: validity dates (1.1.6)
   const passCols = db.prepare('PRAGMA table_info(season_passes)').all().map((c) => c.name);
   if (!passCols.includes('valid_from')) db.exec('ALTER TABLE season_passes ADD COLUMN valid_from TEXT; ALTER TABLE season_passes ADD COLUMN valid_to TEXT;');

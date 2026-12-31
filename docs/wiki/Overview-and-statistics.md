@@ -74,6 +74,28 @@ ticket keep their own price in the *Price* field and show up under *Records*.
 
 ![The season pass card: a family FTT with cost per day for each person](images/season-pass.webp)
 
+### Costs page
+
+**More → Costs** (*Mehr → Kosten*) adds up what your days outdoors cost, per
+calendar **year** or **ski season** (switch top right), or over everything
+(**All**):
+
+- **Season passes**: what each pass cost – a family pass at its family
+  price, otherwise your price plus the members' own – in the year its
+  validity starts (season view: its season), each with its card as in the
+  Ski season tab (cost per day for you and every family member);
+- **Day tickets**: the € amounts in the *Price* field of ski days and the
+  *Lift / bike ticket* field of downhill rides ("39€ day ticket, 25€ bike
+  ticket" counts 64 €), listed by date – click one to open the day;
+- **Gear**: the purchase price from the [gear tracker](Gear-tracker.md), in
+  the year of the purchase date (gear without one only counts under *All*),
+  with the days it has been used and what a day with it has cost.
+
+The tiles show the total and what it comes to per day outdoors (all sports,
+each day once), and a chart compares the years or seasons.
+
+![The Costs page: totals, a chart per year, season passes, day tickets and gear](images/costs.webp)
+
 ### Southern hemisphere
 
 Under *More → View*, **Southern hemisphere** (*Südhalbkugel*) makes a ski season a

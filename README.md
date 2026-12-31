@@ -91,6 +91,9 @@
   per day (they count on days they are in the crew). Optional: a day
   ticket price to see what the pass saved, or from which day it pays off.
   "All seasons" lists the cost per day season by season.
+- **Costs page** (More → Costs): season passes, day tickets (ski price and
+  downhill lift / bike ticket fields) and the purchase price of your gear,
+  per year or ski season, with the cost per day outdoors and per item.
 - **Southern hemisphere** (More → View): ski seasons are calendar years
   ("Season 2026", charts from May to November) instead of August to July.
 - **Tour log** (Tourenbuch): every ski and splitboard tour with summit,

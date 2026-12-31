@@ -36,7 +36,7 @@ const unit = (v, name) => {
 };
 
 const COLS = ['name', 'kind', 'brand', 'notes', 'bought', 'retired', 'start_km', 'start_days', 'start_hours',
-  'life_value', 'life_unit', 'service_value', 'service_unit', 'serviced_at', 'defaults'];
+  'life_value', 'life_unit', 'service_value', 'service_unit', 'serviced_at', 'defaults', 'price'];
 
 /** Request body → row; fields left out keep the existing row's values. */
 function normalizeGear(body, existing = null) {
@@ -57,6 +57,7 @@ function normalizeGear(body, existing = null) {
     service_value: pick('service_value', (v) => num(v, 1e7, 'service_value')),
     service_unit: pick('service_unit', (v) => unit(v, 'service_unit')),
     serviced_at: pick('serviced_at', (v) => date(v, 'serviced_at')),
+    price: pick('price', (v) => { const n = num(typeof v === 'string' ? v.replace(/[€\s]/g, '').replace(',', '.') : v, 1e6, 'price'); return n == null ? null : Math.round(n * 100) / 100; }),
     defaults: has(b, 'defaults') ? (() => {
       if (!Array.isArray(b.defaults)) throw new GearInputError('defaults must be a list');
       const bad = b.defaults.find((k) => !DEFAULT_KEYS.has(k));

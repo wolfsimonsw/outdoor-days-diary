@@ -26,7 +26,16 @@ test('items are validated', () => {
   const row = gear.normalizeGear({ name: '  Tourenski   Blizzard ', kind: 'ski', start_days: '3.4', defaults: ['ski:tour', 'ski:tour'] });
   assert.strictEqual(row.name, 'Tourenski Blizzard');
   assert.strictEqual(row.start_days, 3);
-  assert.strictEqual(row.defaults, '["ski:tour"]');
+  assert.strictEqual(row.defaults, '["ski:tour"]');  // purchase price (1.1.7): euros, "€" and a comma accepted, cents kept, empty = none
+  assert.strictEqual(gear.normalizeGear({ name: 'X', price: '649,90 €' }).price, 649.9);
+  assert.strictEqual(gear.normalizeGear({ name: 'X', price: 120 }).price, 120);
+  assert.strictEqual(gear.normalizeGear({ name: 'X', price: '' }).price, null);
+  assert.throws(() => gear.normalizeGear({ name: 'X', price: -5 }), gear.GearInputError);
+  const id = gear.createGear(other, { name: 'Priced', price: 300 });
+  assert.strictEqual(gear.listGear(other).find((g) => g.id === id).price, 300);
+  gear.updateGear(other, id, { notes: 'x' }); // left out: kept
+  assert.strictEqual(gear.listGear(other).find((g) => g.id === id).price, 300);
+  gear.deleteGear(other, id);
 });
 
 test('default gear on new activities; usage, service and start values', () => {

@@ -166,6 +166,7 @@ function viewGearItem(main, g) {
           ${field(t('Art'), esc(gearKindLabel(g)))}
           ${field(t('Marke / Modell'), esc(g.brand || ''))}
           ${field(t('Gekauft'), esc(fmtD(g.bought)))}
+          ${field(t('Kaufpreis'), g.price != null ? `${esc(fmtEuro(g.price))}${u.days ? ` · ${esc(t('{price} pro Tag', { price: fmtEuro(g.price / u.days, true) }))}` : ''}` : '')}
           ${field(t('Ausgemustert'), esc(fmtD(g.retired)))}
           ${field(t('Vorher schon genutzt'), esc(start))}
           ${field(t('Standard für'), esc(defaults.join(', ')))}
@@ -213,6 +214,7 @@ function openGearForm(g = null) {
         <label class="field"><span>${t('Art')}</span><select name="kind">${kinds.map((k) => `<option value="${k.key}" ${k.key === cur.kind ? 'selected' : ''}>${esc(L10N(k.label))}</option>`).join('')}</select></label>
         <label class="field"><span>${t('Marke / Modell')}</span><input name="brand" maxlength="80" value="${v(cur.brand)}"></label>
         <label class="field"><span>${t('Gekauft am')}</span><input type="date" name="bought" value="${v(cur.bought)}"></label>
+        <label class="field"><span>${t('Kaufpreis (optional)')}</span><input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${v(cur.price)}" placeholder="€"><span class="hint">${t('Zählt unter Mehr → Kosten')}</span></label>
         <label class="field"><span>${t('Ausgemustert am')}</span><input type="date" name="retired" value="${v(cur.retired)}"><span class="hint">${t('Leer = noch in Gebrauch')}</span></label>
 
         <div class="field full"><span>${t('Standard für')}</span><div class="hint" style="margin:0 0 6px">${t('Neue Aktivitäten dieser Arten bekommen die Ausrüstung automatisch – auch aus Garmin-Sync und Import.')}</div><div id="gear-defaults"></div></div>
@@ -330,7 +332,7 @@ function openGearForm(g = null) {
       start_km: n(f.start_km), start_days: n(f.start_days), start_hours: n(f.start_hours),
       life_value: n(f.life_value), life_unit: n(f.life_value) ? f.life_unit || null : null,
       service_value: n(f.service_value), service_unit: n(f.service_value) ? f.service_unit || null : null,
-      serviced_at: f.serviced_at || null, defaults: [...defaults],
+      serviced_at: f.serviced_at || null, defaults: [...defaults], price: n(f.price),
     };
     if (!body.name) return fail(t('Bitte gib der Ausrüstung einen Namen.'));
     if (body.life_value && !body.life_unit) return fail(t('Wähl die Einheit der Lebensdauer.'));

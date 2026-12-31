@@ -140,7 +140,12 @@ function passCardHtml(period, kind = 'season', sport = 'ski') {
     const known = used.find((n) => /^ftt$|^freizeitticket/i.test(n)) || used[0];
     return `<section class="card pass-card">${head(known ? t('Wie viel hat dich ein Skitag mit „{pass}“ gekostet? Trag den Preis ein.', { pass: esc(known) }) : t('Trag den Preis deiner Saisonkarte ein (z. B. Freizeitticket Tirol) – die App rechnet aus, was dich ein Skitag gekostet hat.'), addBtn(period))}</section>`;
   }
-  return list.map((p, i) => {
+  return list.map((p, i) => passOneHtml(p, { sport, add: sport === 'ski' && i === list.length - 1 ? period : null })).join('');
+}
+
+/** One pass's card; `add`: a period for the small "+" (another pass). Also used by the Kosten page. */
+function passOneHtml(p, { sport = 'ski', add = null } = {}) {
+  const head = (sub, btn, title) => `<div class="card-head"><div><h2>${esc(title)}</h2><div class="card-sub">${sub}</div></div><div class="spacer"></div>${btn}</div>`;
     const s = passStats(p);
     const me = s.people[0];
     const tiles = [
@@ -159,10 +164,9 @@ function passCardHtml(period, kind = 'season', sport = 'ski') {
       <tr class="total"><td>${t('Familie gesamt')}</td><td>${fmtInt(s.days)}</td><td>${fmtEuro(s.total)}</td><td><b>${fmtEuro(s.perDay, true)}</b></td></tr></tbody></table></div>
       <p class="muted small" style="margin:8px 0 0">${t('Ein Familienmitglied zählt an Tagen, an denen es bei einer Aktivität mit dieser Karte in der Crew steht.')}</p>` : '';
     return `<section class="card pass-card">${head(`${p.family ? `${t('Familienkarte')} · ` : `${t('Saisonkarte')} · `}${esc(fmtRange(passRange(p)))}`,
-      `<div class="pass-head-btns"><button class="btn sm" data-pass-edit="${p.id}">${icon('edit')}${t('Bearbeiten')}</button>${sport === 'ski' && i === list.length - 1 ? `<button class="btn sm ghost" data-pass-add="${esc(period)}" title="${t('Weitere Saisonkarte')}" aria-label="${t('Weitere Saisonkarte')}">${icon('plus')}</button>` : ''}</div>`, passTitle(p))}
+      `<div class="pass-head-btns"><button class="btn sm" data-pass-edit="${p.id}">${icon('edit')}${t('Bearbeiten')}</button>${add ? `<button class="btn sm ghost" data-pass-add="${esc(add)}" title="${t('Weitere Saisonkarte')}" aria-label="${t('Weitere Saisonkarte')}">${icon('plus')}</button>` : ''}</div>`, passTitle(p))}
       <div class="records pass-tiles">${tiles.map(([l, v, w]) => `<div class="record static"><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="where">${esc(w)}</div></div>`).join('')}</div>
       ${family}</section>`;
-  }).join('');
 }
 
 /** Wires the buttons of passCardHtml inside `root`. */
