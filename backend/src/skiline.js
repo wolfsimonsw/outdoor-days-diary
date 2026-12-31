@@ -1,48 +1,122 @@
-// Skiline (skiline.cc) export (1.1.10): "Meine Daten herunterladen" gives a
-// ZIP with <user-id>/items.json ("user-items"), tickets.json, userdata.json
-// and the ski movies. Only items.json is read: items of type "S" are ski
-// days scanned at the lifts (date, first/last lift in UTC, details liftRides,
-// liftDistance, slopeDistance, altimeters, lifts [{ time, name }]); "M" are
-// movies (skipped). Neither the place nor a track is in it.
+// Skiline (skiline.cc) imports (1.1.10, CSV 1.1.11). Two sources, one way in:
+//   - the season CSV from the website (download icon under a season; the
+//     recommended way for a season – it names the ski area): columns
+//     date (D.M.YYYY), ticket, resort, lifts (rides), vm (vertical), km
+//     (piste km), min (minutes on the slopes); no clock times, no lift km;
+//   - the data export from the app ("Request user data", the download
+//     "skiline-cc-data"): <user-id>/items.json "user-items" – type "S" = a
+//     ski day (date, first/last lift in UTC, details liftRides,
+//     liftDistance, slopeDistance, altimeters, lifts [{ time, name }]),
+//     "M" = a ski movie (skipped). No ski area name.
+// Both become entries { date, rides, piste_m, lift_m, vertical_m,
+// duration_s, from, to, resort, lifts, card }.
 //
-// Safe to run again (next season, with the next export):
-//   - one ski day per date: Skiline can hold a date several times (the same
-//     ticket registered again) – the item with the most lift rides wins;
+// Safe to run again (every season, both sources, in any order):
+//   - a date can be there several times (Skiline splits a day by area, or
+//     keeps the same ticket twice): the preview lists every entry of that
+//     date and the user picks one or "add them up"; default = most rides;
 //   - a date that already has a ski resort / snowboard activity is merged:
 //     only its EMPTY fields are filled (times, vertical, distance, duration,
-//     lift rides, piste/lift km, place, external id) – nothing is overwritten,
-//     so a second run finds nothing to do;
+//     lift rides, piste/lift km, place, external id) – nothing is
+//     overwritten, so a second run finds nothing to do; the user can also
+//     untick any day;
 //   - a date with a day but no resort activity gets one added; a date
 //     without a day becomes a new day (source 'skiline').
-// Times: UTC → local time of the area (Japanese lift names → Asia/Tokyo,
-// else Europe/Vienna, which is the time of all Alpine countries); when the
-// local date differs from Skiline's date (night in UTC), no times are set.
+// Times (export only): UTC → local time of the area (Japanese lift names →
+// Asia/Tokyo, else Europe/Vienna = all Alpine countries); none when the
+// local date differs from Skiline's date.
+const fs = require('fs');
 const { db } = require('./db');
 const store = require('./days-store');
 const { openZipFile } = require('./parsers/xlsx');
-const fs = require('fs');
 
 const ITEMS_RE = /(^|\/)items\.json$/i;
+const notSkiline = (msg) => Object.assign(new Error(msg), { code: 'not_skiline' });
+const num = (v) => {
+  const n = Number(String(v ?? '').trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
 
-/** The items of an upload: the export ZIP or its items.json. */
-function readSkilineFile(file) {
-  const head = Buffer.alloc(4);
-  const fd = fs.openSync(file, 'r');
-  try { fs.readSync(fd, head, 0, 4, 0); } finally { fs.closeSync(fd); }
-  let text;
-  if (head.readUInt32LE(0) === 0x04034b50) {
-    const zip = openZipFile(file);
-    try {
-      const name = zip.names().find((n) => ITEMS_RE.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n));
-      if (!name) throw Object.assign(new Error('No items.json in this ZIP – is it the Skiline export?'), { code: 'not_skiline' });
-      text = zip.read(name).toString('utf8');
-    } finally { zip.close?.(); }
-  } else text = fs.readFileSync(file, 'utf8');
-  let json;
-  try { json = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw Object.assign(new Error('Not a Skiline export (no JSON)'), { code: 'not_skiline' }); }
-  const items = Array.isArray(json) ? json : json?.['user-items'];
-  if (!Array.isArray(items)) throw Object.assign(new Error('Not a Skiline export (no user-items)'), { code: 'not_skiline' });
-  return items;
+/* ---------------- reading ---------------- */
+
+/** Splits CSV text (',' or ';', quotes) into rows of cells. */
+function csvRows(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+
+// header names (English as downloaded; German / Italian guesses as fallback)
+const COLS = {
+  date: ['date', 'datum', 'data'],
+  ticket: ['ticket', 'skipass', 'karte'],
+  resort: ['resort', 'skigebiet', 'gebiet', 'area', 'comprensorio'],
+  lifts: ['lifts', 'lift rides', 'liftfahrten', 'lifte', 'impianti'],
+  vm: ['vm', 'hm', 'vertical', 'höhenmeter', 'altimeters'],
+  km: ['km', 'pistenkilometer', 'distance'],
+  min: ['min', 'minutes', 'minuten', 'minuti'],
+};
+
+/** "31.1.2026", "2026-01-31", "1/31/2026" (US) or "31/1/2026" → YYYY-MM-DD. */
+function csvDate(s) {
+  const v = String(s || '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);
+  if (m) return ymd(+m[1], +m[2], +m[3]);
+  m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v);
+  if (m) return ymd(+m[3], +m[2], +m[1]);
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+  if (m) return +m[1] > 12 ? ymd(+m[3], +m[2], +m[1]) : ymd(+m[3], +m[1], +m[2]);
+  return null;
+}
+function ymd(y, mo, d) {
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** Entries of the season CSV. */
+function csvEntries(text) {
+  const rows = csvRows(text.replace(/^\uFEFF/, ''));
+  if (!rows.length) throw notSkiline('Empty CSV');
+  const head = rows[0].map((h) => h.trim().toLowerCase());
+  const col = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => names.includes(h))]));
+  if (col.date < 0 || (col.lifts < 0 && col.vm < 0 && col.km < 0)) throw notSkiline('Not a Skiline season CSV (columns date, lifts, vm, km expected)');
+  const out = [];
+  const cell = (r, k) => (col[k] >= 0 ? String(r[col[k]] ?? '').trim() : '');
+  for (const r of rows.slice(1)) {
+    const date = csvDate(cell(r, 'date'));
+    if (!date) continue;
+    out.push({
+      date,
+      rides: num(cell(r, 'lifts')) || null,
+      piste_m: num(cell(r, 'km')) ? Math.round(num(cell(r, 'km')) * 1000) : null,
+      lift_m: null,
+      vertical_m: num(cell(r, 'vm')) || null,
+      duration_s: num(cell(r, 'min')) ? Math.round(num(cell(r, 'min')) * 60) : null,
+      from: null,
+      to: null,
+      resort: cell(r, 'resort') || null,
+      lifts: [],
+      card: cell(r, 'ticket') || null,
+      tz: 'Europe/Vienna',
+    });
+  }
+  return out;
 }
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
@@ -55,31 +129,13 @@ function localOf(isoUtc, timeZone) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hm: `${parts.hour}:${parts.minute}`, ms: t };
 }
 
-/**
- * Ski days of the items, one per date, oldest first: { date, from, to,
- * duration_s, rides, lift_m, piste_m, vertical_m, lifts (names, by use),
- * card, tz, dropped (other items of that date) }.
- */
-function skilineDays(items) {
-  const byDate = new Map();
+/** Entries of the export's items.json. */
+function itemEntries(items) {
+  const out = [];
   for (const it of items) {
     if (it['item_item.type'] !== 'S' || it['item_user_item.deleted'] || it['item_item.disqualified'] || it['item_user_item.disqualified']) continue;
     const date = it['item_item.date'];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) continue;
-    byDate.set(date, [...(byDate.get(date) || []), it]);
-  }
-  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-  const out = [];
-  for (const [date, list] of byDate) {
-    const score = (it) => {
-      const d = it['item_item.details'] || {};
-      return [num(d.liftRides), num(d.slopeDistance) + num(d.liftDistance), String(it['item_item.created_at'] || '')];
-    };
-    list.sort((a, b) => {
-      const x = score(a); const y = score(b);
-      return y[0] - x[0] || y[1] - x[1] || (y[2] > x[2] ? 1 : y[2] < x[2] ? -1 : 0);
-    });
-    const it = list[0];
     const d = it['item_item.details'] || {};
     const names = (d.lifts || []).map((l) => String(l?.name || '').trim()).filter((n) => n && n !== '-');
     const counts = new Map();
@@ -90,23 +146,90 @@ function skilineDays(items) {
     const sameDay = s && e && s.date === date && e.date === date && e.ms > s.ms;
     out.push({
       date,
+      rides: num(d.liftRides) || null,
+      piste_m: num(d.slopeDistance) || null,
+      lift_m: num(d.liftDistance) || null,
+      vertical_m: num(d.altimeters) || null,
+      duration_s: s && e && e.ms > s.ms ? Math.round((e.ms - s.ms) / 1000) : null,
       from: sameDay ? s.hm : null,
       to: sameDay ? e.hm : null,
-      duration_s: s && e && e.ms > s.ms ? Math.round((e.ms - s.ms) / 1000) : null,
-      rides: num(d.liftRides) || null,
-      lift_m: num(d.liftDistance) || null,
-      piste_m: num(d.slopeDistance) || null,
-      vertical_m: num(d.altimeters) || null,
+      resort: null,
       lifts: [...counts].sort((a, b) => b[1] - a[1]).map(([n]) => n),
       card: (it['item_item.external_ids'] || [])[0]?.number || null,
       tz,
-      dropped: list.length - 1,
     });
+  }
+  return out;
+}
+
+/** An upload → { kind: 'export' | 'csv', entries, movies }. The export ZIP, its items.json, or the season CSV. */
+function readSkilineFile(file) {
+  const buf = fs.readFileSync(file);
+  if (buf.length >= 4 && buf.readUInt32LE(0) === 0x04034b50) {
+    const zip = openZipFile(file);
+    let text;
+    try {
+      const name = zip.names().find((n) => ITEMS_RE.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n));
+      if (!name) throw notSkiline('No items.json in this ZIP – is it the Skiline export (the download "skiline-cc-data", not "app data")?');
+      text = zip.read(name).toString('utf8');
+    } finally { zip.close?.(); }
+    return fromJson(text);
+  }
+  const text = buf.toString('utf8').replace(/^\uFEFF/, '');
+  if (/^\s*[[{]/.test(text)) return fromJson(text);
+  return { kind: 'csv', entries: csvEntries(text), movies: 0 };
+}
+function fromJson(text) {
+  let json;
+  try { json = JSON.parse(text.replace(/^\uFEFF/, '')); } catch { throw notSkiline('Not a Skiline export (no JSON)'); }
+  const items = Array.isArray(json) ? json : json?.['user-items'];
+  if (!Array.isArray(items)) throw notSkiline('Not a Skiline export (no user-items) – use the download "skiline-cc-data", not "app data"');
+  return { kind: 'export', entries: itemEntries(items), movies: items.filter((it) => it['item_item.type'] === 'M').length };
+}
+
+/* ---------------- days ---------------- */
+
+/** Entries summed up into one (several parts of a day). */
+function sumEntries(list) {
+  const add = (k) => (list.some((e) => e[k] != null) ? list.reduce((s, e) => s + (e[k] || 0), 0) : null);
+  const froms = list.map((e) => e.from).filter(Boolean).sort();
+  const tos = list.map((e) => e.to).filter(Boolean).sort();
+  return {
+    ...list[0],
+    rides: add('rides'), piste_m: add('piste_m'), lift_m: add('lift_m'), vertical_m: add('vertical_m'), duration_s: add('duration_s'),
+    from: froms[0] || null, to: tos[tos.length - 1] || null,
+    lifts: [...new Set(list.flatMap((e) => e.lifts))],
+  };
+}
+
+/** Every resort named on a date, without repeats ("Nordtal · Westhang"). */
+const resortsOf = (list) => [...new Set(list.map((e) => e.resort).filter(Boolean))].join(' · ') || null;
+
+/**
+ * One day per date, oldest first: the chosen entry ({ ...entry, place,
+ * options: the date's entries, choice }). choice = index into options
+ * (default: most rides, then vertical) or 'sum'.
+ */
+function skilineDays(entries, choices = {}) {
+  const byDate = new Map();
+  for (const e of entries) byDate.set(e.date, [...(byDate.get(e.date) || []), e]);
+  const out = [];
+  for (const [date, list] of byDate) {
+    const options = list.map((e) => ({ ...e }));
+    let best = 0;
+    options.forEach((e, i) => {
+      const b = options[best];
+      if ((e.rides || 0) > (b.rides || 0) || ((e.rides || 0) === (b.rides || 0) && (e.vertical_m || 0) > (b.vertical_m || 0))) best = i;
+    });
+    const want = choices[date];
+    const choice = want === 'sum' && options.length > 1 ? 'sum' : Number.isInteger(Number(want)) && options[Number(want)] ? Number(want) : best;
+    const picked = choice === 'sum' ? sumEntries(options) : options[choice];
+    out.push({ ...picked, date, place: (choice !== 'sum' && picked.resort) || resortsOf(options), options, choice, best });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Trips: consecutive dates (≤ 3 days apart) on the same card – one place for each. */
+/** Trips: consecutive dates (≤ 3 days apart) on the same ticket – one place field for each. */
 function tripsOf(days) {
   const trips = [];
   for (const d of days) {
@@ -121,22 +244,18 @@ function tripsOf(days) {
 const RESORT = new Set(['resort', 'snowboard']);
 const km = (m) => (m ? Math.round(m / 100) / 10 : null);
 
-/**
- * What importing would do for each day of the user: { status: 'new' |
- * 'add' | 'merge' | 'nothing', dayId, activityId, place (the day's), fills
- * (field names) }.
- */
+/** What importing does to a day: { status: 'new' | 'add' | 'merge' | 'nothing', dayId, activityId, existing (place), fills }. */
 function planDay(userId, d) {
   const day = db.prepare("SELECT id, location FROM days WHERE user_id = ? AND date = ? AND date_precision = 'day' ORDER BY id LIMIT 1").get(userId, d.date);
   if (!day) return { status: 'new', fills: [] };
   const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(day.id);
   const act = acts.find((a) => a.sport === 'ski' && RESORT.has(a.type));
-  if (!act) return { status: 'add', dayId: day.id, place: day.location || null, fills: [] };
-  const fills = mergeFields(act, d, null).fields;
-  return { status: fills.length ? 'merge' : 'nothing', dayId: day.id, activityId: act.id, place: act.location || day.location || null, fills };
+  if (!act) return { status: 'add', dayId: day.id, existing: day.location || null, fills: [] };
+  const fills = mergeFields(act, d, d.place).fields;
+  return { status: fills.length ? 'merge' : 'nothing', dayId: day.id, activityId: act.id, existing: act.location || day.location || null, fills };
 }
 
-/** The empty fields of an activity row that the Skiline day fills: { row (changed copy), fields }. */
+/** The empty fields of an activity row that a Skiline day fills: { row (changed copy), fields }. */
 function mergeFields(act, d, place) {
   const row = { ...act, details: typeof act.details === 'string' ? JSON.parse(act.details || '{}') : { ...(act.details || {}) } };
   const fields = [];
@@ -145,7 +264,8 @@ function mergeFields(act, d, place) {
   const setD = (k, v) => { if (!empty(v) && empty(row.details[k])) { row.details[k] = v; fields.push(k); } };
   if (d.from && d.to && empty(row.time_from) && empty(row.time_to)) { row.time_from = d.from; row.time_to = d.to; fields.push('time'); }
   set('vertical_m', d.vertical_m);
-  set('distance_m', (d.piste_m || 0) + (d.lift_m || 0) || null);
+  // total distance only when both parts are known (the CSV has no lift km)
+  set('distance_m', d.piste_m != null && d.lift_m != null ? d.piste_m + d.lift_m : null);
   set('duration_s', d.duration_s);
   setD('lift_rides', d.rides);
   setD('piste_km', km(d.piste_m));
@@ -155,69 +275,80 @@ function mergeFields(act, d, place) {
   return { row, fields };
 }
 
-/** A new resort activity from a Skiline day. */
 function newActivity(d, place) {
   return store.normalizeActivity({
     sport: 'ski', type: 'resort',
-    vertical_m: d.vertical_m, distance_m: (d.piste_m || 0) + (d.lift_m || 0) || null, duration_s: d.duration_s,
+    vertical_m: d.vertical_m, distance_m: d.piste_m != null && d.lift_m != null ? d.piste_m + d.lift_m : null, duration_s: d.duration_s,
     time_from: d.from, time_to: d.to,
     details: { lift_rides: d.rides, piste_km: km(d.piste_m), lift_km: km(d.lift_m) },
     location: place || null,
   });
 }
 
-/** The preview: trips with their days and what would happen to each. */
-function preview(userId, items) {
-  const days = skilineDays(items);
+/** The days with their plan, grouped in trips; choices as for skilineDays. */
+function plan(userId, source, choices = {}) {
+  const days = skilineDays(source.entries, choices).map((d) => ({ ...d, ...planDay(userId, d) }));
   const trips = tripsOf(days).map((tr) => ({
     id: tr.id,
     lifts: [...new Set(tr.days.flatMap((d) => d.lifts))].slice(0, 6),
-    tz: tr.days[0].tz,
-    days: tr.days.map((d) => ({ ...d, lifts: d.lifts.slice(0, 4), ...planDay(userId, d) })),
+    resorts: [...new Set(tr.days.map((d) => d.place).filter(Boolean))],
+    place: tr.days.map((d) => d.existing).find(Boolean) || null,
+    days: tr.days,
   }));
-  for (const tr of trips) tr.place = tr.days.map((d) => d.place).find(Boolean) || null;
+  return trips;
+}
+
+/** The preview: trips with their days, every date's options, and what happens to each. */
+function preview(userId, source, choices = {}) {
+  const trips = plan(userId, source, choices);
   const all = trips.flatMap((t) => t.days);
   const count = (s) => all.filter((d) => d.status === s).length;
   return {
-    trips,
-    counts: { days: all.length, new: count('new'), add: count('add'), merge: count('merge'), nothing: count('nothing'), dropped: all.reduce((s, d) => s + d.dropped, 0), movies: items.filter((it) => it['item_item.type'] === 'M').length },
+    kind: source.kind,
+    trips: trips.map((tr) => ({ ...tr, days: tr.days.map((d) => ({ ...d, lifts: d.lifts.slice(0, 4) })) })),
+    counts: { days: all.length, new: count('new'), add: count('add'), merge: count('merge'), nothing: count('nothing'), several: all.filter((d) => d.options.length > 1).length, movies: source.movies },
   };
 }
 
 /**
- * Imports: places = { tripId: 'Warth' } (for new days and empty places).
- * Returns the counts of what was done.
+ * Imports. opts: places { tripId: place } (for days the file names no place
+ * for), choices { date: index | 'sum' }, skip [dates]. Returns the counts.
  */
-function importSkiline(userId, items, places = {}) {
-  const { trips } = preview(userId, items);
-  const done = { created: 0, added: 0, merged: 0, unchanged: 0 };
-  const run = db.transaction(() => {
-    for (const tr of trips) {
-      const place = String(places[tr.id] ?? '').trim().slice(0, 200) || null;
+function importSkiline(userId, source, { places = {}, choices = {}, skip = [] } = {}) {
+  const skipped = new Set(skip);
+  // skiline:<date> is unique per user: only where no other activity has it yet
+  const taken = db.prepare('SELECT 1 FROM activities WHERE user_id = ? AND external_id = ?');
+  const extId = (date) => (taken.get(userId, `skiline:${date}`) ? null : `skiline:${date}`);
+  const done = { created: 0, added: 0, merged: 0, unchanged: 0, skipped: 0 };
+  db.transaction(() => {
+    for (const tr of plan(userId, source, choices)) {
+      const tripPlace = String(places[tr.id] ?? '').trim().slice(0, 200) || null;
       for (const d of tr.days) {
-        const plan = planDay(userId, d); // again, inside the transaction
-        if (plan.status === 'new') {
-          const day = store.normalizeDay({ date: d.date, date_precision: 'day', day_count: 1 });
-          store.createDay(userId, { ...day, source: 'skiline' }, [{ ...newActivity(d, place), external_id: `skiline:${d.date}` }]);
+        if (skipped.has(d.date)) { done.skipped++; continue; }
+        const place = d.place || tripPlace;
+        const p = planDay(userId, { ...d, place }); // again, inside the transaction
+        if (p.status === 'new') {
+          const day = store.normalizeDay({ date: d.date });
+          store.createDay(userId, { ...day, source: 'skiline' }, [{ ...newActivity(d, place), external_id: extId(d.date) }]);
           done.created++;
-        } else if (plan.status === 'add') {
-          const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(plan.dayId).p;
-          store.insertActivity(userId, plan.dayId, { ...newActivity(d, place), external_id: `skiline:${d.date}`, position: pos });
-          store.touchDay(plan.dayId);
+        } else if (p.status === 'add') {
+          const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(p.dayId).p;
+          store.insertActivity(userId, p.dayId, { ...newActivity(d, place), external_id: extId(d.date), position: pos });
+          store.touchDay(p.dayId);
           done.added++;
         } else {
-          const act = db.prepare('SELECT * FROM activities WHERE id = ?').get(plan.activityId);
+          const act = db.prepare('SELECT * FROM activities WHERE id = ?').get(p.activityId);
           const { row, fields } = mergeFields(act, d, place);
           if (!fields.length) { done.unchanged++; continue; }
+          if (fields.includes('external_id') && !extId(d.date)) row.external_id = act.external_id;
           store.updateActivity(act.id, row);
-          store.touchDay(plan.dayId);
+          store.touchDay(p.dayId);
           done.merged++;
         }
       }
     }
-  });
-  run();
+  })();
   return done;
 }
 
-module.exports = { readSkilineFile, skilineDays, tripsOf, preview, importSkiline, localOf };
+module.exports = { readSkilineFile, csvEntries, itemEntries, skilineDays, tripsOf, preview, importSkiline, localOf, csvDate };

@@ -62,14 +62,26 @@ Suunto has no API for personal use.
 
 ## Skiline
 
-[Skiline](https://www.skiline.cc) records your ski days from the lift gates
-(lift rides, piste and lift km, vertical, first and last lift). To get your
-data:
+[Skiline](https://www.skiline.cc) records your ski days from the lift gates.
+The **Skiline** card takes two kinds of files – use the season CSV for a
+season, the data export for your whole history:
+
+**A season (recommended): the season CSV from the website**
+
+1. Sign in at skiline.cc and go to your seasons.
+2. Download the CSV with the download icon under the season
+   (`Skiline-2025-2026.csv`).
+3. Drop it on the **Skiline** card.
+
+The CSV names the **ski area** of every day (it becomes the place) and has
+lift rides, vertical, piste km and the minutes on the slopes – no clock
+times and no lift km.
+
+**Everything at once: the data export from the app**
 
 1. In the **Skiline app**: **Settings** → tap your name at the top →
    **Request user data** (see the
-   [Skiline help](https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-);
-   the website has no full export, only a CSV per season).
+   [Skiline help](https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-)).
 2. Skiline emails the data to your account's address – this can take a
    while. The email has **two download links**:
    - **skiline-cc-data** (`skiline-cc-data.zip`, the big one): **use this
@@ -81,27 +93,33 @@ data:
 3. Drop `skiline-cc-data.zip` on the **Skiline** card (just the
    `items.json` from it works too).
 
-The preview groups the days into **trips** (days close together on the same
-ticket) and shows what happens to each day: **new**, **completes a day**
-(that date already has a resort day) or **already there**. Skiline doesn't
-know where you skied, so enter a **place / ski area** per trip; the app
-remembers it for the lift names of that trip and suggests it again in your
-next export. Days that already have a place keep it.
+The export has lift names, lift km and the first and last lift (as start
+and end time; local time, Japanese lift names count as Japan time) – but
+no ski area. Enter a **place / ski area** per trip in the preview; the app
+remembers it for the lift names of that trip and suggests it again next time.
 
-What an imported day gets: *Skiing*, first and last lift as start and end
-time (local time; Japanese lift names count as Japan time), duration,
-vertical, distance (piste + lift), and the new fields **Lift rides**
-(*Liftfahrten*), **Piste km** and **Lift km** – shown in the day view and
-counted in the season's piste km (see
-[Overview and statistics](Overview-and-statistics.md#ski-season-tab)).
+**The preview** groups the days into trips and lists every day with what
+happens to it – **new**, **completes the day** (that date already has a
+resort day) or **already there** – and a tick box: untick a day to leave it
+out. When Skiline has a date **more than once** (it splits a day by ski
+area, e.g. on the Sella Ronda, or keeps a ticket that was registered twice),
+the preview asks **which entry counts** – the one with the most lift rides
+is preselected – or **add them all up** (parts of one day).
 
-**Run it again every season.** A day you already have only gets the fields
-that are still empty – nothing is overwritten, nothing is added twice, and
-a second run of the same export changes nothing. If Skiline has a date more
-than once (the same ticket registered again), the entry with the most lift
-rides counts. Ski movies and tickets in the export are not imported.
+What an imported day gets: *Skiing*, vertical, duration, the place, and the
+fields **Lift rides** (*Liftfahrten*), **Piste km** and **Lift km** – shown
+in the day view and counted in the season's piste km (see
+[Overview and statistics](Overview-and-statistics.md#ski-season-tab)). The
+total distance is set only when both piste and lift km are known.
 
-![The Skiline import: trips with a place each, and what happens to every day](images/skiline-import.webp)
+**Run it again every season – and use both files if you like.** A day you
+already have only gets the fields that are still empty: nothing is
+overwritten, nothing is added twice, and a second run of the same file
+changes nothing. Importing the CSV and later the export (or the other way
+round) just adds what the other one lacked, like the times and lift km.
+Ski movies and tickets are not imported.
+
+![The Skiline import: a season CSV with a day that Skiline has three times](images/skiline-import.webp)
 
 ## Single track files
 

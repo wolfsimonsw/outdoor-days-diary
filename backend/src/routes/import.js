@@ -33,29 +33,28 @@ function splitSkiRow(d) {
   return [day, activity];
 }
 
-// Skiline export (skiline.js): POST the ZIP (or its items.json) as the raw body.
-//   ?mode=preview                      trips and days, and what happens to each
-//   ?mode=import&places={"0":"Warth"}  imports; safe to repeat with a later export
+// Skiline (skiline.js): POST the season CSV, the export ZIP or its items.json as the raw body.
+//   ?mode=preview&opts={...}   trips, days, every date's entries, what happens to each
+//   ?mode=import&opts={...}    imports; safe to repeat
+//   opts: { places: { tripId: place }, choices: { date: index | 'sum' }, skip: [dates] }
 router.post('/skiline', async (req, res, next) => {
   const fs = require('fs');
   const path = require('path');
   const crypto = require('crypto');
   const { saveUpload, TMP_DIR } = require('./strava');
   const skiline = require('../skiline');
+  let opts = {};
+  try { opts = JSON.parse(String(req.query.opts || '{}')) || {}; } catch { return res.status(400).json({ error: 'opts must be JSON' }); }
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const file = path.join(TMP_DIR, `skiline-${req.user.id}-${crypto.randomBytes(8).toString('hex')}.upload`);
   try {
     const size = await saveUpload(req, file, 512 * 1024 * 1024);
     if (!size) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
-    let items;
-    try { items = skiline.readSkilineFile(file); } catch (e) { return res.status(400).json({ error: e.message, code: e.code || 'bad_file' }); }
-    if (req.query.mode === 'import') {
-      let places = {};
-      try { places = JSON.parse(String(req.query.places || '{}')) || {}; } catch { return res.status(400).json({ error: 'places must be JSON' }); }
-      const done = skiline.importSkiline(req.user.id, items, places);
-      return res.json({ ...done, preview: skiline.preview(req.user.id, items) });
-    }
-    res.json(skiline.preview(req.user.id, items));
+    let source;
+    try { source = skiline.readSkilineFile(file); } catch (e) { return res.status(400).json({ error: e.message, code: e.code || 'bad_file' }); }
+    const o = { places: opts.places || {}, choices: opts.choices || {}, skip: Array.isArray(opts.skip) ? opts.skip : [] };
+    if (req.query.mode === 'import') return res.json(skiline.importSkiline(req.user.id, source, o));
+    res.json(skiline.preview(req.user.id, source, o.choices));
   } catch (e) {
     next(e);
   } finally {

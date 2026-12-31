@@ -977,7 +977,10 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .skl-trip { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
 .skl-trip-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
 .skl-trip-head .muted { overflow-wrap: anywhere; }
-.skl-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.skl-days { display: grid; gap: 8px; }
+.skl-day { display: grid; gap: 4px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--border); }
+.skl-day .check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.skl-pick select { width: 100%; min-width: 0; }
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pick-chips .chip { min-height: 34px; }
 .cost-stack { display: grid; gap: 16px; min-width: 0; }
