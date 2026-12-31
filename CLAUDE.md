@@ -48,8 +48,8 @@ backend/src/garmin.js         Garmin Personal API client + sync (scheduler in in
                               routes/garmin.js
 backend/src/repair.js         start-up repairs of older imports (0°/0° tracks, GPX twins);
                               each finds nothing once done
-backend/src/resort-match.js   ski area of a Skiline day from lift names (src/data/lifts.json,
-                              OSM, tools/build-lifts.js) or Skiline's area name
+backend/src/resort-match.js   ski area of a Skiline day from its lift names (src/data/lifts.json,
+                              OSM, tools/build-lifts.js)
 backend/src/place-guess.js    place names and summits from tracks for empty fields (after every
                               import; proposals for older days: /api/days/place-proposals)
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
@@ -349,29 +349,25 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   after the recording: `summary.rec_start` holds the session start and
   the 2-minute duplicate check compares both.
 
-- Skiline import (1.1.10, CSV 1.1.11; `skiline.js`, `POST /api/import/
+- Skiline import (1.1.10; `skiline.js`, `POST /api/import/
   skiline?mode=preview|import&opts={places, choices, skip}`, raw body =
-  season CSV, export ZIP or its items.json; stateless – the browser sends
-  the file again to import). Both sources become entries (`csvEntries`:
-  date D.M.YYYY, ticket, resort, lifts, vm, km = piste km, min; header
-  aliases; `itemEntries`: items.json "user-items" type S, start/end UTC →
+  export ZIP or its items.json; stateless – the browser sends the file
+  again to import). The season CSV from skiline.cc (1.1.11) was removed
+  again in 1.1.13 – the user's call: no usable ski area, no lift km or
+  times; don't bring it back. Entries come from `itemEntries`:
+  items.json "user-items" type S, start/end UTC →
   local via tz guess, CJK lift names Asia/Tokyo else Europe/Vienna, no
   times when the local date differs; type M = movie, skipped).
   `skilineDays(entries, choices)`: one day per date, `options` = all
   entries of the date (Skiline splits a day by area or repeats a ticket),
-  `choice` = index (default most rides, then vertical) or 'sum'; place =
-  the entry's resort, else all resorts of the date. Per date: an existing
+  `choice` = index (default most rides, then vertical) or 'sum'. Per date: an existing
   ski resort/snowboard activity gets only EMPTY fields (`mergeFields`:
   times, vertical, distance only if piste AND lift km are known, duration,
   details lift_rides / piste_km / lift_km, place, external_id
   `skiline:<date>` if free); no such activity → one added; no day → new
-  day, source 'skiline'; `skip` dates are left out. A re-run (either file,
-  any order) finds nothing. Trips (`tripsOf`: same ticket, ≤ 3 days apart).
+  day, source 'skiline'; `skip` dates are left out. A re-run finds nothing. Trips (`tripsOf`: same ticket, ≤ 3 days apart).
   Place (1.1.12, `suggestPlaces` + `resort-match.js`): per day `suggest`
-  { name, sure, how: name | lifts | skiline } and `candidates`. CSV:
-  `byName` (FTT names, else the places.json area equal to / inside
-  Skiline's name); unknown → Skiline's own name, not sure, candidates from
-  `liftAreas`. Export: `byLifts` over the whole trip (a day's own result
+  { name, sure, how: 'lifts' } and `candidates`: `byLifts` over the whole trip (a day's own result
   only if it clearly differs): `liftKey` = name without lift-kind words /
   suffixes ("Gaislachkoglbahn" = "Gaislachkogl"), prefix match ≥ 75 %; each lift
   votes for the areas whose OSM bounding box holds it (`src/data/
@@ -381,8 +377,8 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   field per day without a place (`data-ac` resort suggestions, candidate
   chips); typing spreads to the trip's untouched days; `opts.places` =
   { date: place } ('' = none, missing date = suggestion); choices remembered
-  per lift name and `area:<Skiline name>` (`localStorage.
-  odd_skiline_places`) win over the suggestion. Detail fields
+  per lift name (`localStorage.odd_skiline_places`) win over the
+  suggestion. Detail fields
   lift_rides, piste_km, lift_km (resort, snowboard); `pisteOf` uses them
   when there is no track split.
 - Piste / lift km (1.1.9): `liftShare(eles, cum)` (parsers/track.js) =

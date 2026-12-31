@@ -1,5 +1,5 @@
-// Skiline imports (1.1.10, CSV 1.1.11): ski days from the export's
-// items.json and from the season CSV, one per date (or the user's choice),
+// Skiline import (1.1.10): ski days from the export's items.json, one per
+// date (or the user's choice),
 // merged into existing days without overwriting; a second run changes
 // nothing. All data here is made up.
 const test = require('node:test');
@@ -93,57 +93,17 @@ test('the export ZIP is read (items.json in the user folder); other files are re
   assert.throws(() => skiline.readSkilineFile(bad), /Skiline/);
 });
 
-// the season CSV from skiline.cc: same columns as downloaded, made-up rows
-const CSV = `date,ticket,resort,lifts,vm,km,min
-1.2.2025,T-2,Nordtal,4,1000,2.0,40
-1.2.2025,T-2,Westhang,25,9000,22.0,420
-1.2.2025,T-2,,25,9200,23.5,420
-1.2.2025,T-2,Osttal,6,1400,5.0,70
-2.2.2025,T-2,Osttal,12,4000,11.0,240`;
-
-test('season CSV: columns, dates, the ski area as place; a date several times is a choice', () => {
-  assert.strictEqual(skiline.csvDate('1.2.2025'), '2025-02-01');
-  assert.strictEqual(skiline.csvDate('2/1/2025'), '2025-02-01');
-  assert.strictEqual(skiline.csvDate('31.2.2025'), null);
-  const e = skiline.csvEntries(CSV);
-  assert.strictEqual(e.length, 5);
-  assert.deepStrictEqual({ ...e[1], lifts: undefined }, { date: '2025-02-01', rides: 25, piste_m: 22000, lift_m: null, vertical_m: 9000, duration_s: 420 * 60, from: null, to: null, resort: 'Westhang', lifts: undefined, card: 'T-2', tz: 'Europe/Vienna' });
-  const days = skiline.skilineDays(e);
-  const d = days[0];
-  assert.strictEqual(d.options.length, 4);
-  assert.strictEqual(d.choice, 2); // 25 rides twice: more vertical wins
-  assert.strictEqual(d.place, 'Nordtal · Westhang · Osttal'); // that row has no area: all of the date's
-  assert.strictEqual(skiline.skilineDays(e, { '2025-02-01': 1 })[0].place, 'Westhang');
-  const sum = skiline.skilineDays(e, { '2025-02-01': 'sum' })[0];
-  assert.deepStrictEqual([sum.rides, sum.place], [60, 'Nordtal · Westhang · Osttal']);
-  assert.strictEqual(days[1].place, 'Osttal');
-  assert.throws(() => skiline.csvEntries('a,b\n1,2'), /Skiline/);
-});
-
-test('CSV then export (or the other way round): nothing doubles, the later one only fills gaps; days can be left out', () => {
+test('a doubled date: the chosen entry or all added up; days can be left out', () => {
   const user = db.prepare("INSERT INTO users (username, password_hash) VALUES ('c', 'x')").run().lastInsertRowid;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-skl-'));
-  fs.writeFileSync(path.join(dir, 's.csv'), CSV);
-  const csv = skiline.readSkilineFile(path.join(dir, 's.csv'));
-  assert.strictEqual(csv.kind, 'csv');
-  assert.deepStrictEqual(skiline.importSkiline(user, csv, { choices: { '2025-02-01': 1 }, skip: ['2025-02-02'] }), { created: 1, added: 0, merged: 0, unchanged: 0, skipped: 1 });
-  let a = store.listDays(user)[0].activities[0];
-  assert.strictEqual(a.location, 'Westhang');
-  assert.strictEqual(a.distance_m, null); // piste only: no total distance
-  assert.deepStrictEqual(a.details, { lift_rides: 25, piste_km: 22 });
-  // the export of the same day adds times and lift km, keeps the rest
-  const feb = { kind: 'export', entries: skiline.itemEntries(items).filter((x) => x.date === '2025-02-01'), movies: 0 };
-  assert.deepStrictEqual(skiline.importSkiline(user, feb), { created: 0, added: 0, merged: 1, unchanged: 0, skipped: 0 });
-  a = store.listDays(user)[0].activities[0];
-  assert.deepStrictEqual([a.location, a.time_from, a.vertical_m, a.details.piste_km, a.details.lift_km], ['Westhang', '09:30', 9000, 22, 30]);
-  assert.strictEqual(a.distance_m, 22000 + 30000); // now both parts are known
-  // again: nothing; the left-out day comes when wanted
-  assert.deepStrictEqual(skiline.importSkiline(user, csv), { created: 1, added: 0, merged: 0, unchanged: 1, skipped: 0 });
-  assert.deepStrictEqual(skiline.importSkiline(user, csv), { created: 0, added: 0, merged: 0, unchanged: 2, skipped: 0 });
-  assert.strictEqual(store.listDays(user).length, 2);
+  assert.deepStrictEqual(skiline.importSkiline(user, exportSrc, { choices: { '2025-02-01': 'sum' }, skip: ['2023-02-15', '2024-01-09'] }), { created: 2, added: 0, merged: 0, unchanged: 0, skipped: 2 });
+  const a = store.listDays(user).find((d) => d.date === '2025-02-01').activities[0];
+  assert.deepStrictEqual([a.details.lift_rides, a.details.piste_km, a.details.lift_km, a.distance_m], [29, 24, 34, 24000 + 34000]);
+  // the left-out days come when wanted, nothing doubles
+  assert.deepStrictEqual(skiline.importSkiline(user, exportSrc), { created: 2, added: 0, merged: 0, unchanged: 2, skipped: 0 });
+  assert.strictEqual(store.listDays(user).length, 4);
 });
 
-test('the ski area is suggested from the lifts (one name per trip) or from Skiline\'s area name', () => {
+test('the ski area is suggested from the lifts, one name per trip', () => {
   const user = db.prepare("INSERT INTO users (username, password_hash) VALUES ('m', 'x')").run().lastInsertRowid;
   const lifts = (names) => names.map((name) => ({ time: '00:30', name }));
   const trip = [
@@ -157,8 +117,4 @@ test('the ski area is suggested from the lifts (one name per trip) or from Skili
   skiline.importSkiline(user, src);
   assert.deepStrictEqual(store.listDays(user).map((d) => d.activities[0].location), ['Sölden', 'Sölden']);
 
-  const csv = skiline.csvEntries('date,ticket,resort,lifts,vm,km,min\n9.3.2024,T-9,Stubaier Gletscher,10,3000,12,200\n10.3.2024,T-9,Irgendwo am Meer,4,800,3,60');
-  const [a, b] = skiline.preview(user, { kind: 'csv', entries: csv, movies: 0 }).trips.flatMap((t) => t.days);
-  assert.deepStrictEqual(a.suggest, { name: 'Stubai', sure: true, how: 'name', from: 'Stubaier Gletscher' });
-  assert.deepStrictEqual([b.suggest.name, b.suggest.sure], ['Irgendwo am Meer', false]);
 });

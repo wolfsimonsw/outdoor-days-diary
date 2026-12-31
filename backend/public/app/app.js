@@ -2013,23 +2013,17 @@ function viewImport(main) {
         </details>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>${t('Skiline')}</h2><div class="card-sub">${t('Skitage aus Skiline: Skigebiet, Liftfahrten, Höhenmeter, Pisten-km – empfohlen: die Saison-CSV von skiline.cc')}</div></div></div>
-        <label class="dropzone" id="skiline-drop">${icon('lift')}<div>${t('<b>Skiline-CSV oder -ZIP auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
-          <input type="file" id="skiline-input" accept=".csv,.zip,.json" hidden></label>
+        <div class="card-head"><div><h2>${t('Skiline')}</h2><div class="card-sub">${t('Skitage aus deinem Skiline-Datenexport: Liftfahrten, Höhenmeter, Pisten- und Lift-km, Uhrzeiten – das Skigebiet wird an den Liften erkannt')}</div></div></div>
+        <label class="dropzone" id="skiline-drop">${icon('lift')}<div>${t('<b>Skiline-ZIP auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
+          <input type="file" id="skiline-input" accept=".zip,.json" hidden></label>
         <div id="skiline-result"></div>
         <details class="howto"><summary>${t('So bekommst du die Daten')}</summary>
-          <p class="small"><b>${t('Eine Saison (empfohlen)')}</b></p>
-          <ol class="small">
-            <li>${t('Auf skiline.cc anmelden, zu deinen Saisons gehen und beim Download-Symbol unter der Saison die CSV-Datei laden.')}</li>
-            <li>${t('Die CSV hier ablegen – sie kennt auch das Skigebiet jedes Tages.')}</li>
-          </ol>
-          <p class="small"><b>${t('Alles auf einmal')}</b></p>
           <ol class="small">
             <li>${t('In der Skiline-App: <b>Einstellungen</b> → oben auf deinen Namen tippen → <b>Request user data</b> ({link}).', { link: `<a href="https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-" target="_blank" rel="noopener">${t('Skiline-Hilfe')}</a>` })}</li>
             <li>${t('Die E-Mail hat zwei Links: nimm <b>skiline-cc-data</b> (die große ZIP mit deinen Skitagen), nicht „app data“.')}</li>
-            <li>${t('Die ZIP hier ablegen. Sie hat Liftnamen, Lift-km und die Uhrzeiten, aber keine Skigebiete.')}</li>
+            <li>${t('Die ZIP hier ablegen. Das Skigebiet wird an den Liftnamen erkannt – wo das nicht sicher ist, fragt die Vorschau.')}</li>
           </ol>
-          <p class="small muted">${t('Beides kannst du jede Saison wieder importieren, auch nacheinander: Ein Tag, den es schon gibt, bekommt nur, was ihm noch fehlt – nichts wird überschrieben oder doppelt angelegt. Hat Skiline einen Tag mehrfach, fragt die Vorschau, welcher Eintrag zählt.')}</p>
+          <p class="small muted">${t('Du kannst den Export jede Saison wieder importieren: Ein Tag, den es schon gibt, bekommt nur, was ihm noch fehlt – nichts wird überschrieben oder doppelt angelegt. Hat Skiline einen Tag mehrfach, fragt die Vorschau, welcher Eintrag zählt.')}</p>
         </details>
       </section>
       <section class="card">
@@ -2234,7 +2228,7 @@ function viewImport(main) {
   }
 
   /**
-   * Skiline (season CSV or the export): preview by trip, each day with a tick
+   * Skiline (the data export): preview by trip, each day with a tick
    * box (untick = leave out) and, when Skiline has its date several times,
    * a choice of entry or "add up"; then import. Places typed in are
    * remembered per lift name for the next export.
@@ -2253,16 +2247,14 @@ function viewImport(main) {
     if (!c.days) { out.innerHTML = `<p class="muted">${t('Keine Skitage in dieser Datei.')}</p>`; return; }
     const status = { new: t('neu'), add: t('kommt zum Tag dazu'), merge: t('ergänzt den Tag'), nothing: t('schon da') };
     const fmtDate = (date) => fmtDayDate({ date, date_precision: 'day' }, { long: false, weekday: false });
-    const optLabel = (o, area = true) => [area ? o.resort || t('ohne Skigebiet') : '', o.rides ? tn(o.rides, '{n} Liftfahrt', '{n} Liftfahrten') : '', o.vertical_m ? `${fmtInt(o.vertical_m)} ${t('hm')}` : '', o.piste_m ? `${fmtKm(o.piste_m)} ${t('km Piste')}` : ''].filter(Boolean).join(' · ');
-    // the user's own earlier choices: per lift name (export) or Skiline area name (CSV)
-    const memo = (d) => (d.suggest?.from && remembered[`area:${d.suggest.from}`]) || d.lifts.map((l) => remembered[l]).find(Boolean) || '';
+    const optLabel = (o, span = true) => [span && o.from && o.to ? `${o.from}–${o.to}` : '', o.rides ? tn(o.rides, '{n} Liftfahrt', '{n} Liftfahrten') : '', o.vertical_m ? `${fmtInt(o.vertical_m)} ${t('hm')}` : '', o.piste_m ? `${fmtKm(o.piste_m)} ${t('km Piste')}` : ''].filter(Boolean).join(' · ');
+    // the user's own earlier choices, per lift name
+    const memo = (d) => d.lifts.map((l) => remembered[l]).find(Boolean) || '';
     const asks = (d) => !d.existing && d.status !== 'nothing';
     const placeNote = (d) => {
       const s = d.suggest;
       if (memo(d) && memo(d) !== s?.name) return { text: t('wie beim letzten Import'), ok: true };
       if (s?.how === 'lifts') return { text: t('erkannt an {n} von {of} Liften', { n: s.lifts, of: s.of }), ok: true };
-      if (s?.how === 'name') return { text: s.from !== s.name ? t('Skiline: „{name}“', { name: s.from }) : t('aus Skiline'), ok: true };
-      if (s?.how === 'skiline') return { text: t('Skiline: „{name}“ – kein bekanntes Skigebiet, bitte prüfen', { name: s.from }), ok: false };
       return { text: d.candidates.length ? t('Nicht sicher erkannt – bitte wählen oder eintippen') : t('Nicht erkannt – bitte eintippen'), ok: false };
     };
     const placeField = (d) => {
@@ -2282,7 +2274,7 @@ function viewImport(main) {
       </div>`;
     const tripAreas = (tr) => [...new Set(tr.days.map((d) => d.existing || (d.suggest?.sure && d.suggest.name)).filter(Boolean))];
     const ask = c.ask ? ` <b>${tn(c.ask, 'Bei {n} Tag ist das Skigebiet nicht sicher – bitte prüfen.', 'Bei {n} Tagen ist das Skigebiet nicht sicher – bitte prüfen.')}</b>` : '';
-    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${r.kind === 'csv' ? t('Saison-CSV') : t('Skiline-Datenexport')}: ${t('{n} Skitage: {new} neu, {merge} ergänzen einen Tag, den es schon gibt, {nothing} sind schon da.', { n: c.days, new: c.new + c.add, merge: c.merge, nothing: c.nothing })}
+    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('Skiline-Datenexport')}: ${t('{n} Skitage: {new} neu, {merge} ergänzen einen Tag, den es schon gibt, {nothing} sind schon da.', { n: c.days, new: c.new + c.add, merge: c.merge, nothing: c.nothing })}
       ${c.several ? ` <b>${tn(c.several, 'Bei {n} Tag gibt es mehrere Einträge – bitte wählen.', 'Bei {n} Tagen gibt es mehrere Einträge – bitte wählen.')}</b>` : ''}${ask}</p>
       <div class="skl-trips">${r.trips.map((tr) => `<div class="skl-trip" data-skl-trip="${tr.id}">
         <div class="skl-trip-head"><b>${esc(fmtDate(tr.days[0].date))}${tr.days.length > 1 ? ` – ${esc(fmtDate(tr.days[tr.days.length - 1].date))}` : ''}</b>
@@ -2320,16 +2312,6 @@ function viewImport(main) {
       const b = e.target.closest('[data-skl-set]');
       if (b) setPlace(b.dataset.sklSet, b.dataset.v, true);
     });
-    // another entry of a doubled date: its area, unless the place was changed by hand
-    out.addEventListener('change', (e) => {
-      const sel = e.target.closest('[data-skl-choice]');
-      const inp = sel && field(sel.dataset.sklChoice);
-      if (!inp || inp.dataset.touched) return;
-      const d = days[sel.dataset.sklChoice];
-      const o = d.options[Number(sel.value)];
-      const all = [...new Set(d.options.map((x) => x.area || x.resort).filter(Boolean))].join(' · ');
-      inp.value = sel.value === 'sum' || !o?.resort ? all : o.area || o.resort;
-    });
     out.querySelector('#skl-go')?.addEventListener('click', async (e) => {
       e.target.disabled = true;
       const places = {};
@@ -2338,7 +2320,6 @@ function viewImport(main) {
         const d = days[inp.dataset.sklPlace];
         places[d.date] = v;
         if (!v || v === d.suggest?.name) return;
-        if (d.suggest?.from) remembered[`area:${d.suggest.from}`] = v;
         for (const l of d.lifts) remembered[l] = v;
       });
       localStorage.setItem(KEY, JSON.stringify(remembered));

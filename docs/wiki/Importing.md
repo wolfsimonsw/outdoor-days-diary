@@ -63,20 +63,8 @@ Suunto has no API for personal use.
 ## Skiline
 
 [Skiline](https://www.skiline.cc) records your ski days from the lift gates.
-The **Skiline** card takes two kinds of files – use the season CSV for a
-season, the data export for your whole history:
-
-**A season (recommended): the season CSV from the website**
-
-1. Sign in at skiline.cc and go to your seasons.
-2. Download the CSV with the download icon under the season
-   (`Skiline-2025-2026.csv`).
-3. Drop it on the **Skiline** card.
-
-The CSV names the **ski area** of every day and has lift rides, vertical,
-piste km and the minutes on the slopes – no clock times and no lift km.
-
-**Everything at once: the data export from the app**
+The **Skiline** card imports the data export from the Skiline app – all
+your seasons at once:
 
 1. In the **Skiline app**: **Settings** → tap your name at the top →
    **Request user data** (see the
@@ -99,23 +87,20 @@ no ski area.
 **The ski area is found automatically** and shown in a **Place / ski
 area** field for each day, with a note on how it was found:
 
-- **CSV:** Skiline's area name is matched to the name you know from the
-  app's suggestions ("Stubaier Gletscher" → *Stubai*, the Freizeitticket
-  Tirol short name; "Ötztal - Sölden" → *Sölden*).
-- **Export:** the lift names are looked up in a list of ~8,000 lifts of
+- The lift names are looked up in a list of ~8,000 lifts of
   Austria, Switzerland, Germany, Italy and France (OpenStreetMap): the
   area most of the day's lifts belong to is the place – *recognised by 9
   of 10 lifts*. Days on one ticket get one name. Umbrella groups (Ski
   amadé, Dolomiti Superski) are never used: you get the area itself.
 - **No good match** – lifts outside those countries (Japan, North
-  America …), a day spread over several areas like the Sella Ronda, or an
-  area name Skiline spells its own way – the field says **"Not sure – pick
+  America …) or a day spread over several areas like the Sella Ronda – the
+  field says **"Not sure – pick
   one or type it"**: tap one of the areas the lifts were found in, or type
   (the ski areas are suggested while you type). What you type for one day
   is taken over by the other days of that trip.
 
-The app remembers your choice for those lift names (and Skiline's area
-name) and suggests it again next time. Leave the field empty for no place.
+The app remembers your choice for those lift names and suggests it again
+next time. Leave the field empty for no place.
 
 **The preview** groups the days into trips and lists every day with what
 happens to it – **new**, **completes the day** (that date already has a
@@ -131,12 +116,13 @@ in the day view and counted in the season's piste km (see
 [Overview and statistics](Overview-and-statistics.md#ski-season-tab)). The
 total distance is set only when both piste and lift km are known.
 
-**Run it again every season – and use both files if you like.** A day you
-already have only gets the fields that are still empty: nothing is
-overwritten, nothing is added twice, and a second run of the same file
-changes nothing. Importing the CSV and later the export (or the other way
-round) just adds what the other one lacked, like the times and lift km.
-Ski movies and tickets are not imported.
+**Run it again every season.** Request a new export and drop it on the
+card: a day you already have only gets the fields that are still empty –
+nothing is overwritten, nothing is added twice, and days imported before
+change nothing. Ski movies and tickets are not imported.
+
+The season CSV from the skiline.cc website is not supported: it names no
+usable ski area and has no lift km or times – the export has everything.
 
 ![The Skiline import: ski areas recognised by the lifts, one day not recognised, one with areas to pick from](images/skiline-import.webp)
 

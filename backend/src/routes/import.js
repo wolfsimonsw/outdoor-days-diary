@@ -33,7 +33,7 @@ function splitSkiRow(d) {
   return [day, activity];
 }
 
-// Skiline (skiline.js): POST the season CSV, the export ZIP or its items.json as the raw body.
+// Skiline (skiline.js): POST the export ZIP or its items.json as the raw body.
 //   ?mode=preview&opts={...}   trips, days, every date's entries, what happens to each
 //   ?mode=import&opts={...}    imports; safe to repeat
 //   opts: { places: { tripId: place }, choices: { date: index | 'sum' }, skip: [dates] }

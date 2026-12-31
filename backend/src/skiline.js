@@ -1,17 +1,14 @@
-// Skiline (skiline.cc) imports (1.1.10, CSV 1.1.11). Two sources, one way in:
-//   - the season CSV from the website (download icon under a season; the
-//     recommended way for a season – it names the ski area): columns
-//     date (D.M.YYYY), ticket, resort, lifts (rides), vm (vertical), km
-//     (piste km), min (minutes on the slopes); no clock times, no lift km;
-//   - the data export from the app ("Request user data", the download
-//     "skiline-cc-data"): <user-id>/items.json "user-items" – type "S" = a
-//     ski day (date, first/last lift in UTC, details liftRides,
-//     liftDistance, slopeDistance, altimeters, lifts [{ time, name }]),
-//     "M" = a ski movie (skipped). No ski area name.
-// Both become entries { date, rides, piste_m, lift_m, vertical_m,
-// duration_s, from, to, resort, lifts, card }.
+// Skiline (skiline.cc) import (1.1.10; the season CSV of 1.1.11 was
+// dropped again in 1.1.13 – it names no usable ski area). Source: the data
+// export from the app ("Request user data", the download
+// "skiline-cc-data"): <user-id>/items.json "user-items" – type "S" = a ski
+// day (date, first/last lift in UTC, details liftRides, liftDistance,
+// slopeDistance, altimeters, lifts [{ time, name }]), "M" = a ski movie
+// (skipped). No ski area name: resort-match.js finds it from the lifts.
+// Entries { date, rides, piste_m, lift_m, vertical_m, duration_s, from,
+// to, lifts, card }.
 //
-// Safe to run again (every season, both sources, in any order):
+// Safe to run again (every season):
 //   - a date can be there several times (Skiline splits a day by area, or
 //     keeps the same ticket twice): the preview lists every entry of that
 //     date and the user picks one or "add them up"; default = most rides;
@@ -22,7 +19,7 @@
 //     untick any day;
 //   - a date with a day but no resort activity gets one added; a date
 //     without a day becomes a new day (source 'skiline').
-// Times (export only): UTC → local time of the area (Japanese lift names →
+// Times: UTC → local time of the area (Japanese lift names →
 // Asia/Tokyo, else Europe/Vienna = all Alpine countries); none when the
 // local date differs from Skiline's date.
 const fs = require('fs');
@@ -39,86 +36,6 @@ const num = (v) => {
 };
 
 /* ---------------- reading ---------------- */
-
-/** Splits CSV text (',' or ';', quotes) into rows of cells. */
-function csvRows(text) {
-  const firstLine = text.split(/\r?\n/, 1)[0];
-  const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') {
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell); rows.push(row); row = []; cell = '';
-    } else cell += ch;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim()));
-}
-
-// header names (English as downloaded; German / Italian guesses as fallback)
-const COLS = {
-  date: ['date', 'datum', 'data'],
-  ticket: ['ticket', 'skipass', 'karte'],
-  resort: ['resort', 'skigebiet', 'gebiet', 'area', 'comprensorio'],
-  lifts: ['lifts', 'lift rides', 'liftfahrten', 'lifte', 'impianti'],
-  vm: ['vm', 'hm', 'vertical', 'höhenmeter', 'altimeters'],
-  km: ['km', 'pistenkilometer', 'distance'],
-  min: ['min', 'minutes', 'minuten', 'minuti'],
-};
-
-/** "31.1.2026", "2026-01-31", "1/31/2026" (US) or "31/1/2026" → YYYY-MM-DD. */
-function csvDate(s) {
-  const v = String(s || '').trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);
-  if (m) return ymd(+m[1], +m[2], +m[3]);
-  m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v);
-  if (m) return ymd(+m[3], +m[2], +m[1]);
-  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
-  if (m) return +m[1] > 12 ? ymd(+m[3], +m[2], +m[1]) : ymd(+m[3], +m[1], +m[2]);
-  return null;
-}
-function ymd(y, mo, d) {
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
-  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/** Entries of the season CSV. */
-function csvEntries(text) {
-  const rows = csvRows(text.replace(/^\uFEFF/, ''));
-  if (!rows.length) throw notSkiline('Empty CSV');
-  const head = rows[0].map((h) => h.trim().toLowerCase());
-  const col = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => names.includes(h))]));
-  if (col.date < 0 || (col.lifts < 0 && col.vm < 0 && col.km < 0)) throw notSkiline('Not a Skiline season CSV (columns date, lifts, vm, km expected)');
-  const out = [];
-  const cell = (r, k) => (col[k] >= 0 ? String(r[col[k]] ?? '').trim() : '');
-  for (const r of rows.slice(1)) {
-    const date = csvDate(cell(r, 'date'));
-    if (!date) continue;
-    out.push({
-      date,
-      rides: num(cell(r, 'lifts')) || null,
-      piste_m: num(cell(r, 'km')) ? Math.round(num(cell(r, 'km')) * 1000) : null,
-      lift_m: null,
-      vertical_m: num(cell(r, 'vm')) || null,
-      duration_s: num(cell(r, 'min')) ? Math.round(num(cell(r, 'min')) * 60) : null,
-      from: null,
-      to: null,
-      resort: cell(r, 'resort') || null,
-      lifts: [],
-      card: cell(r, 'ticket') || null,
-      tz: 'Europe/Vienna',
-    });
-  }
-  return out;
-}
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 /** HH:MM and the date of an UTC time in a time zone. */
@@ -154,7 +71,6 @@ function itemEntries(items) {
       duration_s: s && e && e.ms > s.ms ? Math.round((e.ms - s.ms) / 1000) : null,
       from: sameDay ? s.hm : null,
       to: sameDay ? e.hm : null,
-      resort: null,
       lifts: [...counts].sort((a, b) => b[1] - a[1]).map(([n]) => n),
       card: (it['item_item.external_ids'] || [])[0]?.number || null,
       tz,
@@ -163,7 +79,7 @@ function itemEntries(items) {
   return out;
 }
 
-/** An upload → { kind: 'export' | 'csv', entries, movies }. The export ZIP, its items.json, or the season CSV. */
+/** An upload → { kind: 'export', entries, movies }: the export ZIP or its items.json. */
 function readSkilineFile(file) {
   const buf = fs.readFileSync(file);
   if (buf.length >= 4 && buf.readUInt32LE(0) === 0x04034b50) {
@@ -176,9 +92,7 @@ function readSkilineFile(file) {
     } finally { zip.close?.(); }
     return fromJson(text);
   }
-  const text = buf.toString('utf8').replace(/^\uFEFF/, '');
-  if (/^\s*[[{]/.test(text)) return fromJson(text);
-  return { kind: 'csv', entries: csvEntries(text), movies: 0 };
+  return fromJson(buf.toString('utf8'));
 }
 function fromJson(text) {
   let json;
@@ -203,9 +117,6 @@ function sumEntries(list) {
   };
 }
 
-/** Every resort named on a date, without repeats ("Nordtal · Westhang"). */
-const resortsOf = (list) => [...new Set(list.map((e) => e.resort).filter(Boolean))].join(' · ') || null;
-
 /**
  * One day per date, oldest first: the chosen entry ({ ...entry, place,
  * options: the date's entries, choice }). choice = index into options
@@ -225,7 +136,7 @@ function skilineDays(entries, choices = {}) {
     const want = choices[date];
     const choice = want === 'sum' && options.length > 1 ? 'sum' : Number.isInteger(Number(want)) && options[Number(want)] ? Number(want) : best;
     const picked = choice === 'sum' ? sumEntries(options) : options[choice];
-    out.push({ ...picked, date, place: (choice !== 'sum' && picked.resort) || resortsOf(options), options, choice, best });
+    out.push({ ...picked, date, options, choice, best });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -265,7 +176,7 @@ function mergeFields(act, d, place) {
   const setD = (k, v) => { if (!empty(v) && empty(row.details[k])) { row.details[k] = v; fields.push(k); } };
   if (d.from && d.to && empty(row.time_from) && empty(row.time_to)) { row.time_from = d.from; row.time_to = d.to; fields.push('time'); }
   set('vertical_m', d.vertical_m);
-  // total distance only when both parts are known (the CSV has no lift km)
+  // total distance only when both parts are known
   set('distance_m', d.piste_m != null && d.lift_m != null ? d.piste_m + d.lift_m : null);
   set('duration_s', d.duration_s);
   setD('lift_rides', d.rides);
@@ -288,24 +199,14 @@ function newActivity(d, place) {
 
 /**
  * The ski area to suggest for each day of a trip: { suggest: { name, sure,
- * how: 'name' | 'lifts' | 'skiline', from }, candidates: [names] }.
- * CSV: Skiline's area name → the FTT / OpenStreetMap name (sure), else
- * Skiline's own name (not sure; candidates from the lifts of that name).
- * Export: the lift names of the whole trip (one name for a trip on one
- * ticket), a day's own lifts when they clearly say otherwise; no match →
- * no suggestion, the areas the lifts were found in as candidates.
+ * how: 'lifts', lifts, of }, candidates: [names] }. The lift names of the
+ * whole trip (one name for a trip on one ticket), a day's own lifts when
+ * they clearly say otherwise; no match → no suggestion, the areas the
+ * lifts were found in as candidates.
  */
 function suggestPlaces(days) {
   const trip = match.byLifts(days.flatMap((d) => d.lifts));
   return days.map((d) => {
-    const parts = [...new Set((d.choice !== 'sum' && d.resort ? [d.resort] : d.options.map((o) => o.resort)).filter(Boolean))];
-    if (parts.length) {
-      const mapped = parts.map((p) => match.byName(p)?.name || null);
-      const name = [...new Set(parts.map((p, i) => mapped[i] || p))].join(' · ');
-      const sure = mapped.every(Boolean);
-      const candidates = sure ? [] : [...new Set(parts.flatMap((p, i) => (mapped[i] ? [mapped[i]] : match.liftAreas(p))))].slice(0, 4);
-      return { suggest: { name, sure, how: sure ? 'name' : 'skiline', from: parts.join(' · ') }, candidates };
-    }
     const own = match.byLifts(d.lifts);
     const tripFits = trip.match && (!own.match || own.match.name === trip.match.name || trip.candidates.includes(own.match.name));
     const m = tripFits ? trip.match : own.match;
@@ -320,7 +221,7 @@ function plan(userId, source, choices = {}) {
   return trips.map((tr) => {
     const sug = suggestPlaces(tr.days);
     const days = tr.days.map((d, i) => {
-      const withPlace = { ...d, ...sug[i], place: sug[i].suggest?.name || null, options: d.options.map((x) => ({ ...x, area: x.resort ? match.byName(x.resort)?.name || null : null })) };
+      const withPlace = { ...d, ...sug[i], place: sug[i].suggest?.name || null };
       return { ...withPlace, ...planDay(userId, withPlace) };
     });
     return { id: tr.id, lifts: [...new Set(days.flatMap((d) => d.lifts))].slice(0, 6), days };
@@ -380,4 +281,4 @@ function importSkiline(userId, source, { places = {}, choices = {}, skip = [] } 
   return done;
 }
 
-module.exports = { readSkilineFile, csvEntries, itemEntries, skilineDays, tripsOf, preview, importSkiline, localOf, csvDate };
+module.exports = { readSkilineFile, itemEntries, skilineDays, tripsOf, preview, importSkiline, localOf };
