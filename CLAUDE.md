@@ -48,6 +48,8 @@ backend/src/garmin.js         Garmin Personal API client + sync (scheduler in in
                               routes/garmin.js
 backend/src/repair.js         start-up repairs of older imports (0°/0° tracks, GPX twins);
                               each finds nothing once done
+backend/src/resort-match.js   ski area of a Skiline day from lift names (src/data/lifts.json,
+                              OSM, tools/build-lifts.js) or Skiline's area name
 backend/src/place-guess.js    place names and summits from tracks for empty fields (after every
                               import; proposals for older days: /api/days/place-proposals)
 backend/src/parsers/gpx.js    GPX reader (regex, no XML library); tcx.js, igc.js likewise
@@ -364,9 +366,23 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   details lift_rides / piste_km / lift_km, place, external_id
   `skiline:<date>` if free); no such activity → one added; no day → new
   day, source 'skiline'; `skip` dates are left out. A re-run (either file,
-  any order) finds nothing. Trips (`tripsOf`: same ticket, ≤ 3 days apart)
-  get a place field only when a day has no place; places are remembered
-  per lift name (`localStorage.odd_skiline_places`). Detail fields
+  any order) finds nothing. Trips (`tripsOf`: same ticket, ≤ 3 days apart).
+  Place (1.1.12, `suggestPlaces` + `resort-match.js`): per day `suggest`
+  { name, sure, how: name | lifts | skiline } and `candidates`. CSV:
+  `byName` (FTT names, else the places.json area equal to / inside
+  Skiline's name); unknown → Skiline's own name, not sure, candidates from
+  `liftAreas`. Export: `byLifts` over the whole trip (a day's own result
+  only if it clearly differs): `liftKey` = name without lift-kind words /
+  suffixes ("Gaislachkoglbahn" = "Gaislachkogl"), prefix match ≥ 75 %; each lift
+  votes for the areas whose OSM bounding box holds it (`src/data/
+  lifts.json`, `tools/build-lifts.js`, ODbL); areas > 1000 km² (Ski amadé,
+  Dolomiti Superski) never win; most votes, tie → smaller area; a match
+  needs ≥ 2 lifts and ≥ 60 % of those found. The preview has a place
+  field per day without a place (`data-ac` resort suggestions, candidate
+  chips); typing spreads to the trip's untouched days; `opts.places` =
+  { date: place } ('' = none, missing date = suggestion); choices remembered
+  per lift name and `area:<Skiline name>` (`localStorage.
+  odd_skiline_places`) win over the suggestion. Detail fields
   lift_rides, piste_km, lift_km (resort, snowboard); `pisteOf` uses them
   when there is no track split.
 - Piste / lift km (1.1.9): `liftShare(eles, cum)` (parsers/track.js) =

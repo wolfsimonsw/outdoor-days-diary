@@ -55,11 +55,11 @@ test('import: new days, merge into an existing one without overwriting, a second
   // 1 Feb 2025 has only a ski tour: a resort activity is added
   store.createDay(user, store.normalizeDay({ date: '2025-02-01' }), [store.normalizeActivity({ sport: 'ski', type: 'tour', location: 'Hohe Spitze' })]);
   const p = skiline.preview(user, exportSrc);
-  assert.deepStrictEqual(p.counts, { days: 4, new: 2, add: 1, merge: 1, nothing: 0, several: 1, movies: 1 });
+  assert.deepStrictEqual(p.counts, { days: 4, new: 2, add: 1, merge: 1, nothing: 0, several: 1, ask: 2, movies: 1 }); // made-up lifts, no place yet: 2 days ask
   const jan = p.trips.find((t) => t.days.some((d) => d.date === '2024-01-08'));
-  assert.strictEqual(jan.place, 'Bergdorf');
+  assert.strictEqual(jan.days[0].existing, 'Bergdorf');
 
-  const done = skiline.importSkiline(user, exportSrc, { places: { [jan.id]: 'Talgebiet' } });
+  const done = skiline.importSkiline(user, exportSrc, { places: { '2024-01-08': 'Talgebiet', '2024-01-09': 'Talgebiet' } });
   assert.deepStrictEqual(done, { created: 2, added: 1, merged: 1, unchanged: 0, skipped: 0 });
   const days = store.listDays(user);
   assert.strictEqual(days.length, 4);
@@ -141,4 +141,24 @@ test('CSV then export (or the other way round): nothing doubles, the later one o
   assert.deepStrictEqual(skiline.importSkiline(user, csv), { created: 1, added: 0, merged: 0, unchanged: 1, skipped: 0 });
   assert.deepStrictEqual(skiline.importSkiline(user, csv), { created: 0, added: 0, merged: 0, unchanged: 2, skipped: 0 });
   assert.strictEqual(store.listDays(user).length, 2);
+});
+
+test('the ski area is suggested from the lifts (one name per trip) or from Skiline\'s area name', () => {
+  const user = db.prepare("INSERT INTO users (username, password_hash) VALUES ('m', 'x')").run().lastInsertRowid;
+  const lifts = (names) => names.map((name) => ({ time: '00:30', name }));
+  const trip = [
+    item('2024-03-04', '2024-03-04T08:00:00', '2024-03-04T15:00:00', { liftRides: 12, lifts: lifts(['Giggijochbahn', 'Silberbrunnbahn', 'Langeggbahn']) }, { 'item_item.external_ids': [{ type: 'X', number: 'T-9' }] }),
+    item('2024-03-05', '2024-03-05T08:00:00', '2024-03-05T15:00:00', { liftRides: 9, lifts: lifts(['Gaislachkoglbahn I', 'Heidebahn']) }, { 'item_item.external_ids': [{ type: 'X', number: 'T-9' }] }),
+  ];
+  const src = { kind: 'export', entries: skiline.itemEntries(trip), movies: 0 };
+  const days = skiline.preview(user, src).trips[0].days;
+  assert.deepStrictEqual(days.map((d) => [d.suggest?.name, d.suggest?.sure]), [['Sölden', true], ['Sölden', true]]);
+  // left out of places: the suggestion is used
+  skiline.importSkiline(user, src);
+  assert.deepStrictEqual(store.listDays(user).map((d) => d.activities[0].location), ['Sölden', 'Sölden']);
+
+  const csv = skiline.csvEntries('date,ticket,resort,lifts,vm,km,min\n9.3.2024,T-9,Stubaier Gletscher,10,3000,12,200\n10.3.2024,T-9,Irgendwo am Meer,4,800,3,60');
+  const [a, b] = skiline.preview(user, { kind: 'csv', entries: csv, movies: 0 }).trips.flatMap((t) => t.days);
+  assert.deepStrictEqual(a.suggest, { name: 'Stubai', sure: true, how: 'name', from: 'Stubaier Gletscher' });
+  assert.deepStrictEqual([b.suggest.name, b.suggest.sure], ['Irgendwo am Meer', false]);
 });

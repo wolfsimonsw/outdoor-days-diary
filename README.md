@@ -177,6 +177,9 @@
   times) becomes ski days with lift rides, piste km and vertical. Days you
   already have are only completed, never overwritten; a date that Skiline
   has several times is a choice in the preview – run it again every season.
+  The ski area is recognised from Skiline's area name or the lift names
+  (~8,000 lifts from OpenStreetMap); where that isn't certain, the preview
+  asks and offers the areas found.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.
@@ -333,6 +336,9 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
   `tools/build-places.js` and stays under the ODbL (see its
   [README](backend/public/app/data/README.md)). The app credits it in the
   suggestion list, next to the pin and under More → About.
+  The lift list `backend/src/data/lifts.json` (named lifts of the same
+  countries with the ski area they lie in, for the Skiline import) is
+  built from the same data with `tools/build-lifts.js`, also under the ODbL.
 - **Map tiles** – OpenTopoMap, basemap.at, Esri, OpenStreetMap and
   OpenSnowMap – are loaded by the browser straight from their providers,
   under their own terms; each map shows their attribution.
@@ -344,7 +350,8 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 [MIT](LICENSE). Leaflet, vendored under `backend/public/vendor/leaflet`,
 is BSD-2-Clause (its licence file is included). Map tiles come from their
-providers under their own terms. The list of ski areas and peaks
-(`backend/public/app/data/places.json`) is © OpenStreetMap
+providers under their own terms. The lists of ski areas and peaks
+(`backend/public/app/data/places.json`) and of lifts
+(`backend/src/data/lifts.json`) are © OpenStreetMap
 contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/),
 see its [README](backend/public/app/data/README.md).

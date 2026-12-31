@@ -2252,38 +2252,94 @@ function viewImport(main) {
     const c = r.counts;
     if (!c.days) { out.innerHTML = `<p class="muted">${t('Keine Skitage in dieser Datei.')}</p>`; return; }
     const status = { new: t('neu'), add: t('kommt zum Tag dazu'), merge: t('ergänzt den Tag'), nothing: t('schon da') };
-    const own = [...new Set(App.days.flatMap((d) => d.activities.filter((a) => a.sport === 'ski').map((a) => a.location)).filter(Boolean))].slice(0, 80);
     const fmtDate = (date) => fmtDayDate({ date, date_precision: 'day' }, { long: false, weekday: false });
     const optLabel = (o, area = true) => [area ? o.resort || t('ohne Skigebiet') : '', o.rides ? tn(o.rides, '{n} Liftfahrt', '{n} Liftfahrten') : '', o.vertical_m ? `${fmtInt(o.vertical_m)} ${t('hm')}` : '', o.piste_m ? `${fmtKm(o.piste_m)} ${t('km Piste')}` : ''].filter(Boolean).join(' · ');
-    const needsPlace = (tr) => tr.days.some((d) => !d.place && !d.existing);
-    const guess = (tr) => tr.place || tr.lifts.map((l) => remembered[l]).find(Boolean) || '';
+    // the user's own earlier choices: per lift name (export) or Skiline area name (CSV)
+    const memo = (d) => (d.suggest?.from && remembered[`area:${d.suggest.from}`]) || d.lifts.map((l) => remembered[l]).find(Boolean) || '';
+    const asks = (d) => !d.existing && d.status !== 'nothing';
+    const placeNote = (d) => {
+      const s = d.suggest;
+      if (memo(d) && memo(d) !== s?.name) return { text: t('wie beim letzten Import'), ok: true };
+      if (s?.how === 'lifts') return { text: t('erkannt an {n} von {of} Liften', { n: s.lifts, of: s.of }), ok: true };
+      if (s?.how === 'name') return { text: s.from !== s.name ? t('Skiline: „{name}“', { name: s.from }) : t('aus Skiline'), ok: true };
+      if (s?.how === 'skiline') return { text: t('Skiline: „{name}“ – kein bekanntes Skigebiet, bitte prüfen', { name: s.from }), ok: false };
+      return { text: d.candidates.length ? t('Nicht sicher erkannt – bitte wählen oder eintippen') : t('Nicht erkannt – bitte eintippen'), ok: false };
+    };
+    const placeField = (d) => {
+      const note = placeNote(d);
+      return `<label class="field skl-place"><span>${t('Ort / Skigebiet')} <i class="${note.ok ? 'muted' : 'skl-ask'}">· ${esc(note.text)}</i></span>
+        <input data-skl-place="${d.date}" data-ac="location" data-ac-only="resort" autocomplete="off" maxlength="200" value="${esc(memo(d) || d.suggest?.name || '')}" placeholder="${t('z. B. Warth-Schröcken')}"></label>
+        ${d.candidates.length ? `<div class="pick-chips">${d.candidates.map((c) => `<button type="button" class="chip" data-skl-set="${d.date}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}`;
+    };
     const dayRow = (d) => `<div class="skl-day">
         <label class="check"><input type="checkbox" data-skl-day="${d.date}" ${d.status === 'nothing' ? '' : 'checked'}><b>${esc(fmtDate(d.date))}</b>
           <span class="badge ${d.status === 'nothing' ? 'neutral' : 'cat'}" style="--c:var(--resort)">${esc(status[d.status])}</span></label>
-        <div class="muted small">${esc([d.existing ? t('dein Ort: {place}', { place: d.existing }) : d.place, d.options.length > 1 ? '' : optLabel(d, false)].filter(Boolean).join(' · '))}</div>
+        <div class="muted small">${esc([d.existing ? t('dein Ort: {place}', { place: d.existing }) : '', d.options.length > 1 ? '' : optLabel(d, false)].filter(Boolean).join(' · '))}</div>
         ${d.options.length > 1 ? `<label class="field skl-pick"><span>${t('Skiline hat diesen Tag {n}× – welcher Eintrag zählt?', { n: d.options.length })}</span>
           <select data-skl-choice="${d.date}">${d.options.map((o, i) => `<option value="${i}" ${i === d.choice ? 'selected' : ''}>${esc(optLabel(o))}${i === d.best ? ` (${t('die meisten Liftfahrten')})` : ''}</option>`).join('')}
-            <option value="sum">${t('Alle zusammenzählen (Teile eines Tages, z. B. Sella Ronda)')}</option></select></label>` : ''}
+            <option value="sum" ${d.choice === 'sum' ? 'selected' : ''}>${t('Alle zusammenzählen (Teile eines Tages, z. B. Sella Ronda)')}</option></select></label>` : ''}
+        ${asks(d) ? placeField(d) : ''}
       </div>`;
+    const tripAreas = (tr) => [...new Set(tr.days.map((d) => d.existing || (d.suggest?.sure && d.suggest.name)).filter(Boolean))];
+    const ask = c.ask ? ` <b>${tn(c.ask, 'Bei {n} Tag ist das Skigebiet nicht sicher – bitte prüfen.', 'Bei {n} Tagen ist das Skigebiet nicht sicher – bitte prüfen.')}</b>` : '';
     out.innerHTML = `<p class="small" style="margin:14px 0 8px">${r.kind === 'csv' ? t('Saison-CSV') : t('Skiline-Datenexport')}: ${t('{n} Skitage: {new} neu, {merge} ergänzen einen Tag, den es schon gibt, {nothing} sind schon da.', { n: c.days, new: c.new + c.add, merge: c.merge, nothing: c.nothing })}
-      ${c.several ? ` <b>${tn(c.several, 'Bei {n} Tag gibt es mehrere Einträge – bitte wählen.', 'Bei {n} Tagen gibt es mehrere Einträge – bitte wählen.')}</b>` : ''}</p>
-      <datalist id="dl-skl-places">${own.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div class="skl-trips">${r.trips.map((tr) => `<div class="skl-trip">
+      ${c.several ? ` <b>${tn(c.several, 'Bei {n} Tag gibt es mehrere Einträge – bitte wählen.', 'Bei {n} Tagen gibt es mehrere Einträge – bitte wählen.')}</b>` : ''}${ask}</p>
+      <div class="skl-trips">${r.trips.map((tr) => `<div class="skl-trip" data-skl-trip="${tr.id}">
         <div class="skl-trip-head"><b>${esc(fmtDate(tr.days[0].date))}${tr.days.length > 1 ? ` – ${esc(fmtDate(tr.days[tr.days.length - 1].date))}` : ''}</b>
-          <span class="muted small">${tn(tr.days.length, '{n} Tag', '{n} Tage')}${tr.resorts.length ? ` · ${esc(tr.resorts.slice(0, 3).join(', '))}` : tr.lifts.length ? ` · ${esc(tr.lifts.slice(0, 3).join(', '))}` : ''}</span></div>
-        ${needsPlace(tr) ? `<label class="field"><span>${t('Ort / Skigebiet')}</span><input data-trip="${tr.id}" list="dl-skl-places" maxlength="200" value="${esc(guess(tr))}" placeholder="${t('z. B. Warth-Schröcken')}"></label>` : ''}
+          <span class="muted small">${tn(tr.days.length, '{n} Tag', '{n} Tage')}${tripAreas(tr).length ? ` · ${esc(tripAreas(tr).slice(0, 3).join(', '))}` : tr.lifts.length ? ` · ${esc(tr.lifts.slice(0, 3).join(', '))}` : ''}</span></div>
         <div class="skl-days">${tr.days.map(dayRow).join('')}</div>
       </div>`).join('')}</div>
       <p class="small muted" style="margin:10px 0">${t('Nichts wird überschrieben: Tage, die es schon gibt, bekommen nur, was ihnen fehlt. Nimm das Häkchen weg, um einen Tag auszulassen.')}</p>
       ${c.new + c.add + c.merge ? `<button class="btn primary" id="skl-go">${icon('upload')}${t('Jetzt importieren')}</button>` : `<p class="small">${t('Alles schon importiert – nichts zu tun.')}</p>`}`;
+    const days = Object.fromEntries(r.trips.flatMap((tr) => tr.days.map((d) => [d.date, { ...d, trip: tr.id }])));
+    const field = (date) => out.querySelector(`[data-skl-place="${date}"]`);
+    // a place typed or picked for one day goes to the other days of the trip that were left as they came
+    const setPlace = (date, v, spread) => {
+      const inp = field(date);
+      if (!inp) return;
+      const before = inp.value;
+      inp.value = v;
+      inp.dataset.touched = '1';
+      if (!spread) return;
+      for (const d of Object.values(days)) {
+        const o = field(d.date);
+        if (d.trip !== days[date].trip || !o || o === inp || o.dataset.touched) continue;
+        if (!o.value || o.value === before || !d.suggest?.sure) o.value = v;
+      }
+    };
+    out.addEventListener('focusin', (e) => { if (e.target.matches('[data-skl-place]')) e.target.dataset.was = e.target.value; });
+    out.addEventListener('input', (e) => {
+      const inp = e.target.closest('[data-skl-place]');
+      if (!inp) return;
+      const v = inp.value;
+      inp.value = inp.dataset.was ?? '';
+      setPlace(inp.dataset.sklPlace, v, true);
+      inp.dataset.was = v;
+    });
+    out.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-skl-set]');
+      if (b) setPlace(b.dataset.sklSet, b.dataset.v, true);
+    });
+    // another entry of a doubled date: its area, unless the place was changed by hand
+    out.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-skl-choice]');
+      const inp = sel && field(sel.dataset.sklChoice);
+      if (!inp || inp.dataset.touched) return;
+      const d = days[sel.dataset.sklChoice];
+      const o = d.options[Number(sel.value)];
+      const all = [...new Set(d.options.map((x) => x.area || x.resort).filter(Boolean))].join(' · ');
+      inp.value = sel.value === 'sum' || !o?.resort ? all : o.area || o.resort;
+    });
     out.querySelector('#skl-go')?.addEventListener('click', async (e) => {
       e.target.disabled = true;
       const places = {};
-      out.querySelectorAll('[data-trip]').forEach((inp) => {
+      out.querySelectorAll('[data-skl-place]').forEach((inp) => {
         const v = inp.value.trim();
-        if (!v) return;
-        places[inp.dataset.trip] = v;
-        for (const l of r.trips[Number(inp.dataset.trip)].lifts) remembered[l] = v;
+        const d = days[inp.dataset.sklPlace];
+        places[d.date] = v;
+        if (!v || v === d.suggest?.name) return;
+        if (d.suggest?.from) remembered[`area:${d.suggest.from}`] = v;
+        for (const l of d.lifts) remembered[l] = v;
       });
       localStorage.setItem(KEY, JSON.stringify(remembered));
       const choices = Object.fromEntries([...out.querySelectorAll('[data-skl-choice]')].map((sel) => [sel.dataset.sklChoice, sel.value === 'sum' ? 'sum' : Number(sel.value)]));

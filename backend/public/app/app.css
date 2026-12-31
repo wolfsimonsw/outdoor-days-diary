@@ -981,6 +981,9 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .skl-day { display: grid; gap: 4px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--border); }
 .skl-day .check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .skl-pick select { width: 100%; min-width: 0; }
+.skl-place { margin-top: 8px; }
+.skl-place span i { font-style: normal; font-weight: 400; }
+.skl-place span i.skl-ask { font-weight: 600; color: var(--text); }
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pick-chips .chip { min-height: 34px; }
 .cost-stack { display: grid; gap: 16px; min-width: 0; }

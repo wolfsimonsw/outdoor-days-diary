@@ -29,6 +29,7 @@ const fs = require('fs');
 const { db } = require('./db');
 const store = require('./days-store');
 const { openZipFile } = require('./parsers/xlsx');
+const match = require('./resort-match');
 
 const ITEMS_RE = /(^|\/)items\.json$/i;
 const notSkiline = (msg) => Object.assign(new Error(msg), { code: 'not_skiline' });
@@ -285,17 +286,45 @@ function newActivity(d, place) {
   });
 }
 
-/** The days with their plan, grouped in trips; choices as for skilineDays. */
+/**
+ * The ski area to suggest for each day of a trip: { suggest: { name, sure,
+ * how: 'name' | 'lifts' | 'skiline', from }, candidates: [names] }.
+ * CSV: Skiline's area name → the FTT / OpenStreetMap name (sure), else
+ * Skiline's own name (not sure; candidates from the lifts of that name).
+ * Export: the lift names of the whole trip (one name for a trip on one
+ * ticket), a day's own lifts when they clearly say otherwise; no match →
+ * no suggestion, the areas the lifts were found in as candidates.
+ */
+function suggestPlaces(days) {
+  const trip = match.byLifts(days.flatMap((d) => d.lifts));
+  return days.map((d) => {
+    const parts = [...new Set((d.choice !== 'sum' && d.resort ? [d.resort] : d.options.map((o) => o.resort)).filter(Boolean))];
+    if (parts.length) {
+      const mapped = parts.map((p) => match.byName(p)?.name || null);
+      const name = [...new Set(parts.map((p, i) => mapped[i] || p))].join(' · ');
+      const sure = mapped.every(Boolean);
+      const candidates = sure ? [] : [...new Set(parts.flatMap((p, i) => (mapped[i] ? [mapped[i]] : match.liftAreas(p))))].slice(0, 4);
+      return { suggest: { name, sure, how: sure ? 'name' : 'skiline', from: parts.join(' · ') }, candidates };
+    }
+    const own = match.byLifts(d.lifts);
+    const tripFits = trip.match && (!own.match || own.match.name === trip.match.name || trip.candidates.includes(own.match.name));
+    const m = tripFits ? trip.match : own.match;
+    if (m) return { suggest: { name: m.name, sure: true, how: 'lifts', lifts: m.lifts, of: m.of }, candidates: [] };
+    return { suggest: null, candidates: own.candidates.length ? own.candidates : trip.candidates };
+  });
+}
+
+/** The days with their plan and place suggestion, grouped in trips; choices as for skilineDays. */
 function plan(userId, source, choices = {}) {
-  const days = skilineDays(source.entries, choices).map((d) => ({ ...d, ...planDay(userId, d) }));
-  const trips = tripsOf(days).map((tr) => ({
-    id: tr.id,
-    lifts: [...new Set(tr.days.flatMap((d) => d.lifts))].slice(0, 6),
-    resorts: [...new Set(tr.days.map((d) => d.place).filter(Boolean))],
-    place: tr.days.map((d) => d.existing).find(Boolean) || null,
-    days: tr.days,
-  }));
-  return trips;
+  const trips = tripsOf(skilineDays(source.entries, choices));
+  return trips.map((tr) => {
+    const sug = suggestPlaces(tr.days);
+    const days = tr.days.map((d, i) => {
+      const withPlace = { ...d, ...sug[i], place: sug[i].suggest?.name || null, options: d.options.map((x) => ({ ...x, area: x.resort ? match.byName(x.resort)?.name || null : null })) };
+      return { ...withPlace, ...planDay(userId, withPlace) };
+    });
+    return { id: tr.id, lifts: [...new Set(days.flatMap((d) => d.lifts))].slice(0, 6), days };
+  });
 }
 
 /** The preview: trips with their days, every date's options, and what happens to each. */
@@ -306,13 +335,14 @@ function preview(userId, source, choices = {}) {
   return {
     kind: source.kind,
     trips: trips.map((tr) => ({ ...tr, days: tr.days.map((d) => ({ ...d, lifts: d.lifts.slice(0, 4) })) })),
-    counts: { days: all.length, new: count('new'), add: count('add'), merge: count('merge'), nothing: count('nothing'), several: all.filter((d) => d.options.length > 1).length, movies: source.movies },
+    counts: { days: all.length, new: count('new'), add: count('add'), merge: count('merge'), nothing: count('nothing'), several: all.filter((d) => d.options.length > 1).length, ask: all.filter((d) => !d.existing && d.status !== 'nothing' && !d.suggest?.sure).length, movies: source.movies },
   };
 }
 
 /**
- * Imports. opts: places { tripId: place } (for days the file names no place
- * for), choices { date: index | 'sum' }, skip [dates]. Returns the counts.
+ * Imports. opts: places { date: place } (what the user chose in the
+ * preview; '' = none; a date left out takes the suggestion), choices
+ * { date: index | 'sum' }, skip [dates]. Returns the counts.
  */
 function importSkiline(userId, source, { places = {}, choices = {}, skip = [] } = {}) {
   const skipped = new Set(skip);
@@ -322,10 +352,9 @@ function importSkiline(userId, source, { places = {}, choices = {}, skip = [] } 
   const done = { created: 0, added: 0, merged: 0, unchanged: 0, skipped: 0 };
   db.transaction(() => {
     for (const tr of plan(userId, source, choices)) {
-      const tripPlace = String(places[tr.id] ?? '').trim().slice(0, 200) || null;
       for (const d of tr.days) {
         if (skipped.has(d.date)) { done.skipped++; continue; }
-        const place = d.place || tripPlace;
+        const place = d.date in places ? String(places[d.date] ?? '').trim().slice(0, 200) || null : d.place;
         const p = planDay(userId, { ...d, place }); // again, inside the transaction
         if (p.status === 'new') {
           const day = store.normalizeDay({ date: d.date });

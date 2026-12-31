@@ -73,9 +73,8 @@ season, the data export for your whole history:
    (`Skiline-2025-2026.csv`).
 3. Drop it on the **Skiline** card.
 
-The CSV names the **ski area** of every day (it becomes the place) and has
-lift rides, vertical, piste km and the minutes on the slopes – no clock
-times and no lift km.
+The CSV names the **ski area** of every day and has lift rides, vertical,
+piste km and the minutes on the slopes – no clock times and no lift km.
 
 **Everything at once: the data export from the app**
 
@@ -95,8 +94,28 @@ times and no lift km.
 
 The export has lift names, lift km and the first and last lift (as start
 and end time; local time, Japanese lift names count as Japan time) – but
-no ski area. Enter a **place / ski area** per trip in the preview; the app
-remembers it for the lift names of that trip and suggests it again next time.
+no ski area.
+
+**The ski area is found automatically** and shown in a **Place / ski
+area** field for each day, with a note on how it was found:
+
+- **CSV:** Skiline's area name is matched to the name you know from the
+  app's suggestions ("Stubaier Gletscher" → *Stubai*, the Freizeitticket
+  Tirol short name; "Ötztal - Sölden" → *Sölden*).
+- **Export:** the lift names are looked up in a list of ~8,000 lifts of
+  Austria, Switzerland, Germany, Italy and France (OpenStreetMap): the
+  area most of the day's lifts belong to is the place – *recognised by 9
+  of 10 lifts*. Days on one ticket get one name. Umbrella groups (Ski
+  amadé, Dolomiti Superski) are never used: you get the area itself.
+- **No good match** – lifts outside those countries (Japan, North
+  America …), a day spread over several areas like the Sella Ronda, or an
+  area name Skiline spells its own way – the field says **"Not sure – pick
+  one or type it"**: tap one of the areas the lifts were found in, or type
+  (the ski areas are suggested while you type). What you type for one day
+  is taken over by the other days of that trip.
+
+The app remembers your choice for those lift names (and Skiline's area
+name) and suggests it again next time. Leave the field empty for no place.
 
 **The preview** groups the days into trips and lists every day with what
 happens to it – **new**, **completes the day** (that date already has a
@@ -119,7 +138,7 @@ changes nothing. Importing the CSV and later the export (or the other way
 round) just adds what the other one lacked, like the times and lift km.
 Ski movies and tickets are not imported.
 
-![The Skiline import: a season CSV with a day that Skiline has three times](images/skiline-import.webp)
+![The Skiline import: ski areas recognised by the lifts, one day not recognised, one with areas to pick from](images/skiline-import.webp)
 
 ## Single track files
 
