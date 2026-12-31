@@ -347,6 +347,23 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   after the recording: `summary.rec_start` holds the session start and
   the 2-minute duplicate check compares both.
 
+- Skiline import (1.1.10, `skiline.js`, `POST /api/import/skiline?mode=
+  preview|import&places={tripId: place}`, raw body = export ZIP or its
+  items.json, stateless: the browser sends the file again to import).
+  items.json "user-items": type S = ski day (date = local date; start/end
+  are UTC → local via tz guess: CJK lift names Asia/Tokyo, else
+  Europe/Vienna; no times when the local date differs), M = movie
+  (skipped). One item per date (most liftRides wins; Skiline repeats a
+  date when a ticket is registered again). Per date: an existing ski
+  resort/snowboard activity gets only EMPTY fields (`mergeFields`: times,
+  vertical, distance = piste + lift, duration, details lift_rides /
+  piste_km / lift_km, place, external_id `skiline:<date>`) – a re-run finds
+  nothing; a day without one gets a resort activity added; no day → new
+  day, source 'skiline'. Trips (`tripsOf`: same card, ≤ 3 days apart) get
+  one place each; the browser remembers place per lift name
+  (`localStorage.odd_skiline_places`). New resort/snowboard detail fields
+  lift_rides, piste_km, lift_km; `pisteOf` uses them when there is no
+  track split.
 - Piste / lift km (1.1.9): `liftShare(eles, cum)` (parsers/track.js) =
   distance on climbing legs ≥ 80 m (25 m turn, like `legs()`) ÷ total;
   every track summary has `lift_m` and `piste_m` (= distance_m − lift_m;

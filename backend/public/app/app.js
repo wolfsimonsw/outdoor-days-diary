@@ -982,6 +982,12 @@ function activityStats(a) {
   } else {
     if (a.vertical_m) stat('up', isAssisted(a) ? t('Höhenmeter') : t('Aufstieg'), fmtInt(a.vertical_m), t('hm'));
     if (a.distance_m) stat('route', t('Distanz'), fmtKm(a.distance_m), 'km');
+    const pl = pisteOf(a);
+    if (pl) {
+      stat('skier', pisteWord(a).stat, fmtKm(pl.piste), 'km');
+      if (pl.lift) stat('lift', t('Distanz Lift'), fmtKm(pl.lift), 'km');
+    }
+    if (a.details?.lift_rides) stat('lift', t('Liftfahrten'), fmtInt(a.details.lift_rides));
     if (a.duration_s) stat('clock', t('Dauer'), fmtDuration(a.duration_s));
     if (paceOf([a])) stat('speed', t('Pace'), fmtPace(paceOf([a])), '/km');
   }
@@ -1035,7 +1041,7 @@ async function openDay(id) {
     </div>
     <div class="drawer-body">
       <div class="day-hero">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${all.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(all.rating)}${'☆'.repeat(5 - all.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : day.source === 'garmin' ? `<span class="badge neutral">${t('aus Garmin')}</span>` : day.source === 'suunto' ? `<span class="badge neutral">${t('aus Suunto')}</span>` : ''}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${all.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(all.rating)}${'☆'.repeat(5 - all.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : day.source === 'garmin' ? `<span class="badge neutral">${t('aus Garmin')}</span>` : day.source === 'suunto' ? `<span class="badge neutral">${t('aus Suunto')}</span>` : day.source === 'skiline' ? `<span class="badge neutral">${t('aus Skiline')}</span>` : ''}</div>
         <h1>${esc(dayName(all))}</h1>
         <div class="when">${esc(fmtDayDate(day))}${tracks[0]?.start_time ? ` · ${t('{time} Uhr', { time: new Date(tracks[0].start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}` : ''}</div>
       </div>
@@ -2007,6 +2013,20 @@ function viewImport(main) {
         </details>
       </section>
       <section class="card">
+        <div class="card-head"><div><h2>${t('Skiline')}</h2><div class="card-sub">${t('Skitage aus Skiline (skiline.cc): Liftfahrten, Pisten- und Lift-km, Höhenmeter, erste und letzte Liftfahrt')}</div></div></div>
+        <label class="dropzone" id="skiline-drop">${icon('lift')}<div>${t('<b>Skiline-ZIP auswählen</b> oder hierher ziehen')}</div><div class="small">${t('Du siehst zuerst eine Vorschau – erst dann wird importiert')}</div>
+          <input type="file" id="skiline-input" accept=".zip,.json" hidden></label>
+        <div id="skiline-result"></div>
+        <details class="howto"><summary>${t('So bekommst du den Export')}</summary>
+          <ol class="small">
+            <li>${t('In der Skiline-App: <b>Einstellungen</b> → oben auf deinen Namen tippen → <b>Request user data</b> ({link}).', { link: `<a href="https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-" target="_blank" rel="noopener">${t('Skiline-Hilfe')}</a>` })}</li>
+            <li>${t('Skiline schickt die Daten an die E-Mail-Adresse deines Kontos – das kann eine Weile dauern.')}</li>
+            <li>${t('Die ZIP-Datei hier ablegen (die Skimovies darin werden nicht gebraucht – auch nur die <code>items.json</code> geht).')}</li>
+          </ol>
+          <p class="small muted">${t('Du kannst den Export jede Saison wieder importieren: Ein Tag, den es schon gibt, bekommt nur, was ihm noch fehlt – nichts wird überschrieben oder doppelt angelegt. Liegt ein Datum in Skiline mehrfach vor, zählt der Eintrag mit den meisten Liftfahrten.')}</p>
+        </details>
+      </section>
+      <section class="card">
         <div class="card-head"><div><h2>${t('Orte und Gipfel ergänzen')}</h2><div class="card-sub">${t('Für Tage mit Track, aber ohne Ort oder Gipfel – z. B. ältere Importe')}</div></div></div>
         <p class="muted small" style="margin:0 0 10px">${t('Die App schlägt vor, was die Tracks hergeben: deinen eigenen Ortsnamen aus der Nähe, sonst den erreichten Gipfel oder das Skigebiet (aus OpenStreetMap). Du wählst, was übernommen wird; Eingetragenes bleibt immer. Neue Importe bekommen das automatisch.')}</p>
         <button class="btn" id="pp-find">${icon('peak')}${t('Vorschläge suchen')}</button>
@@ -2030,7 +2050,7 @@ function viewImport(main) {
     } catch (e) { toast(e.message, true); }
   });
   // drag & drop for all zones
-  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])], ['strava-drop', 'strava-input', (fs) => handleStrava(fs[0])], ['files-drop', 'files-input', (fs) => handleFiles(fs)]]) {
+  for (const [zoneId, inputId, handler] of [['track-drop', 'track-input', handleTracks], ['xlsx-drop', 'xlsx-input', (fs) => handleXlsx(fs[0])], ['strava-drop', 'strava-input', (fs) => handleStrava(fs[0])], ['files-drop', 'files-input', (fs) => handleFiles(fs)], ['skiline-drop', 'skiline-input', (fs) => handleSkiline(fs[0])]]) {
     const zone = main.querySelector(`#${zoneId}`);
     const input = main.querySelector(`#${inputId}`);
     input.addEventListener('change', () => { if (input.files.length) handler([...input.files]); input.value = ''; });
@@ -2204,6 +2224,52 @@ function viewImport(main) {
         out.querySelectorAll('[data-fmap-i]').forEach((sel) => { sel.disabled = false; });
         btn.hidden = false;
       }
+    });
+  }
+
+  /** Skiline: preview (trips with a place each), then import. Places are remembered per lift name for the next export. */
+  async function handleSkiline(file) {
+    const out = main.querySelector('#skiline-result');
+    const KEY = 'odd_skiline_places';
+    let remembered = {};
+    try { remembered = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
+    const send = (mode, places) => Api.upload(`/api/import/skiline?mode=${mode}${places ? `&places=${encodeURIComponent(JSON.stringify(places))}` : ''}`, file,
+      (n) => { const p = out.querySelector('.skl-progress'); if (p) p.textContent = t('Lade hoch … {pct} %', { pct: Math.round((n / file.size) * 100) }); });
+    out.innerHTML = `<p class="muted skl-progress">${t('Lade {size} hoch und lese den Export …', { size: fmtBytes(file.size) })}</p>`;
+    let r;
+    try { r = await send('preview'); } catch (e) { out.innerHTML = `<p class="error-text">${esc(e.message)}</p>`; return; }
+    const c = r.counts;
+    if (!c.days) { out.innerHTML = `<p class="muted">${t('Keine Skitage in diesem Export.')}</p>`; return; }
+    const status = { new: t('neu'), add: t('kommt zum Tag dazu'), merge: t('ergänzt'), nothing: t('schon da') };
+    const guess = (tr) => tr.place || tr.lifts.map((l) => remembered[l]).find(Boolean) || '';
+    const own = [...new Set(App.days.flatMap((d) => d.activities.filter((a) => a.sport === 'ski').map((a) => a.location)).filter(Boolean))].slice(0, 80);
+    const fmtDate = (date) => fmtDayDate({ date, date_precision: 'day' }, { long: false, weekday: false });
+    out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Skitage: {new} neu, {merge} ergänzen einen Tag, den es schon gibt, {nothing} sind schon da.', { n: c.days, new: c.new + c.add, merge: c.merge, nothing: c.nothing })}${c.dropped ? ` ${tn(c.dropped, '{n} doppelter Eintrag (gleiches Datum) wird übersprungen.', '{n} doppelte Einträge (gleiches Datum) werden übersprungen.')}` : ''}</p>
+      <datalist id="dl-skl-places">${own.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div class="skl-trips">${r.trips.map((tr) => `<div class="skl-trip">
+        <div class="skl-trip-head"><b>${esc(fmtDate(tr.days[0].date))}${tr.days.length > 1 ? ` – ${esc(fmtDate(tr.days[tr.days.length - 1].date))}` : ''}</b>
+          <span class="muted small">${tn(tr.days.length, '{n} Tag', '{n} Tage')}${tr.lifts.length ? ` · ${esc(tr.lifts.slice(0, 3).join(', '))}` : ''}</span></div>
+        <label class="field"><span>${t('Ort / Skigebiet')}</span><input data-trip="${tr.id}" list="dl-skl-places" maxlength="200" value="${esc(guess(tr))}" placeholder="${t('z. B. Warth-Schröcken')}"></label>
+        <div class="skl-days">${tr.days.map((d) => `<span class="badge ${d.status === 'nothing' ? 'neutral' : 'cat'}" style="--c:var(--resort)" title="${esc([d.rides ? tn(d.rides, '{n} Liftfahrt', '{n} Liftfahrten') : '', d.piste_m ? `${fmtKm(d.piste_m)} ${t('km Piste')}` : '', d.from ? `${d.from}–${d.to}` : ''].filter(Boolean).join(' · '))}">${esc(fmtDate(d.date))} · ${esc(status[d.status])}</span>`).join('')}</div>
+      </div>`).join('')}</div>
+      <p class="small muted" style="margin:10px 0">${t('Den Ort weiß Skiline nicht – trag ihn pro Reise ein (leer lassen geht auch). Tage, die schon einen Ort haben, behalten ihn.')}</p>
+      ${c.new + c.add + c.merge ? `<button class="btn primary" id="skl-go">${icon('upload')}${t('Jetzt importieren')}</button>` : `<p class="small">${t('Alles schon importiert – nichts zu tun.')}</p>`}`;
+    out.querySelector('#skl-go')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      const places = {};
+      out.querySelectorAll('[data-trip]').forEach((inp) => {
+        const v = inp.value.trim();
+        if (!v) return;
+        places[inp.dataset.trip] = v;
+        for (const l of r.trips[Number(inp.dataset.trip)].lifts) remembered[l] = v;
+      });
+      localStorage.setItem(KEY, JSON.stringify(remembered));
+      try {
+        const done = await send('import', places);
+        await loadDays();
+        out.innerHTML = `<p class="small" style="margin-top:12px">${t('Fertig: {created} neue Skitage, {merged} ergänzt, {unchanged} unverändert.', { created: done.created + done.added, merged: done.merged, unchanged: done.unchanged })}</p>`;
+        toast(t('Skiline importiert'));
+      } catch (ex) { e.target.disabled = false; out.insertAdjacentHTML('beforeend', `<p class="error-text">${esc(ex.message)}</p>`); }
     });
   }
 

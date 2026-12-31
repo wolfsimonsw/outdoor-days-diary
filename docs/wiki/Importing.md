@@ -60,6 +60,42 @@ imported without a track.
 For new activities from then on, use the [Garmin Connect sync](Garmin-Connect-sync.md).
 Suunto has no API for personal use.
 
+## Skiline
+
+[Skiline](https://www.skiline.cc) records your ski days from the lift gates
+(lift rides, piste and lift km, vertical, first and last lift). To get your
+data:
+
+1. In the **Skiline app**: **Settings** → tap your name at the top →
+   **Request user data** (see the
+   [Skiline help](https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-);
+   the website has no full export, only a CSV per season).
+2. Skiline emails the data to your account's address – this can take a
+   while. It is a ZIP with `items.json`, your tickets and your ski movies.
+3. Drop the ZIP on the **Skiline** card (just `items.json` works too).
+
+The preview groups the days into **trips** (days close together on the same
+ticket) and shows what happens to each day: **new**, **completes a day**
+(that date already has a resort day) or **already there**. Skiline doesn't
+know where you skied, so enter a **place / ski area** per trip; the app
+remembers it for the lift names of that trip and suggests it again in your
+next export. Days that already have a place keep it.
+
+What an imported day gets: *Skiing*, first and last lift as start and end
+time (local time; Japanese lift names count as Japan time), duration,
+vertical, distance (piste + lift), and the new fields **Lift rides**
+(*Liftfahrten*), **Piste km** and **Lift km** – shown in the day view and
+counted in the season's piste km (see
+[Overview and statistics](Overview-and-statistics.md#ski-season-tab)).
+
+**Run it again every season.** A day you already have only gets the fields
+that are still empty – nothing is overwritten, nothing is added twice, and
+a second run of the same export changes nothing. If Skiline has a date more
+than once (the same ticket registered again), the entry with the most lift
+rides counts. Ski movies and tickets in the export are not imported.
+
+![The Skiline import: trips with a place each, and what happens to every day](images/skiline-import.webp)
+
 ## Single track files
 
 Drop `.fit` (Garmin, Coros, Suunto, Wahoo …), `.gpx`, `.tcx` or `.igc` from a vario,

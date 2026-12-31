@@ -32,8 +32,9 @@ as piste. Under the ski days bar the tab shows the season's
 "x km piste · y km lift · z km total"; the day view shows *Distance piste*
 and *Distance lift* next to the total distance, and the Days list shows
 "km piste" beside the total. Bike park days (*Bike park & downhill*) get the
-same split as "km trails". Days without a track have no split – their
-distance stays as entered. Tracks imported before 1.1.9 got the split from
+same split as "km trails". Days without a track use the *Piste km* and *Lift
+km* fields instead (filled by the [Skiline import](Importing.md#skiline), or
+typed in); days with neither keep their distance as entered. Tracks imported before 1.1.9 got the split from
 their stored points when the app was updated.
 
 ![The Ski season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)

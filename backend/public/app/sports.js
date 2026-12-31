@@ -64,6 +64,10 @@
         optionLabels: { none: { de: 'Keine bemerkt', en: 'None noticed' }, whumpf: { de: 'Wumm-Geräusche', en: 'Whumpfing' }, cracks: { de: 'Risse', en: 'Shooting cracks' }, avalanches: { de: 'Frische Lawinen', en: 'Recent avalanches' }, drifting: { de: 'Starke Verfrachtung', en: 'Heavy wind loading' }, warming: { de: 'Starke Erwärmung', en: 'Rapid warming' } } },
       { key: 'pass', kind: 'text', max: 200, types: ['resort', 'snowboard'], label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Tageskarte …', en: 'FTT, day ticket …' } },
       { key: 'ticket_price', kind: 'text', max: 100, types: ['resort', 'snowboard'], label: { de: 'Preis', en: 'Price' }, placeholder: { de: 'z. B. 62€', en: 'e.g. 62€' } },
+      // lift data (Skiline import, 1.1.10, or typed in): rides and km on piste / lift – a track's own split wins
+      { key: 'lift_rides', kind: 'int', min: 0, max: 500, types: ['resort', 'snowboard'], label: { de: 'Liftfahrten', en: 'Lift rides' } },
+      { key: 'piste_km', kind: 'num', min: 0, max: 1000, types: ['resort', 'snowboard'], label: { de: 'Pisten-km', en: 'Piste km' } },
+      { key: 'lift_km', kind: 'num', min: 0, max: 1000, types: ['resort', 'snowboard'], label: { de: 'Lift-km', en: 'Lift km' } },
     ],
     placeholders: { conditions: 'Powder, Groomers, Icy …', weather: 'Bluebird, Overcast, Nightskiing …' },
   },

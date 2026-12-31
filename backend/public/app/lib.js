@@ -417,11 +417,19 @@ function squadNames(squad) {
    splits into lift_m (climbing legs ≥ 80 m, parsers/track.js liftShare) and
    piste_m (the rest: runs, cat tracks). */
 const LIFT_KM_TYPES = new Set(['ski:resort', 'ski:snowboard', 'bike:downhill']);
-/** { piste, lift } in metres for an activity, or null (not a lift type, or a track without the split). */
+/**
+ * { piste, lift } in metres for an activity, or null: from its tracks' split,
+ * else from the details piste_km / lift_km (Skiline import or typed in).
+ */
 function pisteOf(a) {
-  if (!LIFT_KM_TYPES.has(`${a.sport}:${a.type}`) || !(a.tracks || []).length) return null;
-  if (a.tracks.some((tr) => typeof tr.piste_m !== 'number')) return null;
-  return { piste: a.tracks.reduce((s, tr) => s + tr.piste_m, 0), lift: a.tracks.reduce((s, tr) => s + (tr.lift_m || 0), 0) };
+  if (!LIFT_KM_TYPES.has(`${a.sport}:${a.type}`)) return null;
+  const trs = a.tracks || [];
+  if (trs.length && trs.every((tr) => typeof tr.piste_m === 'number')) {
+    return { piste: trs.reduce((s, tr) => s + tr.piste_m, 0), lift: trs.reduce((s, tr) => s + (tr.lift_m || 0), 0) };
+  }
+  const p = Number(a.details?.piste_km);
+  if (a.details?.piste_km != null && a.details.piste_km !== '' && Number.isFinite(p)) return { piste: p * 1000, lift: (Number(a.details.lift_km) || 0) * 1000 };
+  return null;
 }
 /** Labels: "km Piste" in list rows, "Distanz Piste" in the day view ("Trails" for the bike park). */
 const pisteWord = (a) => (a.sport === 'bike' ? { row: t('km Trails'), stat: t('Distanz Trails') } : { row: t('km Piste'), stat: t('Distanz Piste') });

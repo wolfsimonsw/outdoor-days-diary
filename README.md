@@ -172,6 +172,10 @@
   activity instead. The gear picked on Strava is linked (a new name
   becomes a gear item), also for activities imported before. Photos are
   not imported.
+- **Skiline import** (More → Import): the Skiline data export (ZIP from
+  the app's "Request user data") becomes ski days with lift rides, piste
+  and lift km, vertical and first/last lift; days you already have are only
+  completed, never overwritten – run it again every season.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.

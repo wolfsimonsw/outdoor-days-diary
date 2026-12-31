@@ -33,6 +33,36 @@ function splitSkiRow(d) {
   return [day, activity];
 }
 
+// Skiline export (skiline.js): POST the ZIP (or its items.json) as the raw body.
+//   ?mode=preview                      trips and days, and what happens to each
+//   ?mode=import&places={"0":"Warth"}  imports; safe to repeat with a later export
+router.post('/skiline', async (req, res, next) => {
+  const fs = require('fs');
+  const path = require('path');
+  const crypto = require('crypto');
+  const { saveUpload, TMP_DIR } = require('./strava');
+  const skiline = require('../skiline');
+  fs.mkdirSync(TMP_DIR, { recursive: true });
+  const file = path.join(TMP_DIR, `skiline-${req.user.id}-${crypto.randomBytes(8).toString('hex')}.upload`);
+  try {
+    const size = await saveUpload(req, file, 512 * 1024 * 1024);
+    if (!size) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
+    let items;
+    try { items = skiline.readSkilineFile(file); } catch (e) { return res.status(400).json({ error: e.message, code: e.code || 'bad_file' }); }
+    if (req.query.mode === 'import') {
+      let places = {};
+      try { places = JSON.parse(String(req.query.places || '{}')) || {}; } catch { return res.status(400).json({ error: 'places must be JSON' }); }
+      const done = skiline.importSkiline(req.user.id, items, places);
+      return res.json({ ...done, preview: skiline.preview(req.user.id, items) });
+    }
+    res.json(skiline.preview(req.user.id, items));
+  } catch (e) {
+    next(e);
+  } finally {
+    fs.rm(file, { force: true }, () => {});
+  }
+});
+
 router.post('/xlsx', express.raw({ type: () => true, limit: '25mb' }), (req, res) => {
   if (!req.body?.length) return res.status(400).json({ error: 'Empty upload', code: 'empty' });
   let seasons;

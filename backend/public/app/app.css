@@ -973,6 +973,11 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .pass-members { display: grid; gap: 6px; }
 .hero-piste { display: block; }
 .hero-piste svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
+.skl-trips { display: grid; gap: 10px; }
+.skl-trip { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.skl-trip-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; }
+.skl-trip-head .muted { overflow-wrap: anywhere; }
+.skl-days { display: flex; flex-wrap: wrap; gap: 6px; }
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pick-chips .chip { min-height: 34px; }
 .cost-stack { display: grid; gap: 16px; min-width: 0; }
