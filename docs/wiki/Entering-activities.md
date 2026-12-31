@@ -15,9 +15,12 @@ activity at a time:
 - **Sport and type**, e.g. Skiing → Ski tour, Cycling → Mountain bike.
 - **Numbers:** vertical, distance, duration and, optionally, start and end time.
   Times are never required. If a GPS track is attached, empty numbers come
-  from the track.
+  from the track, and the time fields show the track's start and end – change
+  them if you like; unchanged they keep following the track.
 - **The sport's own fields:** e.g. summit, avalanche danger level, launch,
-  glider or grade.
+  glider or grade. The *Lift pass* field (*Liftkarte / Pass*) has buttons
+  below it for FTT, your season passes and what you entered most – tap one
+  to fill it in, tap it again to clear it.
 - **Place, weather, rating, crew, notes, map pin.** These belong to each
   activity, so the tour and the flight of one day can have different places
   and crews.

@@ -1353,7 +1353,15 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
   const acts = [one].map((a) => ({
     id: a.id, sport: a.sport, type: a.type || sportDef(a.sport).types[0].key, conditions: a.conditions || '',
     vertical_m: a.vertical_m ?? '', distance_km: a.distance_m ? Math.round(a.distance_m / 100) / 10 : '', duration: fmtHm(a.duration_s),
-    time_from: a.time_from || '', time_to: a.time_to || '',
+    // the track's start and end: shown in the time fields when none were typed in;
+    // saved only if changed (else they keep coming from the track)
+    ...(() => {
+      const sp = (a.tracks || []).length ? trackSpan(a) : null;
+      const hm = (ms) => { const x = new Date(ms); return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+      const tf = sp ? hm(sp.start) : ''; const tt = sp ? hm(sp.end) : '';
+      const sameDay = sp && new Date(sp.start).toDateString() === new Date(sp.end).toDateString();
+      return { trackFrom: tf, trackTo: sameDay ? tt : '', time_from: a.time_from || tf, time_to: a.time_to || (sameDay ? tt : '') };
+    })(),
     details: { ...(a.details || {}) }, trackCount: (a.tracks || []).length,
     // where, with whom, how it was (per activity since 1.0.17)
     location: a.location ?? d.location ?? '', weather: a.weather ?? d.weather ?? '', squad: a.squad ?? d.squad ?? '',
@@ -1414,7 +1422,14 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (f.kind === 'multi') return multiPick(f, v);
     if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
     if (f.key === 'summit') return `<input data-d="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" value="${esc(v)}"${ph}>`;
-    const list = ['pass', 'launch', 'landing', 'glider'].includes(f.key) ? ` list="dl-${f.key}"` : '';
+    if (f.key === 'pass') {
+      // big tap targets instead of the datalist's tiny arrow (phones): FTT, your passes, the most used
+      const picks = ['FTT', ...(App.passes || []).map((p) => p.name), ...topValues('pass', 12, { actKey: true })]
+        .filter((x, i, arr) => x && arr.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).slice(0, 6);
+      return `<input data-d="pass" maxlength="${f.max || 200}" value="${esc(v)}" list="dl-pass"${ph}>
+        <span class="pick-chips">${picks.map((x) => `<button type="button" class="chip sm${String(v).trim().toLowerCase() === x.toLowerCase() ? ' active' : ''}" data-pick="${esc(x)}">${esc(x)}</button>`).join('')}</span>`;
+    }
+    const list = ['launch', 'landing', 'glider'].includes(f.key) ? ` list="dl-${f.key}"` : '';
     return `<input data-d="${f.key}" maxlength="${f.max || 200}" value="${esc(v)}"${list}${ph}>`;
   };
   const actCard = (a, i) => {
@@ -1434,7 +1449,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         <label class="field"><span>${isAssisted(a) ? t('Höhenmeter (optional)') : t('Höhenmeter (Aufstieg)')}</span><input data-k="vertical_m" type="number" min="0" max="20000" step="1" inputmode="numeric" value="${esc(a.vertical_m)}"></label>
         <label class="field"><span>${t('Distanz (km)')}</span><input data-k="distance_km" type="number" min="0" max="2000" step="0.1" inputmode="decimal" value="${esc(a.distance_km)}"></label>
         <label class="field"><span>${t('Dauer (h:mm)')}</span><input data-k="duration" value="${esc(a.duration)}" placeholder="2:30"></label>
-        <div class="field act-times"><span>${t('Uhrzeit (optional)')}</span><div class="time-pair"><input data-k="time_from" type="time" step="60" value="${esc(a.time_from)}" aria-label="${t('Start')}" title="${t('Start')}"><span aria-hidden="true">–</span><input data-k="time_to" type="time" step="60" value="${esc(a.time_to)}" aria-label="${t('Ende')}" title="${t('Ende')}"></div>${a.trackCount ? `<small class="muted">${t('Leer lassen: kommt aus dem Track')}</small>` : ''}</div>
+        <div class="field act-times"><span>${t('Uhrzeit (optional)')}</span><div class="time-pair"><input data-k="time_from" type="time" step="60" value="${esc(a.time_from)}" aria-label="${t('Start')}" title="${t('Start')}"><span aria-hidden="true">–</span><input data-k="time_to" type="time" step="60" value="${esc(a.time_to)}" aria-label="${t('Ende')}" title="${t('Ende')}"></div>${a.trackFrom ? `<small class="muted">${t('Aus dem Track – du kannst sie ändern')}</small>` : a.trackCount ? `<small class="muted">${t('Leer lassen: kommt aus dem Track')}</small>` : ''}</div>
         ${fields.map((f) => {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
           const tag = f.kind === 'multi' ? 'div' : 'label';
@@ -1574,6 +1589,23 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (card && (e.target.dataset.k === 'squad' || e.target.dataset.k === 'location')) syncCard(card);
   });
 
+  // the pass field's chips: tap to fill in, tap the chosen one again to clear
+  actsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    e.preventDefault();
+    const box = b.closest('.field');
+    const inp = box.querySelector('input[data-d]');
+    const on = !b.classList.contains('active');
+    inp.value = on ? b.dataset.pick : '';
+    box.querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('active', on && x === b));
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  actsEl.addEventListener('input', (e) => {
+    if (e.target.dataset?.d !== 'pass') return;
+    const v = e.target.value.trim().toLowerCase();
+    e.target.closest('.field').querySelectorAll('[data-pick]').forEach((x) => x.classList.toggle('active', x.dataset.pick.toLowerCase() === v));
+  });
   actsEl.addEventListener('change', (e) => {
     const card = e.target.closest('.act-card');
     if (!card) return;
@@ -1704,7 +1736,9 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         vertical_m: a.vertical_m === '' ? null : Number(a.vertical_m),
         distance_m: a.distance_km === '' ? null : Math.round(Number(a.distance_km) * 1000),
         duration_s: duration ?? fromTimes,
-        time_from: a.time_from || null, time_to: a.time_to || null,
+        // the track's own times stay "from the track" (not stored)
+        time_from: a.time_from && a.time_from !== a.trackFrom ? a.time_from : null,
+        time_to: a.time_to && a.time_to !== a.trackTo ? a.time_to : null,
         location: a.location, weather: a.weather, squad: a.squad, notes: a.notes, rating: a.rating,
         gear: a.gear || [],
         ...pinBody(a),

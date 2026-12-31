@@ -1267,4 +1267,5 @@ const EN = {
   'Zählt unter Mehr → Kosten': 'Counts under More → Costs',
   '{price} pro Tag': '{price} per day',
   'gekauft {date}': 'bought {date}',
+  'Aus dem Track – du kannst sie ändern': 'From the track – you can change them',
 };

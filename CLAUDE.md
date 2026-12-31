@@ -490,6 +490,11 @@ once a season.
   `spanText`); the duplicate check calls two activities apart only when the
   gap is certain. Both times and no duration: the form fills the duration.
   The day view shows it in each activity's title, the CSV has Start/Ende.
+  The form fills its time fields with the track's span (`trackFrom`/
+  `trackTo`, same day only) when none were typed in, and sends them only
+  if changed – unchanged they stay "from the track" (null in the DB).
+  The `pass` detail field renders tap chips (`.pick-chips`, `data-pick`:
+  FTT, the season passes' names, the most used values) below its input.
 - Every view is filtered by the sport chips and the period chips: calendar
   year, or ski season for skiing (`periodKind()`). `project(day, sport)`
   narrows a day to that sport's activities and totals; `computeStats`
