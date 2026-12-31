@@ -152,7 +152,7 @@ function wireRestore() {
 }
 
 async function loadDays() {
-  [App.days, App.crew, App.gear] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => []), Api.get('/api/gear').catch(() => [])]);
+  [App.days, App.crew, App.gear, App.passes] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => []), Api.get('/api/gear').catch(() => []), Api.get('/api/passes').catch(() => [])]);
 }
 
 /* ---------------- sport & period ---------------- */
@@ -436,11 +436,12 @@ function viewOverview(main, { ski = false } = {}) {
       </div>
     </section>
     <section class="tiles">${tiles.slice(0, 6).join('')}</section>
+    ${sport === 'ski' ? `<div class="pass-cards">${passCardHtml(period)}</div>` : ''}
     <div class="grid cols-2" style="margin-bottom:16px">
       <section class="card"><div class="card-head"><div><h2>${esc(unitTitle)} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: Sportart')}` : ''}</div></div></div><div id="c-periods"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Höhenmeter')} ${perWord}</h2><div class="card-sub">${t('Aus eigener Kraft – Lift und Thermik zählen nicht')}</div></div></div><div id="c-vert"></div></section>
     </div>
-    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${kind === 'season' ? t('Saisonverlauf') : t('Jahresverlauf')}</h2><div class="card-sub">${kind === 'season' ? (ski ? t('Tage kumuliert ab 1. Oktober') : t('Aktivitäten kumuliert ab 1. Oktober')) : (ski ? t('Tage kumuliert ab 1. Jänner') : t('Aktivitäten kumuliert ab 1. Jänner'))}${allDays.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
+    <section class="card" style="margin-bottom:16px"><div class="card-head"><div><h2>${kind === 'season' ? t('Saisonverlauf') : t('Jahresverlauf')}</h2><div class="card-sub">${kind === 'season' && isSouth() ? (ski ? t('Tage kumuliert ab 1. Mai') : t('Aktivitäten kumuliert ab 1. Mai')) : kind === 'season' ? (ski ? t('Tage kumuliert ab 1. Oktober') : t('Aktivitäten kumuliert ab 1. Oktober')) : (ski ? t('Tage kumuliert ab 1. Jänner') : t('Aktivitäten kumuliert ab 1. Jänner'))}${allDays.some((d) => d.date_precision === 'month') ? ` · ${t('Einträge mit nur Monat zählen zur Monatsmitte')}` : ''}</div></div></div><div id="c-progress"></div></section>
     <div class="grid cols-2" style="margin-bottom:16px">
       <section class="card"><div class="card-head"><div><h2>${(ski ? t('Tage pro Monat') : t('Aktivitäten pro Monat'))}</h2><div class="card-sub">${isAll ? (kind === 'season' ? t('alle Saisons zusammen') : t('alle Jahre zusammen')) : esc(periodLabel(period, kind))}</div></div></div><div id="c-months"></div></section>
       ${isAll
@@ -520,6 +521,7 @@ function viewOverview(main, { ski = false } = {}) {
   else segBar(main.querySelector('#c-mix'), shownCats.map((c) => ({ label: c.label, color: c.color, dark: /yellow/.test(c.color), value: st.withCat[c.key] })));
   segBar(main.querySelector('#c-weather'), WEATHER_CATS.map((c) => ({ label: c.label, color: c.color, dark: c.dark, value: st.weather.get(c.key) || 0 })));
   renderRecords(main.querySelector('#c-records'), st, catBy);
+  wirePassCards(main);
   const recent = [...days].sort(byDateDesc).flatMap((d) => (d.actId ? [d] : actRows(d))).slice(0, 5);
   main.querySelector('#c-recent').innerHTML = dayGroupsHtml(recent);
   wireDayRows(main.querySelector('#c-recent'));
@@ -1006,7 +1008,7 @@ async function openDay(id) {
       </div>
     </section>`;
   }).join('');
-  const periodBadge = day.season && (day.activities.some((a) => sportDef(a.sport).seasons) || !day.year) ? t('Saison {season}', { season: day.season }) : day.year;
+  const periodBadge = seasonOfDay(day) && (day.activities.some((a) => sportDef(a.sport).seasons) || !day.year) ? t('Saison {season}', { season: seasonOfDay(day) }) : day.year;
   const { el, cleanups } = openDrawer(`
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Schließen')}" aria-label="${t('Schließen')}">${icon('back')}</button>
@@ -1365,7 +1367,8 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
   const savedLc = new Set(saved.map((n) => n.toLowerCase()));
   const pastCrew = computeStats(sportDays('all'), catsFor('all')).crew.map((c) => c.name).filter((n) => !savedLc.has(n.toLowerCase())).slice(0, 10);
   const fttNames = new Set(FTT_RESORTS.map(([n]) => n.toLowerCase()));
-  const allSeasons = [...new Set([...periods('season', sportDays('all')), seasonLabel(seasonStart(currentSeason()) + 1)])].sort().reverse();
+  // undated entries: a northern season '2025/26' (southern seasons are calendar years: the year field)
+  const allSeasons = isSouth() ? [] : [...new Set([...periods('season', sportDays('all')), seasonLabel(seasonStart(currentSeason()) + 1)])].sort().reverse();
   const { el, cleanups } = openDrawer(`
     <div class="drawer-head">
       <button class="btn ghost icon-btn" data-close title="${t('Abbrechen')}" aria-label="${t('Abbrechen')}">${icon('x')}</button>
@@ -1379,7 +1382,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         <label class="field" data-show="day"><span>${t('Tag')}</span><input type="date" name="date_day" value="${d.date_precision === 'day' ? esc(d.date) : ''}"></label>
         <label class="field" data-show="month"><span>${t('Monat')}</span><input type="month" name="date_month" value="${d.date ? esc(d.date.slice(0, 7)) : ''}"></label>
         <label class="field" data-show="none"><span>${t('Jahr')}</span><input name="year" type="number" min="1900" max="2200" inputmode="numeric" value="${d.year ?? ''}" placeholder="${new Date().getFullYear()}"></label>
-        <label class="field" data-show="none"><span>${t('Skisaison (optional)')}</span><select name="season"><option value="">–</option>${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label class="field" data-show="none"${isSouth() ? ' hidden data-south' : ''}><span>${t('Skisaison (optional)')}</span><select name="season"><option value="">–</option>${allSeasons.map((s) => `<option ${s === d.season ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="field" data-daycount><span>${t('Anzahl Tage')}</span><input name="day_count" type="number" min="1" max="60" value="${d.day_count || 1}"><span class="hint">${t('für Sammel-Einträge wie „3 Days“')}</span></label>
 
         <div class="full hint" id="join-hint" hidden></div>
@@ -1515,7 +1518,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
 
   const sync = () => {
     const mode = form.dateMode.value;
-    el.querySelectorAll('[data-show]').forEach((x) => { x.hidden = x.dataset.show !== mode; });
+    el.querySelectorAll('[data-show]').forEach((x) => { x.hidden = x.dataset.show !== mode || x.hasAttribute('data-south'); });
     el.querySelector('[data-daycount]').hidden = !(mode !== 'day' || (d.day_count || 1) > 1);
     actsEl.querySelectorAll('.act-card').forEach(syncCard);
   };
@@ -1714,9 +1717,9 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
       applyPinToSameLocation: [...actsEl.querySelectorAll('[data-apply]')].some((x) => x.checked && !x.closest('[hidden]')),
     };
     if (mode === 'none') {
-      body.season = form.season.value || null;
+      body.season = (!isSouth() && form.season.value) || null;
       body.year = form.year.value ? Number(form.year.value) : null;
-      if (!body.season && !body.year) { fail(t('Ohne Datum brauch ich ein Jahr oder eine Skisaison.')); return; }
+      if (!body.season && !body.year) { fail(isSouth() ? t('Ohne Datum brauch ich ein Jahr.') : t('Ohne Datum brauch ich ein Jahr oder eine Skisaison.')); return; }
     }
     if (mode === 'day' && !body.date) { fail(t('Bitte wähl ein Datum.')); return; }
     if (mode === 'month' && !body.date) { fail(t('Bitte wähl einen Monat.')); return; }
@@ -2896,7 +2899,7 @@ function dayBulkDialog(acts, done) {
 function tourbookCsv(rows) {
   const sep = LANG === 'de' ? ';' : ',';
   const cols = [
-    [t('Datum'), ({ d }) => d.date], [t('Saison'), ({ d }) => d.season], [t('Art'), ({ a }) => typeLabel(a.sport, a.type)],
+    [t('Datum'), ({ d }) => d.date], [t('Saison'), ({ d }) => seasonOfDay(d)], [t('Art'), ({ a }) => typeLabel(a.sport, a.type)],
     [t('Ort'), ({ a }) => a.location],
     ...TOUR_FIELDS.map((k) => [L10N(skiField(k).label), ({ a }) => detailText(a, skiField(k))]),
     [t('Höhenmeter'), ({ a }) => tourVert(a) || ''], [t('Dauer'), ({ a }) => fmtHm(a.duration_s)],
@@ -3395,6 +3398,8 @@ function viewSettings(main) {
         <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>
         <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Skisaison“ zeigen')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="south" ${App.user.south ? 'checked' : ''}>${t('Südhalbkugel')}</label>
+        <p class="muted small" style="margin:6px 0 0">${t('Eine Skisaison ist dann ein Kalenderjahr (z. B. „Saison 2026“, Winter Mai–November) statt August bis Juli („2025/26“).')}</p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>Sprache / Language</h2><div class="card-sub">${t('Gilt für diesen Browser')}</div></div></div>
@@ -3436,6 +3441,15 @@ function viewSettings(main) {
       document.getElementById('nav').innerHTML = navLinks();
       document.querySelector('[data-nav="settings"]').classList.add('active');
       toast(on ? t('Tab „Skisaison“ ist da') : t('Tab „Skisaison“ ausgeblendet'));
+    } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
+  });
+  main.querySelector('#south').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    try {
+      ({ user: App.user } = await Api.put('/api/auth/prefs', { south: on }));
+      App.periods.season = null; // a season of the other kind would not exist
+      localStorage.removeItem(`${PERIOD_KEY}season`);
+      toast(on ? t('Skisaisons laufen jetzt von Jänner bis Dezember') : t('Skisaisons laufen jetzt von August bis Juli'));
     } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
   });
   main.querySelectorAll('#lang-seg [data-lang]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); }));
@@ -3588,7 +3602,7 @@ function exportCsv() {
   const detailCols = [];
   for (const s of SPORTS) for (const f of s.fields) if (!detailCols.some((c) => c.key === f.key)) detailCols.push(f);
   const cols = [
-    [t('Datum'), (d) => d.date], [t('Jahr'), (d) => d.year], [t('Saison'), (d) => d.season],
+    [t('Datum'), (d) => d.date], [t('Jahr'), (d) => d.year], [t('Saison'), (d) => seasonOfDay(d)],
     [t('Sportart'), (d, a) => sportLabel(a.sport)], [t('Art'), (d, a) => typeLabel(a.sport, a.type)],
     [t('Ort'), (d, a) => a.location], [t('Bedingungen'), (d, a) => a.conditions], [t('Wetter'), (d, a) => a.weather], [t('Crew'), (d, a) => a.squad],
     [t('Ausrüstung'), (d, a) => gearNames(a)],

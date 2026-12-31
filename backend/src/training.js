@@ -210,14 +210,14 @@ function fitnessAge(vo2, sex) {
 /** Monday of the ISO week a day number lies in. */
 const weekStart = (n) => n - ((new Date(n * DAY).getUTCDay() + 6) % 7);
 
-function periodRange(goal, todayN) {
+function periodRange(goal, todayN, south = false) {
   const d = new Date(todayN * DAY);
   const y = d.getUTCFullYear(); const m = d.getUTCMonth();
   switch (goal.period) {
     case 'week': { const s = weekStart(todayN); return [s, s + 6]; }
     case 'month': return [Math.floor(Date.UTC(y, m, 1) / DAY), Math.floor(Date.UTC(y, m + 1, 0) / DAY)];
     case 'year': return [Math.floor(Date.UTC(y, 0, 1) / DAY), Math.floor(Date.UTC(y, 11, 31) / DAY)];
-    case 'season': { const sy = m >= 7 ? y : y - 1; return [Math.floor(Date.UTC(sy, 7, 1) / DAY), Math.floor(Date.UTC(sy + 1, 6, 31) / DAY)]; }
+    case 'season': { if (south) return [Math.floor(Date.UTC(y, 0, 1) / DAY), Math.floor(Date.UTC(y, 11, 31) / DAY)]; const sy = m >= 7 ? y : y - 1; return [Math.floor(Date.UTC(sy, 7, 1) / DAY), Math.floor(Date.UTC(sy + 1, 6, 31) / DAY)]; }
     default: return [dayNo(goal.start_date), dayNo(goal.end_date)];
   }
 }
@@ -232,7 +232,7 @@ function previousRange(goal, [s]) {
  * days: listDays() rows; streams: Map trackId -> points (tracks with HR);
  * profile: training_profile row or null; goals: rows; today: 'YYYY-MM-DD'.
  */
-function analyse({ days, streams = new Map(), profile = null, goals = [], today }) {
+function analyse({ days, streams = new Map(), profile = null, goals = [], today, south = false }) {
   const todayN = dayNo(today);
   const allTracks = days.flatMap((d) => d.activities.flatMap((a) => a.tracks || []));
   const observed = allTracks.map((t) => t.max_hr).filter((v) => v >= 120 && v <= 230);
@@ -388,7 +388,7 @@ function analyse({ days, streams = new Map(), profile = null, goals = [], today 
 
   // goals
   const goalRows = goals.map((g) => {
-    const [s, e] = periodRange(g, todayN);
+    const [s, e] = periodRange(g, todayN, south);
     const value = (from, to) => {
       const rs = acts.filter((r) => r.date && dayNo(r.date) >= from && dayNo(r.date) <= to
         && (!g.sport || r.sport === g.sport) && (!g.type || r.type === g.type));

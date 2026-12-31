@@ -177,16 +177,28 @@ function fmtDayDate(day, { long = true, weekday = true } = {}) {
   });
 }
 
+/* Ski seasons: Aug 1 – Jul 31, written "2025/26" – or, in southern mode
+   (Mehr → Ansicht, user.south), the calendar year, written "2026". The
+   server stores days.season the northern way; in southern mode the browser
+   derives the season from the date (seasonOfDay). */
+const isSouth = () => typeof App !== 'undefined' && !!App.user?.south;
 function seasonOf(dateStr) {
   const m = /^(\d{4})-(\d{2})/.exec(dateStr || '');
   if (!m) return null;
   const y = Number(m[1]);
+  if (isSouth()) return String(y);
   return seasonLabel(Number(m[2]) >= 8 ? y : y - 1);
 }
-const seasonLabel = (y) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
+const seasonLabel = (y) => (isSouth() ? String(y) : `${y}/${String((y + 1) % 100).padStart(2, '0')}`);
 const seasonStart = (label) => Number(label.slice(0, 4));
 const currentSeason = () => seasonOf(ymd(new Date()));
-const shortSeason = (label) => `${label.slice(2, 4)}/${label.slice(5)}`;
+const shortSeason = (label) => (/^\d{4}$/.test(label) ? `’${label.slice(2)}` : `${label.slice(2, 4)}/${label.slice(5)}`);
+/** The season a day belongs to, as the app shows it (null: none known). */
+function seasonOfDay(d) {
+  if (!isSouth()) return d.season || null;
+  if (d.date) return d.date.slice(0, 4);
+  return d.year != null ? String(d.year) : null;
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -407,15 +419,20 @@ function priceEuro(text) {
 }
 
 /* ---------------- periods: calendar years, or ski seasons for skiing ---------------- */
-/** 'year' for everything; 'season' (Aug 1 – Jul 31) when one sport with seasons is picked. */
+/** 'year' for everything; 'season' (Aug 1 – Jul 31, or the calendar year in southern mode) when one sport with seasons is picked. */
 const periodKind = (sport) => (sport !== 'all' && sportDef(sport).seasons ? 'season' : 'year');
-const periodOf = (d, kind) => (kind === 'season' ? d.season || null : d.year != null ? String(d.year) : null);
+const periodOf = (d, kind) => (kind === 'season' ? seasonOfDay(d) : d.year != null ? String(d.year) : null);
 const currentPeriod = (kind) => (kind === 'season' ? currentSeason() : String(new Date().getFullYear()));
 const periodLabel = (p, kind) => (kind === 'season' ? t('Saison {season}', { season: p }) : p);
 const shortPeriod = (p, kind) => (kind === 'season' ? shortSeason(p) : `’${p.slice(2)}`);
 const prevPeriod = (p, kind) => (kind === 'season' ? seasonLabel(seasonStart(p) - 1) : String(Number(p) - 1));
 /** First day of a period, and the window its progress chart and calendar show. */
 function periodWindow(p, kind) {
+  if (kind === 'season' && isSouth()) {
+    // southern winter: May to November
+    const y = seasonStart(p);
+    return { start: new Date(y, 0, 1), from: new Date(y, 4, 1), days: 214, calFrom: new Date(y, 4, 1), calTo: new Date(y, 10, 30) };
+  }
   if (kind === 'season') {
     const y = seasonStart(p);
     return { start: new Date(y, 7, 1), from: new Date(y, 9, 1), days: 257, calFrom: new Date(y, 9, 1), calTo: new Date(y + 1, 4, 31) };
@@ -532,12 +549,14 @@ function computeStats(days, cats) {
 }
 
 /**
- * Days per month and category: a season Oct..Jun, a calendar year Jan..Dec
+ * Days per month and category: a season Oct..Jun (southern: Jan..Dec, empty edges trimmed to Jun..Oct), a calendar year Jan..Dec
  * (month-only entries count in their month). Empty months at the edges of a
  * season are trimmed (Nov..Apr stay).
  */
 function monthBuckets(days, kind, cats) {
-  const order = kind === 'season' ? [10, 11, 12, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const south = kind === 'season' && isSouth();
+  const order = kind !== 'season' ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : south ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [10, 11, 12, 1, 2, 3, 4, 5, 6];
+  const [keepFirst, keepLast] = south ? [6, 10] : [11, 4]; // never trimmed
   const rows = order.map((m) => ({ month: m, label: MONTHS_SHORT[m - 1], byCat: Object.fromEntries(cats.map((c) => [c.key, 0])), total: 0 }));
   for (const d of days) {
     if (!d.date) continue;
@@ -545,8 +564,8 @@ function monthBuckets(days, kind, cats) {
     if (r) { r.byCat[d.cat] = (r.byCat[d.cat] || 0) + (d.day_count || 1); r.total += d.day_count || 1; }
   }
   if (kind === 'season') {
-    while (rows.length > 6 && rows[0].total === 0 && rows[0].month !== 11) rows.shift();
-    while (rows.length > 6 && rows[rows.length - 1].total === 0 && rows[rows.length - 1].month !== 4) rows.pop();
+    while (rows.length > 6 && rows[0].total === 0 && rows[0].month !== keepFirst) rows.shift();
+    while (rows.length > 6 && rows[rows.length - 1].total === 0 && rows[rows.length - 1].month !== keepLast) rows.pop();
   }
   return rows;
 }

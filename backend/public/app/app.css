@@ -957,3 +957,21 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
 .gear-link svg { color: var(--c); }
 .bulk-editor .gear-mode { margin-bottom: 6px; }
 @media (pointer: coarse) { .gearchip { padding: 8px 14px 8px 11px; } .gear-def { padding: 6px 12px 6px 8px; } }
+
+/* Season passes (passes.js): the card in the ski view and its drawer */
+.pass-cards { display: grid; gap: 16px; margin-bottom: 16px; }
+.pass-cards:empty { display: none; }
+.pass-card .pass-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.record.static { cursor: default; }
+.pass-tiles .record .where { white-space: normal; }
+.record.static:hover { background: var(--surface-2); }
+.table-scroll { overflow-x: auto; }
+table.data.pass-hist th:nth-child(2), table.data.pass-hist td:nth-child(2) { text-align: left; }
+table.data tr.total td { font-weight: 650; border-bottom: none; border-top: 1px solid var(--border); }
+table.data tr.clickable { cursor: pointer; }
+table.data tr.clickable:hover td { background: var(--surface-2); }
+.pass-members { display: grid; gap: 6px; }
+.pass-member { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.pass-members.family .pass-member { grid-template-columns: minmax(0, 1fr) auto; }
+.pass-members.family [name=m_price] { display: none; }
+@media (max-width: 600px) { .pass-card .pass-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

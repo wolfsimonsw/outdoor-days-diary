@@ -13,14 +13,14 @@ function createSession(userId) {
 }
 
 /** What the browser gets to know about an account (users row -> JSON). */
-const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTab: u.ski_tab !== 0 });
+const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTab: u.ski_tab !== 0, south: u.south === 1 });
 
 function requireAuth(req, res, next) {
   const m = /^Bearer ([0-9a-f]{64})$/.exec(req.get('authorization') || '');
   if (!m) return res.status(401).json({ error: 'Not logged in' });
   const row = db
     .prepare(
-      `SELECT u.id, u.username, u.role, u.ski_tab, s.expires_at FROM sessions s
+      `SELECT u.id, u.username, u.role, u.ski_tab, u.south, s.expires_at FROM sessions s
        JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
     )
     .get(m[1]);

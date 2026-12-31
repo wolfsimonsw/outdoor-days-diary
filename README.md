@@ -77,6 +77,16 @@
 - **A "Ski season" tab** with a season overview for skiing –
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
+- **Season pass costs** (e.g. Freizeitticket Tirol): enter what your
+  season pass cost each season and the Ski season tab shows what a ski day
+  with it cost you – counted from the days whose lift pass field names it.
+  A **family pass** has one price shared by everyone on it, or each person
+  has their own price; every family member gets their own days and cost
+  per day (they count on days they are in the crew). Optional: a day
+  ticket price to see what the pass saved, or from which day it pays off.
+  "All seasons" lists the cost per day season by season.
+- **Southern hemisphere** (More → View): ski seasons are calendar years
+  ("Season 2026", charts from May to November) instead of August to July.
 - **Tour log** (Tourenbuch): every ski and splitboard tour with summit,
   reached or turned back (and why), aspect of ascent and descent, avalanche
   danger level and problems, and warning signs; summit list, search and

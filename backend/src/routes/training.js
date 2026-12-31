@@ -35,7 +35,7 @@ router.get('/', (req, res) => {
     const row = q.get(id, uid);
     if (row) streams.set(id, JSON.parse(row.points));
   }
-  const out = analyse({ days, streams, profile: getProfile(uid), goals: getGoals(uid), today: todayFor(req) });
+  const out = analyse({ days, streams, profile: getProfile(uid), goals: getGoals(uid), today: todayFor(req), south: req.user.south });
   out.profile.saved = getProfile(uid);
   res.json(out);
 });

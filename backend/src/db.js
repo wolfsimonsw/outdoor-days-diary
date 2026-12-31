@@ -18,6 +18,7 @@ const SCHEMA = `
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user', -- 'admin' | 'user'
     ski_tab INTEGER NOT NULL DEFAULT 1, -- show the "Skisaison" tab
+    south INTEGER NOT NULL DEFAULT 0,   -- southern hemisphere: a ski season is a calendar year
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -158,6 +159,26 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS training_goals_user ON training_goals(user_id);
 
+  -- Season passes (routes/passes.js): what a season pass (FTT, ...) cost,
+  -- per season as the app shows it ('2025/26', or '2026' in southern mode).
+  -- name = the pass as written in the activities' "Liftkarte / Pass" field.
+  -- family = 1: price is one family price, shared evenly by the user and
+  -- members; else price is the user's own and each member has their own.
+  -- members = JSON [{ name, price }]: crew names (matched in the activities'
+  -- crew). day_price = a day ticket, for comparison (optional).
+  CREATE TABLE IF NOT EXISTS season_passes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    season TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT 'FTT',
+    price REAL,
+    family INTEGER NOT NULL DEFAULT 0,
+    members TEXT NOT NULL DEFAULT '[]',
+    day_price REAL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, season, name)
+  );
+
   -- Garmin sync (garmin.js): the user's Personal API key and settings. since
   -- = first date to fetch; synced_until = every activity up to that date has
   -- been looked at (the next run starts a few days before it).
@@ -278,6 +299,8 @@ function migrate() {
   const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   // the "Skisaison" tab (season overview for skiing): shown unless switched off under Mehr
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
+  // southern hemisphere mode (1.1.4): ski seasons are calendar years
+  if (!userCols.includes('south')) db.exec('ALTER TABLE users ADD COLUMN south INTEGER NOT NULL DEFAULT 0');
   const actCols = db.prepare('PRAGMA table_info(activities)').all().map((c) => c.name);
   // hand-entered start and end time of an activity (1.0.14)
   if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');

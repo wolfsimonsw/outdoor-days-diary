@@ -21,7 +21,7 @@ feature list see the [main README](../../README.md).
 ## Using it
 
 - [Days list and bulk edit](Days-list-and-bulk-edit.md): search, filter, edit or delete many at once
-- [Overview and statistics](Overview-and-statistics.md): dashboard, Ski season tab, map
+- [Overview and statistics](Overview-and-statistics.md): dashboard, Ski season tab, season pass costs, map
 - [Tour log](Tour-log.md): ski tours with summit, aspect, avalanche danger
 - [Gear tracker](Gear-tracker.md): skis, shoes, bikes, gliders, lifetime and service
 - [Training](Training.md): load, fitness, form, VO2max, goals
@@ -34,7 +34,7 @@ feature list see the [main README](../../README.md).
 
 - **Bring in data** (*Daten holen*): Import, Garmin Connect (folds out), Duplicates
 - **Logbook** (*Logbuch*): Gear, Tour log, My crew
-- **Settings** (*Einstellungen*): view (Ski season tab on/off), language,
+- **Settings** (*Einstellungen*): view (Ski season tab on/off, southern hemisphere), language,
   account (password), install as an app
 - **Data & info** (*Daten & Info*): CSV and JSON export, About
 

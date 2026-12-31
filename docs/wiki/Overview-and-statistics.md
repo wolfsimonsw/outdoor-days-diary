@@ -27,6 +27,39 @@ cross-country, tour vertical, powder and bluebird days. It links to the
 
 ![The Ski season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)
 
+### Season pass: what a ski day cost
+
+The **Season pass** card (*Saisonkarte*) of the Ski season tab shows what a ski
+day cost you with a season pass such as the Freizeitticket Tirol (FTT). Click
+**+ Season pass** and enter:
+
+- the **season** and the **pass** – written as in the *Lift pass* field
+  (*Liftkarte / Pass*) of your ski days, e.g. `FTT` (the form fills that in
+  for FTT resorts; "Freizeitticket …" counts as FTT too);
+- **your price**, or tick **Family pass** (*Familienkarte*) for one price
+  shared evenly by everyone on it;
+- **family members** – names from your crew – each with their own price
+  unless it's a family pass;
+- optionally a **day ticket** price for comparison.
+
+A day counts for you when one of its ski activities has that pass, and for a
+family member when they are also in that activity's crew. The card then shows
+**€ per ski day**, your price or share, what the pass **saved** compared with day
+tickets (or from which day it **pays off**), and a table per person with days,
+price and € per day, plus the family total. With **All seasons** chosen it lists
+every season's pass with its cost per day. Days on a day ticket keep their own
+price in the *Price* field and show up under *Records*.
+
+![The Season pass card: a family FTT with cost per day for each person](images/season-pass.webp)
+
+### Southern hemisphere
+
+Under *More → View*, **Southern hemisphere** (*Südhalbkugel*) makes a ski season a
+calendar year: "Season 2026", the progress chart and the calendar run from May
+to November, and season goals in Training count January to December. Season
+passes belong to the season as it is shown, so a pass saved for "2025/26" shows
+up again only when you switch back.
+
 ## Map
 
 The **Map** tab shows a pin per place and all GPS tracks of the chosen sport and

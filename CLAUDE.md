@@ -30,7 +30,10 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends)
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
                               default gear; routes/gear.js (GET/POST/PUT/DELETE /api/gear)
-backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26"
+backend/src/routes/passes.js  season passes (FTT …): price per season, family pass/members
+                              (GET/PUT/DELETE /api/passes); days are counted in the browser
+backend/src/season.js         season = Aug 1 – Jul 31, written "2025/26" (stored like that
+                              always; southern mode is derived in the browser)
 backend/src/parsers/xlsx.js   minimal .xlsx reader (zip + XML by hand, no dependency)
 backend/src/parsers/excel-import.js  the Excel ski log workbook -> days (one ski activity each)
 backend/src/parsers/strava.js the Strava account export: activities.csv (English or German
@@ -71,6 +74,8 @@ backend/public/app/gear-kinds.js  kinds of gear (label, icon, sports, usual unit
                               for the browser and the server's validation
 backend/public/app/gear.js    the #/gear page (list, item, add/edit), the form's gear picker,
                               helpers for day view, bulk edit and CSV; loaded before app.js
+backend/public/app/passes.js  season pass card of the ski view (passStats, passCardHtml) and
+                              its drawer (openPassForm); loaded before app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
                               and the template dropdown (require on the server)
 backend/public/vendor/leaflet Leaflet 1.9.4, vendored unmodified (BSD-2, LICENSE.txt)
@@ -176,6 +181,30 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   guessed from the sport), linked to new activities, earlier imports and a
   watch twin (links are only added). Bad input throws the one
   `InputError` (= `GearInputError`, shared by days-store.js and gear.js).
+- `season_passes` (1.1.4, per user: season as the app shows it –
+  '2025/26', or '2026' in southern mode –, name = the pass as written in
+  the ski activities' `details.pass`, default 'FTT', price, family 0/1,
+  members JSON [{ name, price }], day_price for comparison; UNIQUE user +
+  season + name, PUT without id upserts on that). Only prices are stored:
+  `passStats` (passes.js) counts a day for the user when one of its ski
+  activities uses the pass (`usesPass`: same name, any case; FTT also
+  "Freizeitticket …"), for a member when that activity also has the member
+  in its crew (`squadNames`); family = price ÷ (1 + members), else each
+  person's own price; € per day, family total, saved vs day tickets /
+  break-even day. Card in the ski view (`sport === 'ski'`, both the
+  Skisaison tab and the overview's ski chip; "Alle" = one table row per
+  pass); in the JSON export as `passes`.
+- `users.south` (1.1.4, Mehr → Ansicht "Südhalbkugel", `PUT /api/auth/prefs
+  { south }`, sent as `user.south`): ski seasons are calendar years. The
+  server keeps storing `days.season` the northern way; the browser derives
+  the shown season with `seasonOfDay(d)` (lib.js: the date's year, else
+  `year`) – use it (or `periodOf(d, 'season')`) instead of `d.season`
+  wherever a season is shown or grouped. `seasonOf`/`seasonLabel`/
+  `shortSeason` ("’26"), `periodWindow` (May–Nov) and `monthBuckets`
+  (Jan–Dec, trimmed to Jun–Oct) follow `isSouth()`; the day form hides
+  its season select (the year field is the season); training goals per
+  season count Jan–Dec (`periodRange(goal, today, south)`). The Excel
+  template/import stay northern (FTT/Tirol).
 - `training_profile` (one row per user: birth year, sex, max/rest/threshold
   heart rate, weekly load target – all optional, missing ones come from the
   tracks or the age) and `training_goals` (metric, period, target, optional

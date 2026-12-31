@@ -117,7 +117,9 @@ router.get('/export', (req, res) => {
   const tracks = db.prepare('SELECT id, activity_id, day_id, filename, format, summary, points, start_time FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL').all(req.user.id)
     .map((t) => ({ ...t, summary: JSON.parse(t.summary), points: JSON.parse(t.points) }));
   res.set('Content-Disposition', `attachment; filename="outdoor-days-diary-${new Date().toISOString().slice(0, 10)}.json"`);
-  res.json({ exportedAt: new Date().toISOString(), user: req.user.username, days, tracks });
+  const passes = db.prepare('SELECT season, name, price, family, members, day_price FROM season_passes WHERE user_id = ? ORDER BY season')
+    .all(req.user.id).map((p) => ({ ...p, family: p.family === 1, members: JSON.parse(p.members) }));
+  res.json({ exportedAt: new Date().toISOString(), user: req.user.username, days, tracks, passes });
 });
 
 module.exports = router;
