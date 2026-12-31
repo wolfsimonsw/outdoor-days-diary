@@ -1,5 +1,5 @@
 // Builds backend/src/data/lifts.json: the named ski lifts of Austria,
-// Switzerland, Germany, Italy and France, each assigned to every ski area
+// Switzerland, Germany, Italy, France, Japan and Canada, each assigned to every ski area
 // (OpenStreetMap landuse=winter_sports, as in places.json) whose bounding
 // box holds it (+ 300 m), else to the nearest area centre within 5 km.
 // Areas carry their box size, so the big area beats a fun park inside it. The Skiline
@@ -13,11 +13,27 @@
 //   node tools/build-lifts.js --save <dir>  fetch and keep the raw answers there
 //
 // Output: { source, built, resorts: [name …], size: [km² of each box …],
-//           lifts: { "<lift name>": [resort index …] } }
+//           tz: [time zone of each area …], lifts: { "<lift name>": [resort index …] } }
+// (Japanese lifts keep their Japanese names, as Skiline writes them; the
+// areas carry the name places.json has – English where OSM has one.)
 const fs = require('fs');
 const path = require('path');
 
-const COUNTRIES = { AT: 16239, CH: 51701, DE: 51477, IT: 365331, FR: 1403916 };
+const COUNTRIES = { AT: 16239, CH: 51701, DE: 51477, IT: 365331, FR: 1403916, JP: 382313, CA: 1428125 };
+// as in build-places.js
+const nameOf = (tags, cc) => (cc === 'JP' ? tags['name:en'] || tags['name:ja-Latn'] || tags['name:ja_rm'] || tags.name : tags.name);
+/** The time zone of a ski area, for the times of a Skiline day. Canada by longitude
+    (BC west of the Kootenays Pacific, the Rockies Mountain, …; good enough for ski areas). */
+function tzOf(cc, lon) {
+  if (cc === 'JP') return 'Asia/Tokyo';
+  if (cc !== 'CA') return 'Europe/Vienna';
+  if (lon < -117.3) return 'America/Vancouver';
+  if (lon < -110) return 'America/Edmonton';
+  if (lon < -101.5) return 'America/Regina';
+  if (lon < -89) return 'America/Winnipeg';
+  if (lon < -64.5) return 'America/Toronto';
+  return 'America/Halifax';
+}
 const KINDS = 'chair_lift|gondola|cable_car|mixed_lift|drag_lift|t-bar|j-bar|platter';
 const areaQuery = (cc) => `[out:json][timeout:300];area(id:${3600000000 + COUNTRIES[cc]})->.a;nwr["landuse"="winter_sports"]["name"](area.a);out bb tags qt;`;
 const query = (cc) => `[out:json][timeout:300];area(id:${3600000000 + COUNTRIES[cc]})->.a;way["aerialway"~"^(${KINDS})$"]["name"](area.a);out tags center qt;`;
@@ -66,13 +82,13 @@ async function main() {
   for (const cc of Object.keys(COUNTRIES)) {
     const json = await fetchCountry(cc, 'areas');
     for (const el of json.elements || []) {
-      const name = String(el.tags?.name || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+      const name = String(nameOf(el.tags || {}, cc) || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
       if (!known.has(name)) continue;
       const b = el.bounds || (el.lat != null ? { minlat: el.lat, maxlat: el.lat, minlon: el.lon, maxlon: el.lon } : null);
       if (!b) continue;
       const c = { lat: (b.minlat + b.maxlat) / 2, lon: (b.minlon + b.maxlon) / 2 };
       const size = km({ lat: b.minlat, lon: b.minlon }, { lat: b.maxlat, lon: b.minlon }) * km({ lat: b.minlat, lon: b.minlon }, { lat: b.minlat, lon: b.maxlon });
-      resorts.push({ name, lat: c.lat, lon: c.lon, b, size });
+      resorts.push({ name, lat: c.lat, lon: c.lon, b, size, tz: tzOf(cc, c.lon) });
     }
     console.log(`${cc}: ${(json.elements || []).length} areas`);
     if (!arg('--from')) await sleep(5000);
@@ -126,7 +142,7 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify({
     source: '© OpenStreetMap contributors, ODbL 1.0', built: new Date().toISOString().slice(0, 10),
-    resorts: order.map((i) => resorts[i].name), size: order.map((i) => Math.round(resorts[i].size * 10) / 10), lifts,
+    resorts: order.map((i) => resorts[i].name), size: order.map((i) => Math.round(resorts[i].size * 10) / 10), tz: order.map((i) => resorts[i].tz), lifts,
   }));
   console.log(`${placed} of ${total} named lifts in ${order.length} ski areas, ${Object.keys(lifts).length} names -> ${path.relative(ROOT, OUT)} (${Math.round(fs.statSync(OUT).size / 1024)} KB)`);
 }

@@ -81,21 +81,21 @@ your seasons at once:
    `items.json` from it works too).
 
 The export has lift names, lift km and the first and last lift (as start
-and end time; local time, Japanese lift names count as Japan time) – but
-no ski area.
+and end time, in the local time of the ski area found) – but no ski area.
 
 **The ski area is found automatically** and shown in a **Place / ski
 area** field for each day, with a note on how it was found:
 
-- The lift names are looked up in a list of ~8,000 lifts of
-  Austria, Switzerland, Germany, Italy and France (OpenStreetMap): the
+- The lift names are looked up in a list of ~9,600 lifts of Austria,
+  Switzerland, Germany, Italy, France, Japan and Canada (OpenStreetMap;
+  Japanese lifts by their Japanese names, as Skiline writes them): the
   area most of the day's lifts belong to is the place – *recognised by 9
   of 10 lifts*. Days on one ticket get one name. Umbrella groups (Ski
   amadé, Dolomiti Superski) are never used: you get the area itself.
-- **No good match** – lifts outside those countries (Japan, North
-  America …) or a day spread over several areas like the Sella Ronda – the
-  field says **"Not sure – pick
-  one or type it"**: tap one of the areas the lifts were found in, or type
+- **No good match** – lifts outside those countries (USA, Scandinavia
+  …), lifts OpenStreetMap has no name for, or a day spread over several
+  areas like the Sella Ronda – the field says **"Not sure – pick one or
+  type it"**: tap one of the areas the lifts were found in, or type
   (the ski areas are suggested while you type). What you type for one day
   is taken over by the other days of that trip.
 

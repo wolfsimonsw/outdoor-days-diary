@@ -58,25 +58,33 @@ function itemEntries(items) {
     const names = (d.lifts || []).map((l) => String(l?.name || '').trim()).filter((n) => n && n !== '-');
     const counts = new Map();
     for (const n of names) counts.set(n, (counts.get(n) || 0) + 1);
+    // first guess by the script; plan() switches to the recognised area's zone
     const tz = names.some((n) => CJK.test(n)) ? 'Asia/Tokyo' : 'Europe/Vienna';
-    const s = localOf(it['item_item.start_time'], tz);
-    const e = localOf(it['item_item.end_time'], tz);
-    const sameDay = s && e && s.date === date && e.date === date && e.ms > s.ms;
     out.push({
       date,
       rides: num(d.liftRides) || null,
       piste_m: num(d.slopeDistance) || null,
       lift_m: num(d.liftDistance) || null,
       vertical_m: num(d.altimeters) || null,
-      duration_s: s && e && e.ms > s.ms ? Math.round((e.ms - s.ms) / 1000) : null,
-      from: sameDay ? s.hm : null,
-      to: sameDay ? e.hm : null,
       lifts: [...counts].sort((a, b) => b[1] - a[1]).map(([n]) => n),
       card: (it['item_item.external_ids'] || [])[0]?.number || null,
-      tz,
+      ...timesIn({ date, start_utc: it['item_item.start_time'], end_utc: it['item_item.end_time'] }, tz),
     });
   }
   return out;
+}
+
+/** Duration, first and last lift as local times in a time zone (none when the local date is not Skiline's). */
+function timesIn(entry, tz) {
+  const s = localOf(entry.start_utc, tz);
+  const e = localOf(entry.end_utc, tz);
+  const sameDay = s && e && s.date === entry.date && e.date === entry.date && e.ms > s.ms;
+  return {
+    start_utc: entry.start_utc, end_utc: entry.end_utc, tz,
+    duration_s: s && e && e.ms > s.ms ? Math.round((e.ms - s.ms) / 1000) : null,
+    from: sameDay ? s.hm : null,
+    to: sameDay ? e.hm : null,
+  };
 }
 
 /** An upload → { kind: 'export', entries, movies }: the export ZIP or its items.json. */
@@ -210,16 +218,24 @@ function suggestPlaces(days) {
     const own = match.byLifts(d.lifts);
     const tripFits = trip.match && (!own.match || own.match.name === trip.match.name || trip.candidates.includes(own.match.name));
     const m = tripFits ? trip.match : own.match;
-    if (m) return { suggest: { name: m.name, sure: true, how: 'lifts', lifts: m.lifts, of: m.of }, candidates: [] };
+    if (m) return { suggest: { name: m.name, sure: true, how: 'lifts', lifts: m.lifts, of: m.of, tz: m.tz }, candidates: [] };
     return { suggest: null, candidates: own.candidates.length ? own.candidates : trip.candidates };
   });
 }
 
-/** The days with their plan and place suggestion, grouped in trips; choices as for skilineDays. */
+/**
+ * The days with their plan and place suggestion, grouped in trips; choices
+ * as for skilineDays. A recognised area's time zone (Canada, Japan …)
+ * replaces the first guess of the times.
+ */
 function plan(userId, source, choices = {}) {
-  const trips = tripsOf(skilineDays(source.entries, choices));
-  return trips.map((tr) => {
-    const sug = suggestPlaces(tr.days);
+  let trips = tripsOf(skilineDays(source.entries, choices));
+  const sugs = trips.map((tr) => suggestPlaces(tr.days));
+  const zone = new Map();
+  trips.forEach((tr, t) => tr.days.forEach((d, i) => { const z = sugs[t][i].suggest?.tz; if (z && z !== d.tz) zone.set(d.date, z); }));
+  if (zone.size) trips = tripsOf(skilineDays(source.entries.map((e) => (zone.has(e.date) ? { ...e, ...timesIn(e, zone.get(e.date)) } : e)), choices));
+  return trips.map((tr, t) => {
+    const sug = sugs[t];
     const days = tr.days.map((d, i) => {
       const withPlace = { ...d, ...sug[i], place: sug[i].suggest?.name || null };
       return { ...withPlace, ...planDay(userId, withPlace) };

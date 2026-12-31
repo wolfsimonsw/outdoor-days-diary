@@ -118,3 +118,16 @@ test('the ski area is suggested from the lifts, one name per trip', () => {
   assert.deepStrictEqual(store.listDays(user).map((d) => d.activities[0].location), ['Sölden', 'Sölden']);
 
 });
+
+test('a day in Canada gets its times in the area\'s time zone, not the first guess', () => {
+  const user = db.prepare("INSERT INTO users (username, password_hash) VALUES ('w', 'x')").run().lastInsertRowid;
+  const lifts = ['Peak Express', 'Creekside Gondola', 'Big Red Express'].map((name) => ({ time: '00:30', name }));
+  // 09:05–15:40 in Vancouver (PST = UTC−8)
+  const src = { kind: 'export', entries: skiline.itemEntries([item('2024-02-10', '2024-02-10T17:05:00', '2024-02-10T23:40:00', { liftRides: 20, lifts })]), movies: 0 };
+  assert.deepStrictEqual([src.entries[0].from, src.entries[0].to], [null, null]); // Vienna: already the next day
+  const d = skiline.preview(user, src).trips[0].days[0];
+  assert.deepStrictEqual([d.suggest.name, d.from, d.to, d.duration_s], ['Whistler Blackcomb', '09:05', '15:40', (6 * 60 + 35) * 60]);
+  skiline.importSkiline(user, src);
+  const a = store.listDays(user)[0].activities[0];
+  assert.deepStrictEqual([a.location, a.time_from, a.time_to], ['Whistler Blackcomb', '09:05', '15:40']);
+});

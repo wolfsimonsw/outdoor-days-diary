@@ -1,6 +1,8 @@
 // Builds backend/public/app/data/places.json: the ski areas of Austria,
-// Switzerland, Germany, Italy and France, and the named peaks of the Alps in
-// those countries, for the autocomplete of "Ort" and "Gipfel / Ziel".
+// Switzerland, Germany, Italy, France, Japan and Canada, and the named peaks
+// of the Alps (AT/CH/DE/IT/FR only), for the autocomplete of "Ort" and
+// "Gipfel / Ziel". Japanese areas carry their English name where OSM has
+// one (name:en), else the Japanese.
 // Source: OpenStreetMap via the Overpass API – © OpenStreetMap contributors,
 // ODbL 1.0 (see backend/public/app/data/README.md). Run once a year or so:
 //
@@ -8,9 +10,11 @@
 //   node tools/build-places.js --from <dir>  use <dir>/<cc>-peaks.json and
 //                                            <dir>/<cc>-resorts.json there
 //   node tools/build-places.js --save <dir>  fetch and keep the raw answers there
+//   node tools/build-places.js --add JP,CA   fetch only these countries and keep
+//                                            the rest of the current places.json
 //
 // Output: { source, built, resorts: [[name, lat, lon, cc]], peaks: [[name, ele, lat, lon, cc]] }
-// (coordinates rounded to 4 decimals ≈ 10 m; cc = AT|CH|DE|IT|FR, e.g. CH/IT
+// (coordinates rounded to 4 decimals ≈ 10 m; cc = AT|CH|DE|IT|FR|JP|CA, e.g. CH/IT
 // for a peak on a border). Peaks
 // without a usable elevation are left out; names are cleaned of zero-width
 // characters.
@@ -24,7 +28,13 @@ const COUNTRIES = {
   DE: 51477, //   Germany
   IT: 365331, //  Italy
   FR: 1403916, // metropolitan France (with Corsica, without overseas)
+  JP: 382313, //  Japan (ski areas only)
+  CA: 1428125, // Canada (ski areas only)
 };
+// countries whose peaks are taken (inside the Alps)
+const PEAK_COUNTRIES = new Set(['AT', 'CH', 'DE', 'IT', 'FR']);
+// the name to show: English where the local one is in another script
+const nameOf = (tags, cc) => (cc === 'JP' ? tags['name:en'] || tags['name:ja-Latn'] || tags['name:ja_rm'] || tags.name : tags.name);
 // Peaks only inside the Alps: OpenStreetMap's region relation "Alps" (2698607).
 // Ski areas are taken from the whole country (Feldberg, Pyrenees, Apennines …).
 const ALPS = 2698607;
@@ -71,15 +81,24 @@ function ele(tags) {
 (async () => {
   const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
   const opts = { from: arg('--from'), save: arg('--save') };
+  const add = arg('--add') ? arg('--add').split(',').map((c) => c.trim().toUpperCase()) : null;
+  if (add && add.some((c) => !COUNTRIES[c])) throw new Error(`--add: unknown country in ${add}`);
   if (opts.save) fs.mkdirSync(opts.save, { recursive: true });
   const peaks = [];
   const resorts = [];
   const seenResort = new Set(); // name|cc
   const resortByOsm = new Map(); // node/way/relation id -> its row
   const seenPeak = new Map(); // name|lat|lon -> its row
-  for (const cc of Object.keys(COUNTRIES)) {
-    const peaksRaw = await load(cc, 'peaks', opts);
-    if (!opts.from) await sleep(5000);
+  const file = path.join(__dirname, '..', 'backend', 'public', 'app', 'data', 'places.json');
+  if (add) {
+    // keep everything of the other countries as it is
+    const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const row of old.resorts) if (!row[3].split('/').some((c) => add.includes(c))) { resorts.push(row); seenResort.add(`${row[0].toLowerCase()}|${row[3]}`); }
+    for (const row of old.peaks) if (!row[4].split('/').some((c) => add.includes(c))) { peaks.push(row); seenPeak.set(`${row[0]}|${row[2]}|${row[3]}`, row); }
+  }
+  for (const cc of add || Object.keys(COUNTRIES)) {
+    const peaksRaw = PEAK_COUNTRIES.has(cc) ? await load(cc, 'peaks', opts) : { elements: [] };
+    if (!opts.from && PEAK_COUNTRIES.has(cc)) await sleep(5000);
     const resortsRaw = await load(cc, 'resorts', opts);
     if (!opts.from) await sleep(5000);
     let p = 0;
@@ -98,7 +117,7 @@ function ele(tags) {
       p++;
     }
     for (const e of resortsRaw.elements) {
-      const n = clean(e.tags.name);
+      const n = clean(nameOf(e.tags, cc) || '');
       if (!n) continue;
       // an area across a border comes back for both countries: keep it once, as AT/DE
       const row = resortByOsm.get(`${e.type}/${e.id}`);
@@ -118,7 +137,6 @@ function ele(tags) {
   peaks.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
   resorts.sort((a, b) => a[0].localeCompare(b[0], 'de') || a[3].localeCompare(b[3]));
   const out = { source: '© OpenStreetMap contributors, ODbL 1.0', built: new Date().toISOString().slice(0, 10), resorts, peaks };
-  const file = path.join(__dirname, '..', 'backend', 'public', 'app', 'data', 'places.json');
   fs.writeFileSync(file, JSON.stringify(out));
   console.log(`${resorts.length} ski areas, ${peaks.length} peaks -> ${path.relative(process.cwd(), file)} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
 })().catch((e) => { console.error(e.message); process.exit(1); });

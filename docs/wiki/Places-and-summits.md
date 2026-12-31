@@ -5,7 +5,9 @@
 The place and summit fields suggest, as you type:
 - your own places first;
 - the Freizeitticket Tirol resorts;
-- about 1,250 ski areas of Austria, Switzerland, Germany, Italy and France;
+- about 2,000 ski areas of Austria, Switzerland, Germany, Italy, France,
+  Japan and Canada (Japanese ones by their English name where there is
+  one);
 - about 42,600 named peaks of the Alps, with height and country.
 
 Accents and case don't matter. The place field suggests only what the

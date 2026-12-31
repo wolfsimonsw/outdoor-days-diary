@@ -373,7 +373,15 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   votes for the areas whose OSM bounding box holds it (`src/data/
   lifts.json`, `tools/build-lifts.js`, ODbL); areas > 1000 km² (Ski amadé,
   Dolomiti Superski) never win; most votes, tie → smaller area; a match
-  needs ≥ 2 lifts and ≥ 60 % of those found. The preview has a place
+  needs ≥ 2 lifts and ≥ 60 % of those found. Any script (`norm`: NFKC,
+  marks dropped – also Japanese voicing marks, both sides alike; CJK
+  characters count double for the length thresholds; Japanese suffixes
+  リフト / フード付 / A線 stripped, "(English)" in OSM names ignored). Lifts
+  of AT/CH/DE/IT/FR/JP/CA; each area has a time zone (lifts.json `tz`,
+  `tzOf` in build-lifts.js: JP Tokyo, CA by longitude, else Vienna) and
+  `plan()` re-times a day (`timesIn` from `start_utc`/`end_utc`) when its
+  recognised area's zone differs from the first guess (CJK → Tokyo, else
+  Vienna). The preview has a place
   field per day without a place (`data-ac` resort suggestions, candidate
   chips); typing spreads to the trip's untouched days; `opts.places` =
   { date: place } ('' = none, missing date = suggestion); choices remembered
@@ -560,7 +568,8 @@ once a season.
 - Place/summit suggestions: inputs with `data-ac="location|summit"` (one
   delegated focusin handler, one fixed `.ac-box`; `acMatches` ranks own
   entries, FTT, ski areas, peaks). Data: `public/app/data/places.json`
-  (ski areas of AT, CH, DE, IT, FR; peaks only inside OSM's "Alps"
+  (ski areas of AT, CH, DE, IT, FR, JP, CA – JP by `name:en` where set,
+  added with `build-places.js --add JP,CA`; peaks only inside OSM's "Alps"
   region; entries carry the country code, shown in the box). The day form
   sets `data-ac-only` on the place field from its activities: the union of
   their types' `places` in sports.js ('resort' → FTT + ski areas, 'peak'

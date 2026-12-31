@@ -1161,7 +1161,7 @@ function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
 /*
  * Inputs with data-ac="location" | "summit" get a short list of suggestions
  * while typing (no long dropdown): your own entries first, then (location)
- * FTT resorts, then the ski areas (AT, CH, DE, IT, FR) and the peaks of the
+ * FTT resorts, then the ski areas (AT, CH, DE, IT, FR, JP, CA) and the peaks of the
  * Alps from data/places.json (OpenStreetMap, ODbL – tools/build-places.js), loaded
  * on first use. Matching ignores case, accents and punctuation ("kuhtai",
  * "st anton"); every typed word must occur, word starts rank first.

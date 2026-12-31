@@ -110,8 +110,8 @@
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the
-  FTT resorts, ~1,250 ski areas of Austria, Switzerland, Germany, Italy and
-  France and ~42,600 named peaks of the Alps (from OpenStreetMap, with
+  FTT resorts, ~2,000 ski areas of Austria, Switzerland, Germany, Italy,
+  France, Japan and Canada and ~42,600 named peaks of the Alps (from OpenStreetMap, with
   heights and the country) – a short list under the field, not a long
   dropdown; accents and case don't matter. The place field suggests only
   what the day's activities benefit from: ski areas for resort skiing,
@@ -177,7 +177,8 @@
   first/last lift. Days you already have are only completed, never
   overwritten; a date that Skiline has several times is a choice in the
   preview – run it again every season. The ski area is recognised from the
-  lift names (~8,000 lifts from OpenStreetMap); where that isn't certain,
+  lift names (~9,600 lifts of the Alpine countries, Japan and Canada, from
+  OpenStreetMap; times in the area's time zone); where that isn't certain,
   the preview asks and offers the areas found.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
@@ -327,7 +328,7 @@ Notes for working on the code are in [CLAUDE.md](CLAUDE.md).
 
 ## Credits
 
-- **Ski areas of Austria, Switzerland, Germany, Italy and France, peaks of the Alps**
+- **Ski areas of Austria, Switzerland, Germany, Italy, France, Japan and Canada, peaks of the Alps**
   (suggestions while typing, automatic
   map pin): data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   available under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

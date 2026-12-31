@@ -5,7 +5,8 @@
 //     found votes for its areas; umbrella groups are left out; the area with
 //     the most votes wins (tie: the smaller one) with ≥ 2 lifts and ≥ 60 % of
 //     those found – else no match, the import asks and offers the
-//     candidates. Lifts outside AT/CH/DE/IT/FR (Japan …) are not in the list.
+//     candidates. Lifts of AT/CH/DE/IT/FR/JP/CA; any script (Japanese names
+//     as Skiline writes them); each area has its time zone (match.tz).
 // Names go through resortName (FTT short names, so statistics don't split
 // a resort).
 const fs = require('fs');
@@ -14,7 +15,12 @@ const { resortName } = require('./place-guess');
 
 const LIFTS_FILE = path.join(__dirname, 'data', 'lifts.json');
 
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
+// Any script: full-width digits/letters folded (NFKC), accents and the
+// Japanese voicing marks dropped (both sides alike), punctuation = space.
+const norm = (s) => String(s || '').normalize('NFKC').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+// Length for the thresholds: a CJK character says as much as two letters.
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+const len = (k) => [...k].reduce((n, c) => n + (CJK.test(c) ? 2 : 1), 0);
 
 // Words that only say what kind of lift it is ("Giggijoch-Sesselbahn" =
 // "Giggijoch"); left out on both sides, also as the end of a word
@@ -23,29 +29,34 @@ const KIND_WORDS = new Set(['bahn', 'bahnen', 'lift', 'lifte', 'sessellift', 'se
   'gondelbahn', 'kabinenbahn', 'seilbahn', 'umlaufbahn', 'standseilbahn', 'pendelbahn', 'express', 'kombibahn', 'chair', 'chairlift',
   'gondola', 'telesiege', 'telecabine', 'teleski', 'telepherique', 'seggiovia', 'cabinovia', 'funivia', 'sciovia', 'skilift', 'tellerlift',
   'bugellift', 'ankerlift', 'i', 'ii', 'iii', 'iv', '1', '2', '3', '4']);
-const SUFFIXES = ['sesselbahn', 'sessellift', 'gondelbahn', 'kabinenbahn', 'seilbahn', 'schlepplift', 'tellerlift', 'express', 'bahn', 'lift'];
-/** The core of a lift name: "8er Gaislachkogl" → "gaislachkogl", "Giggijochbahn" → "giggijoch". */
+// Japanese: リフト = lift, フード付(き) = hooded, A線 / B線 = line A / B
+const SUFFIXES = ['sesselbahn', 'sessellift', 'gondelbahn', 'kabinenbahn', 'seilbahn', 'schlepplift', 'tellerlift', 'express', 'bahn', 'lift',
+  ...['リフト', 'フード付き', 'フード付', 'a線', 'b線', 'c線'].map((x) => norm(x).replace(/ /g, ''))];
+/** The core of a lift name: "8er Gaislachkogl" → "gaislachkogl", "Giggijochbahn" → "giggijoch", "第１ペアリフト" → "第1ヘア". */
 function liftKey(name) {
-  let k = norm(name).split(' ').filter((w) => w && !KIND_WORDS.has(w) && !/^\d+(er|p|s|ck|cld|kb)?$/.test(w)).join('');
+  let k = norm(String(name || '').replace(/\([^)]*\)/g, ' ')).split(' ').filter((w) => w && !KIND_WORDS.has(w) && !/^\d+(er|p|s|ck|cld|kb)?$/.test(w)).join('');
   for (let again = true; again;) {
     again = false;
-    for (const suf of SUFFIXES) if (k.length > suf.length + 3 && k.endsWith(suf)) { k = k.slice(0, -suf.length); again = true; }
+    for (const suf of SUFFIXES) if (len(k) > len(suf) + 3 && k.endsWith(suf)) { k = k.slice(0, -suf.length); again = true; }
   }
   return k;
 }
 
 let lifts = null;
 let areaSize = null;
+let areaTz = null;
 function liftIndex() {
   if (lifts) return lifts;
   lifts = new Map();
   areaSize = new Map();
+  areaTz = new Map();
   try {
     const d = JSON.parse(fs.readFileSync(LIFTS_FILE, 'utf8'));
     for (const [name, areas] of Object.entries(d.lifts)) {
       const k = liftKey(name);
-      if (k.length < 4) continue;
+      if (len(k) < 4) continue;
       const names = areas.map((i) => d.resorts[i]);
+      areas.forEach((i) => { if (d.tz?.[i]) areaTz.set(d.resorts[i], d.tz[i]); });
       areas.forEach((i) => areaSize.set(d.resorts[i], Math.max(areaSize.get(d.resorts[i]) || 0, d.size?.[i] || 0)));
       lifts.set(k, [...new Set([...(lifts.get(k) || []), ...names])]);
     }
@@ -59,12 +70,12 @@ function liftIndex() {
 function areasOfLift(k) {
   const idx = liftIndex();
   if (idx.has(k)) return idx.get(k);
-  if (k.length < 6) return null;
+  if (len(k) < 6) return null;
   const out = new Set();
   for (const [key, areas] of idx) {
-    if (key.length < 6) continue;
+    if (len(key) < 6) continue;
     const [short, long] = key.length < k.length ? [key, k] : [k, key];
-    if (long.startsWith(short) && short.length >= 0.75 * long.length) areas.forEach((a) => out.add(a));
+    if (long.startsWith(short) && len(short) >= 0.75 * len(long)) areas.forEach((a) => out.add(a));
   }
   return out.size ? [...out] : null;
 }
@@ -81,7 +92,7 @@ const UMBRELLA_KM2 = 1000;
  * offered to pick from.
  */
 function byLifts(names) {
-  const keys = [...new Set((names || []).map(liftKey).filter((k) => k.length >= 4))];
+  const keys = [...new Set((names || []).map(liftKey).filter((k) => len(k) >= 4))];
   const votes = new Map();
   let found = 0;
   for (const k of keys) {
@@ -96,7 +107,7 @@ function byLifts(names) {
     .sort((x, y) => y.v - x.v || x.size - y.size);
   const candidates = [...new Set(ranked.map((x) => resortName(x.a)))].slice(0, 4);
   const best = ranked[0];
-  const match = best && best.v >= 0.6 * found ? { name: resortName(best.a), how: 'lifts', lifts: best.v, of: keys.length } : null;
+  const match = best && best.v >= 0.6 * found ? { name: resortName(best.a), how: 'lifts', lifts: best.v, of: keys.length, tz: areaTz.get(best.a) || null } : null;
   return { match, candidates };
 }
 
