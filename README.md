@@ -64,8 +64,9 @@
 
   Sport-specific fields include avalanche level,
   pass and ticket price for skiing; launch, landing, glider, flights,
-  airtime, max altitude and XC distance for paragliding; summit, route and
-  grade for hiking and climbing. They are defined in one file
+  airtime, max altitude, XC distance and lift pass for paragliding; summit,
+  route and grade for hiking and climbing, and the lift pass for hiking;
+  lift pass and bike ticket for bike park days. They are defined in one file
   (`backend/public/app/sports.js`).
 - **Overview per sport or for all sports**, by calendar year, or by ski
   season (Aug–Jul) for skiing: activities split by sport or type, days
@@ -78,8 +79,10 @@
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
 - **Season pass costs** (e.g. Freizeitticket Tirol): enter what your
-  season pass cost each season and the Ski season tab shows what a ski day
-  with it cost you – counted from the days whose lift pass field names it.
+  season pass cost each season and the Ski season tab shows what a day
+  with it cost you – counted from the days whose lift pass field names it:
+  skiing, and in summer hikes, flights and bike park days (downhill rides
+  at an FTT resort also get a field for the bike ticket).
   A **family pass** has one price shared by everyone on it, or each person
   has their own price; every family member gets their own days and cost
   per day (they count on days they are in the crew). Optional: a day

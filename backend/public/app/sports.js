@@ -14,7 +14,9 @@
    decimal), select (options), multi (several of options, stored as
    "a,b" in options order). optionLabels: { option: { de, en } } for the
    shown text; showIf: { field: value } hides a field in the form unless
-   the other field has that value. Labels are { de, en }.
+   the other field has that value; showIfFtt: true shows a field only while
+   the activity's place is an FTT resort (ftt-resorts.js) or it has a value.
+   Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
    thermals), so it does not count as vertical; summit = the day's pin goes
    on the track's highest point; places = which suggestions from
@@ -89,6 +91,7 @@
       { key: 'airtime_min', kind: 'int', min: 0, max: 1440, label: { de: 'Flugzeit (min)', en: 'Airtime (min)' } },
       { key: 'max_alt_m', kind: 'int', min: 0, max: 9000, label: { de: 'Max. Höhe (m)', en: 'Max altitude (m)' } },
       { key: 'xc_km', kind: 'num', min: 0, max: 1000, label: { de: 'Strecke XC (km)', en: 'XC distance (km)' } },
+      { key: 'pass', kind: 'text', max: 200, label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Bergbahn-Ticket …', en: 'FTT, lift ticket …' } },
     ],
     placeholders: { conditions: 'Thermik, Wind, ruhig …', weather: 'Sonne, Basis 2800 m …' },
   },
@@ -108,6 +111,7 @@
     fields: [
       { key: 'summit', kind: 'text', max: 200, label: { de: 'Gipfel', en: 'Summit' } },
       { key: 'grade', kind: 'text', max: 40, label: { de: 'Schwierigkeit', en: 'Grade' }, placeholder: { de: 'T3, C, PD …', en: 'T3, C, PD …' } },
+      { key: 'pass', kind: 'text', max: 200, label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Bergbahn-Ticket …', en: 'FTT, lift ticket …' } },
     ],
   },
   {
@@ -140,7 +144,11 @@
       { key: 'commute', label: { de: 'Alltag & Pendeln', en: 'Commute' }, short: { de: 'Pendeln', en: 'Commute' }, color: '--sport-other', icon: 'bike' },
       { key: 'handcycle', label: { de: 'Handbike', en: 'Handcycle' }, color: '--cat-aqua', icon: 'bike' },
     ],
-    fields: [],
+    fields: [
+      { key: 'pass', kind: 'text', max: 200, types: ['downhill'], label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Bikepark-Karte …', en: 'FTT, bike park pass …' } },
+      // FTT resorts: transporting the bike needs its own ticket
+      { key: 'bike_ticket', kind: 'text', max: 100, types: ['downhill'], showIfFtt: true, label: { de: 'Bike-Ticket', en: 'Bike ticket' }, placeholder: { de: 'z. B. 25€, Saison-Bikepass …', en: 'e.g. 25€, season bike pass …' } },
+    ],
   },
   {
     key: 'climbing',

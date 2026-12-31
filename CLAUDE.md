@@ -186,14 +186,19 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   the ski activities' `details.pass`, default 'FTT', price, family 0/1,
   members JSON [{ name, price }], day_price for comparison; UNIQUE user +
   season + name, PUT without id upserts on that). Only prices are stored:
-  `passStats` (passes.js) counts a day for the user when one of its ski
-  activities uses the pass (`usesPass`: same name, any case; FTT also
-  "Freizeitticket …"), for a member when that activity also has the member
+  `passStats` (passes.js) counts a day for the user when one of its
+  activities uses the pass (skiing, and hiking, paragliding and bike:downhill
+  have the `pass` field too – summer days count, the card splits them
+  off; `usesPass`: same name, any case; FTT also "Freizeitticket …"), for a member when that activity also has the member
   in its crew (`squadNames`); family = price ÷ (1 + members), else each
   person's own price; € per day, family total, saved vs day tickets /
   break-even day. Card in the ski view (`sport === 'ski'`, both the
   Skisaison tab and the overview's ski chip; "Alle" = one table row per
   pass); in the JSON export as `passes`.
+- Downhill biking: `bike_ticket` (sports.js flag `showIfFtt`: the form
+  shows it only while the place is an FTT resort or it has a value); the
+  form's "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for
+  ski:resort and bike:downhill.
 - `users.south` (1.1.4, Mehr → Ansicht "Südhalbkugel", `PUT /api/auth/prefs
   { south }`, sent as `user.south`): ski seasons are calendar years. The
   server keeps storing `days.season` the northern way; the browser derives

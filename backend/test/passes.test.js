@@ -90,3 +90,12 @@ test('a training goal per season: Aug–Jul, or the calendar year in the south',
   assert.deepStrictEqual(fmt(periodRange({ period: 'season' }, today)), ['2025-08-01', '2026-07-31']);
   assert.deepStrictEqual(fmt(periodRange({ period: 'season' }, today, true)), ['2026-01-01', '2026-12-31']);
 });
+
+test('a lift pass on summer activities; the bike ticket only for downhill', () => {
+  const store = require('../src/days-store');
+  const det = (sport, type, details) => { const d = store.normalizeActivity({ sport, type, details }).details; return typeof d === 'string' ? JSON.parse(d) : d || {}; };
+  assert.deepStrictEqual(det('hiking', 'hike', { pass: 'FTT' }), { pass: 'FTT' });
+  assert.deepStrictEqual(det('paragliding', 'flight', { pass: 'FTT' }), { pass: 'FTT' });
+  assert.deepStrictEqual(det('bike', 'downhill', { pass: 'FTT', bike_ticket: '25€' }), { pass: 'FTT', bike_ticket: '25€' });
+  assert.deepStrictEqual(det('bike', 'road', { pass: 'FTT', bike_ticket: '25€' }), {});
+});

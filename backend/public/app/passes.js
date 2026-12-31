@@ -1,8 +1,9 @@
 /* Season passes (FTT and others): what a ski day cost over a season, for
    you and the family members on the pass. Prices come from /api/passes
    (App.passes); days are counted from the activities:
-   - you: a day with a ski activity whose "Liftkarte / Pass" field names the
-     pass (for FTT also "Freizeitticket …"),
+   - you: a day with an activity whose "Liftkarte / Pass" field names the
+     pass (for FTT also "Freizeitticket …") – skiing, and in summer hiking,
+     paragliding and downhill biking (sports.js has the field there too),
    - a member: such an activity that also has the member in its crew.
    A family pass has one price, shared evenly by everyone on it; otherwise
    each person has their own price. Shown in the Skisaison tab (and the
@@ -15,7 +16,6 @@ const fmtEuro = (n, cents = false) => (n == null || !Number.isFinite(n) ? '–'
 
 /** Does activity a use the pass called `name`? */
 function usesPass(a, name) {
-  if (a.sport !== 'ski') return false;
   const p = String(a.details?.pass || '').trim().toLowerCase();
   if (!p) return false;
   const n = name.trim().toLowerCase();
@@ -28,7 +28,7 @@ function usesPass(a, name) {
  * null when no price is known.
  */
 function passStats(pass, days = App.days) {
-  const people = [{ name: t('Ich'), me: true, days: 0 }, ...pass.members.map((m) => ({ name: m.name, days: 0, price: m.price }))];
+  const people = [{ name: t('Ich'), me: true, days: 0, other: 0 }, ...pass.members.map((m) => ({ name: m.name, days: 0, price: m.price }))];
   const lc = people.map((p) => (p.me ? null : p.name.toLowerCase()));
   for (const d of days) {
     if (seasonOfDay(d) !== pass.season) continue;
@@ -36,6 +36,7 @@ function passStats(pass, days = App.days) {
     if (!acts.length) continue;
     const w = d.day_count || 1;
     people[0].days += w;
+    if (!acts.some((a) => a.sport === 'ski')) people[0].other += w; // a summer day: hike, flight, bike park
     const crew = new Set(acts.flatMap((a) => squadNames(a.squad).map((n) => n.toLowerCase())));
     people.forEach((p, i) => { if (!p.me && crew.has(lc[i])) p.days += w; });
   }
@@ -64,7 +65,7 @@ function passStats(pass, days = App.days) {
 const passesOf = (season) => (App.passes || []).filter((p) => p.season === season);
 /** Days of a season that used a pass, while no price is entered: the card offers to add it. */
 const passNamesUsed = (season) => [...new Set(App.days.filter((d) => seasonOfDay(d) === season)
-  .flatMap((d) => d.activities.filter((a) => a.sport === 'ski' && String(a.details?.pass || '').trim()).map((a) => a.details.pass.trim())))];
+  .flatMap((d) => d.activities.filter((a) => String(a.details?.pass || '').trim()).map((a) => a.details.pass.trim())))];
 
 /** The Saisonkarte card of the ski view: one season, or all of them. */
 function passCardHtml(period) {
@@ -88,7 +89,9 @@ function passCardHtml(period) {
     const s = passStats(p);
     const me = s.people[0];
     const tiles = [
-      [t('€ pro Skitag'), fmtEuro(me.perDay, true), me.days ? tn(me.days, '{n} Tag mit der Karte', '{n} Tage mit der Karte') : t('noch kein Tag mit der Karte')],
+      [me.other ? t('€ pro Tag') : t('€ pro Skitag'), fmtEuro(me.perDay, true), !me.days ? t('noch kein Tag mit der Karte')
+        : me.other ? t('{ski} Skitage + {other} ohne Ski', { ski: fmtInt(me.days - me.other), other: fmtInt(me.other) })
+          : tn(me.days, '{n} Tag mit der Karte', '{n} Tage mit der Karte')],
       [p.family ? t('Dein Anteil') : t('Preis'), fmtEuro(me.cost), p.family ? t('Familienpreis {price} ÷ {n}', { price: fmtEuro(p.price), n: s.people.length }) : ''],
     ];
     if (s.dayPrice) {
@@ -117,7 +120,7 @@ function wirePassCards(root) {
 function openPassForm(pass, season = currentSeason()) {
   const cur = pass || { season, name: 'FTT', price: null, family: false, members: [], day_price: null };
   const seasons = [...new Set([...periods('season', sportDays('ski')), currentSeason(), seasonLabel(seasonStart(currentSeason()) + 1), cur.season])].sort().reverse();
-  const names = [...new Set(['FTT', ...App.days.flatMap((d) => d.activities.filter((a) => a.sport === 'ski').map((a) => String(a.details?.pass || '').trim())).filter(Boolean)])].slice(0, 30);
+  const names = [...new Set(['FTT', ...App.days.flatMap((d) => d.activities.map((a) => String(a.details?.pass || '').trim())).filter(Boolean)])].slice(0, 30);
   const crewNames = [...new Set([...(App.crew || []).map((c) => c.name), ...computeStats(sportDays('ski'), catsFor('ski')).crew.map((c) => c.name)])].slice(0, 40);
   const v = (x) => (x == null ? '' : esc(x));
   const { el } = openDrawer(`
@@ -130,7 +133,7 @@ function openPassForm(pass, season = currentSeason()) {
       <form id="passform" class="form" autocomplete="off">
         <label class="field"><span>${t('Saison')}</span><select name="season">${seasons.map((s) => `<option ${s === cur.season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         <label class="field"><span>${t('Liftkarte')}</span><input name="name" maxlength="60" required value="${v(cur.name)}" list="dl-passnames">
-          <span class="hint">${t('So wie im Feld „Liftkarte / Pass“ deiner Skitage')}</span></label>
+          <span class="hint">${t('So wie im Feld „Liftkarte / Pass“ deiner Aktivitäten – Skifahren, auch Wandern, Paragleiten und Bikepark')}</span></label>
         <datalist id="dl-passnames">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
         <label class="check full"><input type="checkbox" name="family" ${cur.family ? 'checked' : ''}>${t('Familienkarte – ein Preis für alle')}</label>
         <label class="field"><span id="pass-price-label"></span><input name="price" type="number" min="0" step="0.01" inputmode="decimal" value="${v(cur.price)}" placeholder="€"></label>

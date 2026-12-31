@@ -1439,13 +1439,14 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
           const tag = f.kind === 'multi' ? 'div' : 'label';
           const [ifKey, ifVal] = Object.entries(f.showIf || {})[0] || [];
-          const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}` : '';
+          const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}`
+            : f.showIfFtt ? ` data-showftt${fttNames.has(String(a.location || '').trim().toLowerCase()) || String(a.details[f.key] ?? '').trim() ? '' : ' hidden'}` : '';
           return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</${tag}>`;
         }).join('')}
       </div>
       <div class="form act-context">
         <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input data-k="location" data-ac="location" data-ac-only="${placeFocus(a)}" autocomplete="off" maxlength="200" value="${esc(a.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
-          ${a.sport === 'ski' && a.type === 'resort' ? `<select data-ftt aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select>` : ''}</div></label>
+          ${(a.sport === 'ski' && a.type === 'resort') || (a.sport === 'bike' && a.type === 'downhill') ? `<select data-ftt aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select>` : ''}</div></label>
         <label class="field"><span>${t('Wetter')}</span><input data-k="weather" list="dl-weather" maxlength="200" value="${esc(a.weather)}" placeholder="Bluebird, Föhn, Gewitter …"></label>
         <div class="field"><span>${t('Bewertung')}</span><div class="starpick">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${tn(n, '{n} Stern', '{n} Sterne')}">★</button>`).join('')}</div></div>
         <label class="field full"><span>${t('Crew')}</span><input data-k="squad" maxlength="300" value="${esc(a.squad)}" placeholder="${t('Namen, mit Komma getrennt')}">${saved.length || i ? '' : `<span class="hint">${t('Tipp: Familie & Freunde unter „Mehr → Meine Crew“ speichern, dann sind sie hier mit einem Klick drin.')}</span>`}
@@ -1604,7 +1605,10 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     // typing an FTT resort's name also fills in the pass, if it's still empty
     if (e.target.dataset.k === 'location') {
       const a = acts[Number(card.dataset.i)];
-      if (a.sport === 'ski' && a.type === 'resort' && fttNames.has(e.target.value.trim().toLowerCase()) && !String(a.details.pass || '').trim()) { collect(); a.details.pass = 'FTT'; drawActs(); }
+      const isFtt = fttNames.has(e.target.value.trim().toLowerCase());
+      // fields shown only at FTT resorts (the bike ticket of downhill biking)
+      card.querySelectorAll('[data-showftt]').forEach((x) => { x.hidden = !isFtt && !x.querySelector('input')?.value.trim(); });
+      if (((a.sport === 'ski' && a.type === 'resort') || (a.sport === 'bike' && a.type === 'downhill')) && isFtt && !String(a.details.pass || '').trim()) { collect(); a.details.pass = 'FTT'; drawActs(); }
       return;
     }
     if (e.target.dataset.k !== 'sport') return;

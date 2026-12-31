@@ -42,8 +42,14 @@ day cost you with a season pass such as the Freizeitticket Tirol (FTT). Click
   unless it's a family pass;
 - optionally a **day ticket** price for comparison.
 
-A day counts for you when one of its ski activities has that pass, and for a
-family member when they are also in that activity's crew. The card then shows
+A day counts for you when one of its activities has that pass, and for a
+family member when they are also in that activity's crew. Besides skiing,
+**hiking**, **paragliding** and **downhill biking** have the *Lift pass* field too,
+so summer days with the FTT (a lift up for a hike or a flight, a bike park day)
+lower the cost per day; the card then says "€ per day" and how many of them
+were ski days. A downhill ride at an FTT resort (pick it with *FTT resort …* next
+to the place, which also fills in `FTT`) gets a **Bike ticket** field for the
+extra ticket the bike needs. The card then shows
 **€ per ski day**, your price or share, what the pass **saved** compared with day
 tickets (or from which day it **pays off**), and a table per person with days,
 price and € per day, plus the family total. With **All seasons** chosen it lists
