@@ -436,7 +436,7 @@ function viewOverview(main, { ski = false } = {}) {
       </div>
     </section>
     <section class="tiles">${tiles.slice(0, 6).join('')}</section>
-    ${sport === 'ski' ? `<div class="pass-cards">${passCardHtml(period)}</div>` : ''}
+    ${PASS_SPORTS.includes(sport) ? `<div class="pass-cards">${passCardHtml(period, kind, sport)}</div>` : ''}
     <div class="grid cols-2" style="margin-bottom:16px">
       <section class="card"><div class="card-head"><div><h2>${esc(unitTitle)} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: Sportart')}` : ''}</div></div></div><div id="c-periods"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Höhenmeter')} ${perWord}</h2><div class="card-sub">${t('Aus eigener Kraft – Lift und Thermik zählen nicht')}</div></div></div><div id="c-vert"></div></section>
@@ -1439,8 +1439,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
           const tag = f.kind === 'multi' ? 'div' : 'label';
           const [ifKey, ifVal] = Object.entries(f.showIf || {})[0] || [];
-          const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}`
-            : f.showIfFtt ? ` data-showftt${fttNames.has(String(a.location || '').trim().toLowerCase()) || String(a.details[f.key] ?? '').trim() ? '' : ' hidden'}` : '';
+          const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}` : '';
           return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</${tag}>`;
         }).join('')}
       </div>
@@ -1606,8 +1605,6 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (e.target.dataset.k === 'location') {
       const a = acts[Number(card.dataset.i)];
       const isFtt = fttNames.has(e.target.value.trim().toLowerCase());
-      // fields shown only at FTT resorts (the bike ticket of downhill biking)
-      card.querySelectorAll('[data-showftt]').forEach((x) => { x.hidden = !isFtt && !x.querySelector('input')?.value.trim(); });
       if (((a.sport === 'ski' && a.type === 'resort') || (a.sport === 'bike' && a.type === 'downhill')) && isFtt && !String(a.details.pass || '').trim()) { collect(); a.details.pass = 'FTT'; drawActs(); }
       return;
     }

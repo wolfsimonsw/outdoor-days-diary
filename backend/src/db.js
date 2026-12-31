@@ -166,6 +166,8 @@ const SCHEMA = `
   -- members; else price is the user's own and each member has their own.
   -- members = JSON [{ name, price }]: crew names (matched in the activities'
   -- crew). day_price = a day ticket, for comparison (optional).
+  -- valid_from / valid_to (1.1.6): when the pass is valid ('YYYY-MM-DD', the
+  -- FTT 1 Oct – 30 Sep, a Gravity Card Apr – Nov); NULL = the whole season.
   CREATE TABLE IF NOT EXISTS season_passes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -175,6 +177,8 @@ const SCHEMA = `
     family INTEGER NOT NULL DEFAULT 0,
     members TEXT NOT NULL DEFAULT '[]',
     day_price REAL,
+    valid_from TEXT,
+    valid_to TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (user_id, season, name)
   );
@@ -301,6 +305,9 @@ function migrate() {
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
   // southern hemisphere mode (1.1.4): ski seasons are calendar years
   if (!userCols.includes('south')) db.exec('ALTER TABLE users ADD COLUMN south INTEGER NOT NULL DEFAULT 0');
+  // season passes: validity dates (1.1.6)
+  const passCols = db.prepare('PRAGMA table_info(season_passes)').all().map((c) => c.name);
+  if (!passCols.includes('valid_from')) db.exec('ALTER TABLE season_passes ADD COLUMN valid_from TEXT; ALTER TABLE season_passes ADD COLUMN valid_to TEXT;');
   const actCols = db.prepare('PRAGMA table_info(activities)').all().map((c) => c.name);
   // hand-entered start and end time of an activity (1.0.14)
   if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');

@@ -66,7 +66,7 @@
   pass and ticket price for skiing; launch, landing, glider, flights,
   airtime, max altitude, XC distance and lift pass for paragliding; summit,
   route and grade for hiking and climbing, and the lift pass for hiking;
-  lift pass and bike ticket for bike park days. They are defined in one file
+  lift pass and lift / bike ticket for bike park days. They are defined in one file
   (`backend/public/app/sports.js`).
 - **Overview per sport or for all sports**, by calendar year, or by ski
   season (Aug–Jul) for skiing: activities split by sport or type, days
@@ -78,11 +78,14 @@
 - **A "Ski season" tab** with a season overview for skiing –
   resort days, ski tours and cross-country, tour vertical, powder and
   bluebird days. Each account can hide it under More.
-- **Season pass costs** (e.g. Freizeitticket Tirol): enter what your
-  season pass cost each season and the Ski season tab shows what a day
-  with it cost you – counted from the days whose lift pass field names it:
-  skiing, and in summer hikes, flights and bike park days (downhill rides
-  at an FTT resort also get a field for the bike ticket).
+- **Season pass costs** (Freizeitticket Tirol, Snow Card Tirol, Gravity
+  Card or any other): enter what each pass cost and when it is valid –
+  presets fill in the usual dates (FTT 1 Oct – 30 Sep, winter and summer),
+  changeable by hand – and the Ski season tab shows what a day with it
+  cost you, counted from the days in its validity whose lift pass field
+  names it: skiing, and hikes, flights and bike park days (shown in those
+  sports' overviews too). Downhill rides also have a field for the lift or
+  bike ticket paid on the day.
   A **family pass** has one price shared by everyone on it, or each person
   has their own price; every family member gets their own days and cost
   per day (they count on days they are in the crew). Optional: a day

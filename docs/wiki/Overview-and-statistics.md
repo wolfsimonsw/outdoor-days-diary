@@ -27,44 +27,61 @@ cross-country, tour vertical, powder and bluebird days. It links to the
 
 ![The Ski season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)
 
-### Season pass: what a ski day cost
+### Season passes: what a day cost
 
-The **Season pass** card (*Saisonkarte*) of the Ski season tab shows what a ski
-day cost you with a season pass such as the Freizeitticket Tirol (FTT). Click
-**+ Season pass** and enter:
+A **season pass card** of the Ski season tab shows what a day cost you with a
+season pass such as the Freizeitticket Tirol (FTT), the Snow Card Tirol or the
+Gravity Card – one card per pass, as many as you have. Click **+ Season pass**
+(or **+** next to the last card) and enter:
 
-- the **season** and the **pass** – written as in the *Lift pass* field
-  (*Liftkarte / Pass*) of your ski days, e.g. `FTT` (the form fills that in
-  for FTT resorts; "Freizeitticket …" counts as FTT too);
+- the **season** and a **preset** (*Vorlage*): *Freizeitticket Tirol (FTT)*,
+  *Snow Card Tirol*, *Gravity Card* or *Other pass*. A preset fills in the
+  **pass** name and when it is **valid** (*Gültig*); every date can be changed:
+  - FTT: 1 October – 30 September of the next year (winter *and* summer),
+  - Snow Card Tirol: 1 October – 15 May,
+  - Gravity Card: the summer after the season start – 4 April – 8 November in
+    2026, about April – November in other years (check your card).
+
+  Changed dates stay when you switch the season; the form then shows the usual
+  dates below. Without dates a pass covers its whole season;
+- the **pass** name – written as in the *Lift pass* field (*Liftkarte / Pass*) of
+  your activities, e.g. `FTT` (the form fills that in for FTT resorts;
+  "Freizeitticket …" counts as FTT too);
 - **your price**, or tick **Family pass** (*Familienkarte*) for one price
   shared evenly by everyone on it;
 - **family members** – names from your crew – each with their own price
   unless it's a family pass;
 - optionally a **day ticket** price for comparison.
 
-A day counts for you when one of its activities has that pass, and for a
-family member when they are also in that activity's crew. Besides skiing,
-**hiking**, **paragliding** and **downhill biking** have the *Lift pass* field too,
-so summer days with the FTT (a lift up for a hike or a flight, a bike park day)
-lower the cost per day; the card then says "€ per day" and how many of them
-were ski days. A downhill ride at an FTT resort (pick it with *FTT resort …* next
-to the place, which also fills in `FTT`) gets a **Bike ticket** field for the
-extra ticket the bike needs. The card then shows
-**€ per ski day**, your price or share, what the pass **saved** compared with day
-tickets (or from which day it **pays off**), and a table per person with days,
-price and € per day, plus the family total. With **All seasons** chosen it lists
-every season's pass with its cost per day. Days on a day ticket keep their own
-price in the *Price* field and show up under *Records*.
+A day counts when it lies in the pass's validity and one of its activities has
+that pass – for a family member when they are also in that activity's crew.
+Besides skiing, **hiking**, **paragliding** and **downhill biking** have the
+*Lift pass* field too, so summer days with the FTT (a lift up for a hike or a
+flight, a bike park day) lower the cost per day; the card then says "€ per day"
+and how many of them were ski days. Downhill rides also have a **Lift / bike
+ticket** field (*Lift- / Bike-Ticket*) for what you paid on the day – a lift
+ticket at a bike park, or the bike ticket an FTT resort charges on top of the
+pass – and the *FTT resort …* picker next to the place (which fills in `FTT`).
 
-![The Season pass card: a family FTT with cost per day for each person](images/season-pass.webp)
+Each card shows its validity, **€ per day**, your price or share, what the pass
+**saved** compared with day tickets (or from which day it **pays off**), and a
+table per person with days, price and € per day, plus the family total. The
+Ski season tab shows every pass valid in the chosen season; the Overview with
+the *Hiking*, *Paragliding* or *Bike* chip shows the passes used for that sport
+in the chosen year (the Gravity Card under Bike). With **All seasons** (or all
+years) chosen, a table lists every pass with its cost per day. Days on a day
+ticket keep their own price in the *Price* field and show up under *Records*.
+
+![The season pass card: a family FTT with cost per day for each person](images/season-pass.webp)
 
 ### Southern hemisphere
 
 Under *More → View*, **Southern hemisphere** (*Südhalbkugel*) makes a ski season a
 calendar year: "Season 2026", the progress chart and the calendar run from May
 to November, and season goals in Training count January to December. Season
-passes belong to the season as it is shown, so a pass saved for "2025/26" shows
-up again only when you switch back.
+passes with dates are counted by those dates either way; one without dates
+belongs to its season as it is shown, so a pass saved for "2025/26" without
+dates shows up again only when you switch back.
 
 ## Map
 

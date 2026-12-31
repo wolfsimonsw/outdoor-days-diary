@@ -5,7 +5,8 @@
 // the pass name in "Liftkarte / Pass", for a member when that activity also
 // has the member in its crew.
 //   GET    /api/passes        all of the user's passes, newest season first
-//   PUT    /api/passes        { id?, season, name, price, family, members: [{ name, price }], day_price }
+//   PUT    /api/passes        { id?, season, name, price, family, members: [{ name, price }], day_price,
+//                              valid_from, valid_to }
 //                            – saves one (with id: that one; else the one of that season and name)
 //   DELETE /api/passes/:id
 const express = require('express');
@@ -19,9 +20,9 @@ class PassInputError extends Error {}
 
 const rowOut = (r) => ({
   id: r.id, season: r.season, name: r.name, price: r.price, family: r.family === 1,
-  members: JSON.parse(r.members || '[]'), day_price: r.day_price,
+  members: JSON.parse(r.members || '[]'), day_price: r.day_price, valid_from: r.valid_from, valid_to: r.valid_to,
 });
-const list = (userId) => db.prepare('SELECT * FROM season_passes WHERE user_id = ? ORDER BY season DESC, name COLLATE NOCASE')
+const list = (userId) => db.prepare('SELECT * FROM season_passes WHERE user_id = ? ORDER BY season DESC, valid_from, name COLLATE NOCASE')
   .all(userId).map(rowOut);
 
 /** A price in euros: empty = unknown (null), else 0 … 100,000 with cents. */
@@ -53,7 +54,19 @@ function normalize(b) {
     members.push({ name: n, price: family ? null : price(m.price, 'Member price') });
   }
   if (family && !members.length) throw new PassInputError('A family pass needs at least one member');
-  return { season, name, price: price(b.price, 'Price'), family, members, day_price: price(b.day_price, 'Day ticket price') };
+  // validity: both dates or none (none = the whole season)
+  const date = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const s = String(v);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(`${s}T00:00:00Z`))) throw new PassInputError('Dates must look like 2026-10-01');
+    return s;
+  };
+  const from = date(b.valid_from);
+  const to = date(b.valid_to);
+  if (!from !== !to) throw new PassInputError('Give both dates of the validity, or none');
+  if (from && to < from) throw new PassInputError('The validity must end after it starts');
+  if (from && (Date.parse(to) - Date.parse(from)) / 86400000 > 731) throw new PassInputError('A pass is valid for two years at most');
+  return { season, name, price: price(b.price, 'Price'), family, members, day_price: price(b.day_price, 'Day ticket price'), valid_from: from, valid_to: to };
 }
 
 router.get('/', (req, res) => res.json(list(req.user.id)));
@@ -66,16 +79,17 @@ router.put('/', (req, res) => {
   }
   const uid = req.user.id;
   const id = req.body.id != null ? Number(req.body.id) : null;
-  const vals = [p.season, p.name, p.price, p.family ? 1 : 0, JSON.stringify(p.members), p.day_price];
+  const vals = [p.season, p.name, p.price, p.family ? 1 : 0, JSON.stringify(p.members), p.day_price, p.valid_from, p.valid_to];
   try {
     if (id) {
-      const n = db.prepare(`UPDATE season_passes SET season = ?, name = ?, price = ?, family = ?, members = ?, day_price = ?
-        WHERE id = ? AND user_id = ?`).run(...vals, id, uid).changes;
+      const n = db.prepare(`UPDATE season_passes SET season = ?, name = ?, price = ?, family = ?, members = ?, day_price = ?,
+        valid_from = ?, valid_to = ? WHERE id = ? AND user_id = ?`).run(...vals, id, uid).changes;
       if (!n) return res.status(404).json({ error: 'Not found' });
     } else {
-      db.prepare(`INSERT INTO season_passes (season, name, price, family, members, day_price, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)
+      db.prepare(`INSERT INTO season_passes (season, name, price, family, members, day_price, valid_from, valid_to, user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (user_id, season, name) DO UPDATE SET price = excluded.price, family = excluded.family,
-          members = excluded.members, day_price = excluded.day_price`).run(...vals, uid);
+          members = excluded.members, day_price = excluded.day_price, valid_from = excluded.valid_from, valid_to = excluded.valid_to`).run(...vals, uid);
     }
   } catch (e) {
     if (/UNIQUE/.test(e.message)) return res.status(409).json({ error: 'This season already has a pass with that name' });

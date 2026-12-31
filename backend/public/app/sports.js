@@ -14,9 +14,7 @@
    decimal), select (options), multi (several of options, stored as
    "a,b" in options order). optionLabels: { option: { de, en } } for the
    shown text; showIf: { field: value } hides a field in the form unless
-   the other field has that value; showIfFtt: true shows a field only while
-   the activity's place is an FTT resort (ftt-resorts.js) or it has a value.
-   Labels are { de, en }.
+   the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
    thermals), so it does not count as vertical; summit = the day's pin goes
    on the track's highest point; places = which suggestions from
@@ -146,8 +144,9 @@
     ],
     fields: [
       { key: 'pass', kind: 'text', max: 200, types: ['downhill'], label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Bikepark-Karte …', en: 'FTT, bike park pass …' } },
-      // FTT resorts: transporting the bike needs its own ticket
-      { key: 'bike_ticket', kind: 'text', max: 100, types: ['downhill'], showIfFtt: true, label: { de: 'Bike-Ticket', en: 'Bike ticket' }, placeholder: { de: 'z. B. 25€, Saison-Bikepass …', en: 'e.g. 25€, season bike pass …' } },
+      // what was paid on the day: a lift ticket at a bike park, or the bike
+      // ticket an FTT resort charges for the bike on top of the pass
+      { key: 'bike_ticket', kind: 'text', max: 100, types: ['downhill'], label: { de: 'Lift- / Bike-Ticket', en: 'Lift / bike ticket' }, placeholder: { de: 'z. B. 39€ Tageskarte, 25€ Bike-Ticket', en: 'e.g. 39€ day ticket, 25€ bike ticket' } },
     ],
   },
   {

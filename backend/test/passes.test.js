@@ -34,7 +34,7 @@ test.after(() => server.close());
 test('a pass is saved, replaced by season + name, edited and deleted', async () => {
   let r = await call('PUT', '/api/passes', { season: '2025/26', price: '589,50 €' });
   assert.strictEqual(r.status, 200);
-  assert.deepStrictEqual(r.body, [{ id: r.body[0].id, season: '2025/26', name: 'FTT', price: 589.5, family: false, members: [], day_price: null }]);
+  assert.deepStrictEqual(r.body, [{ id: r.body[0].id, season: '2025/26', name: 'FTT', price: 589.5, family: false, members: [], day_price: null, valid_from: null, valid_to: null }]);
   // the same season and name again: replaced, not doubled
   r = await call('PUT', '/api/passes', { season: '2025/26', name: 'FTT', price: 600, day_price: 72, members: [{ name: ' Anna ', price: '300' }, { name: 'anna' }, { name: '' }] });
   assert.strictEqual(r.body.length, 1);
@@ -68,6 +68,10 @@ test('bad input is refused', async () => {
     { season: '2025/26', price: 100, family: true, members: [] },
     { season: '2025/26', name: 'x'.repeat(61) },
     { season: '2025/26', members: Array.from({ length: 13 }, (_, i) => ({ name: `M${i}` })) },
+    { season: '2025/26', valid_from: '2025-10-01' },
+    { season: '2025/26', valid_from: '2026-10-01', valid_to: '2026-09-30' },
+    { season: '2025/26', valid_from: '2025-10-01', valid_to: '2028-09-30' },
+    { season: '2025/26', valid_from: '1.10.2025', valid_to: '2026-09-30' },
   ]) assert.strictEqual((await call('PUT', '/api/passes', body)).status, 400, JSON.stringify(body));
 });
 
@@ -98,4 +102,16 @@ test('a lift pass on summer activities; the bike ticket only for downhill', () =
   assert.deepStrictEqual(det('paragliding', 'flight', { pass: 'FTT' }), { pass: 'FTT' });
   assert.deepStrictEqual(det('bike', 'downhill', { pass: 'FTT', bike_ticket: '25€' }), { pass: 'FTT', bike_ticket: '25€' });
   assert.deepStrictEqual(det('bike', 'road', { pass: 'FTT', bike_ticket: '25€' }), {});
+});
+
+test('validity dates: saved, changed, cleared', async () => {
+  let r = await call('PUT', '/api/passes', { season: '2026/27', name: 'Gravity Card', price: 680, valid_from: '2026-04-04', valid_to: '2026-11-08' });
+  let g = r.body.find((p) => p.name === 'Gravity Card');
+  assert.deepStrictEqual([g.valid_from, g.valid_to], ['2026-04-04', '2026-11-08']);
+  r = await call('PUT', '/api/passes', { id: g.id, season: '2026/27', name: 'Gravity Card', price: 680, valid_from: '2026-05-01', valid_to: '2026-10-31' });
+  g = r.body.find((p) => p.name === 'Gravity Card');
+  assert.deepStrictEqual([g.valid_from, g.valid_to], ['2026-05-01', '2026-10-31']);
+  r = await call('PUT', '/api/passes', { id: g.id, season: '2026/27', name: 'Gravity Card', price: 680 });
+  g = r.body.find((p) => p.name === 'Gravity Card');
+  assert.deepStrictEqual([g.valid_from, g.valid_to], [null, null]);
 });

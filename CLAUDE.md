@@ -183,21 +183,30 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   `InputError` (= `GearInputError`, shared by days-store.js and gear.js).
 - `season_passes` (1.1.4, per user: season as the app shows it –
   '2025/26', or '2026' in southern mode –, name = the pass as written in
-  the ski activities' `details.pass`, default 'FTT', price, family 0/1,
-  members JSON [{ name, price }], day_price for comparison; UNIQUE user +
-  season + name, PUT without id upserts on that). Only prices are stored:
-  `passStats` (passes.js) counts a day for the user when one of its
-  activities uses the pass (skiing, and hiking, paragliding and bike:downhill
-  have the `pass` field too – summer days count, the card splits them
-  off; `usesPass`: same name, any case; FTT also "Freizeitticket …"), for a member when that activity also has the member
-  in its crew (`squadNames`); family = price ÷ (1 + members), else each
-  person's own price; € per day, family total, saved vs day tickets /
-  break-even day. Card in the ski view (`sport === 'ski'`, both the
-  Skisaison tab and the overview's ski chip; "Alle" = one table row per
-  pass); in the JSON export as `passes`.
-- Downhill biking: `bike_ticket` (sports.js flag `showIfFtt`: the form
-  shows it only while the place is an FTT resort or it has a value); the
-  form's "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for
+  the activities' `details.pass`, default 'FTT', price, family 0/1,
+  members JSON [{ name, price }], day_price for comparison, 1.1.6:
+  `valid_from`/`valid_to` – both or none, none = the whole season; UNIQUE
+  user + season + name, PUT without id upserts on that). Only prices and
+  dates are stored: `passStats` (passes.js) counts a day (`dayKey`: the
+  date, month-only = the 15th) inside `passRange(p)` when one of its
+  activities uses the pass (`usesPass`: same name, any case; FTT also
+  "Freizeitticket …"; skiing, and hiking, paragliding and bike:downhill
+  have the `pass` field – summer days count, the card splits them off),
+  for a member when that activity also has the member in its crew
+  (`squadNames`); family = price ÷ (1 + members), else each person's own
+  price; € per day, family total, saved vs day tickets / break-even day.
+  `PASS_PRESETS` (FTT 1 Oct – 30 Sep, Snow Card Tirol 1 Oct – 15 May,
+  Gravity Card Apr – Nov of the summer after the season start, exact for
+  2026) fill name and dates in the form (`presetDates`); dates changed by
+  hand stay. Where: `passesFor(period, kind, sport)` – the ski view
+  (Skisaison tab and the overview's ski chip) shows every pass whose
+  validity overlaps the season and is where passes are added; hiking,
+  paragliding and bike overviews show the passes used for that sport in
+  the period; "Alle" = one table (sorted by validity). In the JSON export
+  as `passes`.
+- Downhill biking: `bike_ticket` ("Lift- / Bike-Ticket", always shown: a
+  lift ticket at a bike park or the FTT resorts' bike ticket); the form's
+  "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for
   ski:resort and bike:downhill.
 - `users.south` (1.1.4, Mehr → Ansicht "Südhalbkugel", `PUT /api/auth/prefs
   { south }`, sent as `user.south`): ski seasons are calendar years. The

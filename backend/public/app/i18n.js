@@ -1186,7 +1186,6 @@ const EN = {
   // season passes (passes.js) and southern mode
   'Ich': 'Me',
   'Saisonkarte': 'Season pass',
-  'Was ein Skitag pro Saison gekostet hat': 'What a ski day cost per season',
   'Liftkarte': 'Pass',
   '€ pro Tag': '€ per day',
   '{n} Person': '{n} person',
@@ -1223,7 +1222,7 @@ const EN = {
   'Familienpreis gesamt': 'Family price (total)',
   'Dein Preis': 'Your price',
   'Saisonkarte löschen?': 'Delete season pass?',
-  'Nur der Preis wird gelöscht – deine Skitage bleiben.': 'Only the price is deleted – your ski days stay.',
+  'Nur der Preis wird gelöscht – deine Tage bleiben.': 'Only the price is deleted – your days stay.',
   'Tage kumuliert ab 1. Mai': 'Days, cumulative from 1 May',
   'Aktivitäten kumuliert ab 1. Mai': 'Activities, cumulative from 1 May',
   'Ohne Datum brauch ich ein Jahr.': 'Without a date I need a year.',
@@ -1231,4 +1230,14 @@ const EN = {
   'Eine Skisaison ist dann ein Kalenderjahr (z. B. „Saison 2026“, Winter Mai–November) statt August bis Juli („2025/26“).': 'A ski season is then a calendar year (e.g. “Season 2026”, winter May–November) instead of August to July (“2025/26”).',
   'Skisaisons laufen jetzt von Jänner bis Dezember': 'Ski seasons now run from January to December',
   'Skisaisons laufen jetzt von August bis Juli': 'Ski seasons now run from August to July',
+  // season pass validity
+  'Was ein Tag mit der Karte gekostet hat': 'What a day with the pass cost',
+  'Gültig': 'Valid',
+  'Gültig ab': 'Valid from',
+  'Gültig bis': 'Valid until',
+  'Weitere Saisonkarte': 'Another season pass',
+  'Vorlage': 'Preset',
+  'Andere Karte': 'Other pass',
+  'Üblich für {pass}: {range}': 'Usual for {pass}: {range}',
+  'Leer = die ganze Saison': 'Empty = the whole season',
 };
