@@ -971,6 +971,8 @@ table.data tr.total td { font-weight: 650; border-bottom: none; border-top: 1px 
 table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--surface-2); }
 .pass-members { display: grid; gap: 6px; }
+.hero-piste { display: block; }
+.hero-piste svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
 .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pick-chips .chip { min-height: 34px; }
 .cost-stack { display: grid; gap: 16px; min-width: 0; }

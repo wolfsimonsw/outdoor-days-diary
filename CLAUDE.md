@@ -347,6 +347,15 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   after the recording: `summary.rec_start` holds the session start and
   the 2-minute duplicate check compares both.
 
+- Piste / lift km (1.1.9): `liftShare(eles, cum)` (parsers/track.js) =
+  distance on climbing legs ≥ 80 m (25 m turn, like `legs()`) ÷ total;
+  every track summary has `lift_m` and `piste_m` (= distance_m − lift_m;
+  JSON null without elevation). `repairLiftDistance` (repair.js, on start)
+  fills older tracks from their stored points (metres = p[5]). The browser
+  shows it only for `LIFT_KM_TYPES` (lib.js: ski:resort, ski:snowboard,
+  bike:downhill – "Trails") via `pisteOf(a)` (null unless every track has
+  the split): day view stats, list rows (`rowNumbers({ piste })`), and a
+  line under the hero bar of the ski view (the ski tiles stay six).
 - Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
   overflows the call stack at ~120k points (a 1 s recording over 33 h);
   parsers/track.js has `minOf`/`maxOf`.

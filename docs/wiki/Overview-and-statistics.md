@@ -25,6 +25,17 @@ cross-country, tour vertical, powder and bluebird days. It links to the
 [Tour log](Tour-log.md). Each account can hide the tab under
 *More → Show the "Ski season" tab*.
 
+**Piste km:** for resort and snowboard days with a GPS track, the distance
+is split into **piste** and **lift**: every climb of at least 80 m in the
+track's elevation counts as a lift ride, the rest (runs, cat tracks, queues)
+as piste. Under the ski days bar the tab shows the season's
+"x km piste · y km lift · z km total"; the day view shows *Distance piste*
+and *Distance lift* next to the total distance, and the Days list shows
+"km piste" beside the total. Bike park days (*Bike park & downhill*) get the
+same split as "km trails". Days without a track have no split – their
+distance stays as entered. Tracks imported before 1.1.9 got the split from
+their stored points when the app was updated.
+
 ![The Ski season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)
 
 ### Season passes: what a day cost

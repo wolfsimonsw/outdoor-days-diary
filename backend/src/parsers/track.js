@@ -154,6 +154,40 @@ function legs(eles, turn = 25, min = 80) {
 }
 
 /**
+ * Share of the distance ridden up a lift (1.1.9): the distance of every
+ * climbing leg of at least `min` metres (same hysteresis as legs()) over the
+ * whole distance. eles[i] may be null; cum[i] = metres from the start.
+ * For resort days the rest is the piste (runs, cat tracks, queues).
+ * Returns null without elevation.
+ */
+function liftShare(eles, cum, turn = 25, min = 80) {
+  const idx = [];
+  eles.forEach((e, i) => { if (e !== null && e !== undefined) idx.push(i); });
+  const total = cum[cum.length - 1] - cum[0];
+  if (idx.length < 2 || !(total > 0)) return null;
+  let up = 0;
+  let dir = 0;
+  let ext = idx[0];
+  let start = idx[0];
+  const closeUp = (a, b) => { if (eles[b] - eles[a] >= min) up += cum[b] - cum[a]; };
+  for (const i of idx) {
+    const e = eles[i];
+    if (dir >= 0) {
+      if (e > eles[ext]) ext = i;
+      if (eles[ext] - e >= turn) {
+        if (dir === 1) closeUp(start, ext);
+        dir = -1; start = ext; ext = i;
+      } else if (dir === 0 && e - eles[start] >= turn) dir = 1;
+    } else {
+      if (e < eles[ext]) ext = i;
+      if (e - eles[ext] >= turn) { dir = 1; start = ext; ext = i; }
+    }
+  }
+  if (dir === 1) closeUp(start, ext);
+  return Math.min(1, up / total);
+}
+
+/**
  * Parses a track file (optionally gzipped). `hint` is an outside label for
  * the sport guess, e.g. Strava's activity type.
  */
@@ -234,11 +268,19 @@ function processTrack(originalName, original, hint = '') {
     calories: s.calories ? Math.round(s.calories) : null,
     climbs: lg.ups,
     runs: lg.downs,
+    lift_m: null, // set below: distance on lifts, and the rest (piste_m)
+    piste_m: null,
     min_temp: temps.length ? minOf(temps) : null,
     max_temp: temps.length ? maxOf(temps) : null,
     start_lat: raw[0].lat,
     start_lon: raw[0].lon,
   };
+
+  const share = hasEle ? liftShare(eles, cum) : null;
+  if (share != null) {
+    summary.lift_m = Math.round(share * summary.distance_m);
+    summary.piste_m = summary.distance_m - summary.lift_m;
+  }
 
   // Highest point: the summit for a tour.
   if (hasEle) {
@@ -341,4 +383,4 @@ function suggestSport(labels, format, summary) {
   return { sport: 'ski', type: 'tour' };
 }
 
-module.exports = { hasFix, processTrack, probeTrack, fitKey, suggestSport, sportFromLabel, haversine, climbs, legs, unpack, detectFormat };
+module.exports = { hasFix, processTrack, probeTrack, fitKey, suggestSport, sportFromLabel, haversine, climbs, legs, liftShare, unpack, detectFormat };

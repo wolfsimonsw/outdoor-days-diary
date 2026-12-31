@@ -190,8 +190,9 @@
 - **GPS tracks:** `.fit` (Garmin, Coros, Suunto, Wahoo …), `.gpx`, `.tcx`
   and `.igc` from a vario, also gzipped. The app works out ascent,
   descent, distance, time, highest point, speed, heart rate and airtime,
-  and suggests the sport. Each day gets a topo map with a linked
-  elevation profile.
+  and suggests the sport. Resort and bike park tracks split their
+  distance into piste (trails) and lift km. Each day gets a topo map with
+  a linked elevation profile.
 - **Titles and descriptions come along from every source that has
   them:** Strava, the Garmin export and sync, a GPX file's name and
   description, a TCX file's notes – into the activity's notes (once, also

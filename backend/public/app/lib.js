@@ -413,6 +413,19 @@ function squadNames(squad) {
 }
 
 /** Leading euro amount of a price cell ("178€ / 28.200¥", "77€", "€ 50"). */
+/* Piste and lift distance (1.1.9): for lift-served types, a track's distance
+   splits into lift_m (climbing legs ≥ 80 m, parsers/track.js liftShare) and
+   piste_m (the rest: runs, cat tracks). */
+const LIFT_KM_TYPES = new Set(['ski:resort', 'ski:snowboard', 'bike:downhill']);
+/** { piste, lift } in metres for an activity, or null (not a lift type, or a track without the split). */
+function pisteOf(a) {
+  if (!LIFT_KM_TYPES.has(`${a.sport}:${a.type}`) || !(a.tracks || []).length) return null;
+  if (a.tracks.some((tr) => typeof tr.piste_m !== 'number')) return null;
+  return { piste: a.tracks.reduce((s, tr) => s + tr.piste_m, 0), lift: a.tracks.reduce((s, tr) => s + (tr.lift_m || 0), 0) };
+}
+/** Labels: "km Piste" in list rows, "Distanz Piste" in the day view ("Trails" for the bike park). */
+const pisteWord = (a) => (a.sport === 'bike' ? { row: t('km Trails'), stat: t('Distanz Trails') } : { row: t('km Piste'), stat: t('Distanz Piste') });
+
 function priceEuro(text) {
   const m = /(\d+(?:[.,]\d+)?)\s*€|€\s*(\d+(?:[.,]\d+)?)/.exec(String(text || ''));
   return m ? Number((m[1] || m[2]).replace(',', '.')) : null;

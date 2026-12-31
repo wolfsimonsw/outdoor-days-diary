@@ -1268,4 +1268,11 @@ const EN = {
   '{price} pro Tag': '{price} per day',
   'gekauft {date}': 'bought {date}',
   'Aus dem Track – du kannst sie ändern': 'From the track – you can change them',
+  // piste / lift km (1.1.9)
+  'km Trails': 'km trails',
+  'km Piste': 'km piste',
+  'Distanz Trails': 'Distance trails',
+  'Distanz Piste': 'Distance piste',
+  'Distanz Lift': 'Distance lift',
+  '{piste} km Piste · {lift} km Lift · {total} km gesamt ({n} mit Track)': '{piste} km piste · {lift} km lift · {total} km total ({n} with a track)',
 };

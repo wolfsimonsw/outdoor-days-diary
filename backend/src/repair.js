@@ -20,7 +20,7 @@
 const fs = require('fs');
 const { db } = require('./db');
 const store = require('./days-store');
-const { processTrack, probeTrack } = require('./parsers/track');
+const { processTrack, probeTrack, liftShare } = require('./parsers/track');
 
 function repairNullIsland() {
   const rows = db.prepare(
@@ -146,4 +146,28 @@ function repairGpxTwins() {
   return out;
 }
 
-module.exports = { repairNullIsland: db.transaction(repairNullIsland), repairGpxTwins: db.transaction(repairGpxTwins) };
+/**
+ * Lift and piste distance (1.1.9) for tracks stored before: from the stored
+ * points ([lat, lon, ele, sec, hr, metres]). Tracks without elevation get
+ * JSON null, so each track is looked at once.
+ */
+function repairLiftDistance() {
+  const rows = db.prepare("SELECT id, summary, points FROM tracks WHERE json_type(summary, '$.lift_m') IS NULL").all();
+  const upd = db.prepare('UPDATE tracks SET summary = ? WHERE id = ?');
+  let done = 0;
+  for (const r of rows) {
+    const sum = JSON.parse(r.summary);
+    let pts = [];
+    try { pts = JSON.parse(r.points || '[]'); } catch { /* keep empty */ }
+    const share = pts.length > 1 && pts.every((p) => Number.isFinite(p[5])) ? liftShare(pts.map((p) => p[2] ?? null), pts.map((p) => p[5])) : null;
+    if (share != null && sum.distance_m) {
+      sum.lift_m = Math.round(share * sum.distance_m);
+      sum.piste_m = sum.distance_m - sum.lift_m;
+      done++;
+    } else { sum.lift_m = null; sum.piste_m = null; }
+    upd.run(JSON.stringify(sum), r.id);
+  }
+  return { tracks: rows.length, withElevation: done };
+}
+
+module.exports = { repairNullIsland: db.transaction(repairNullIsland), repairGpxTwins: db.transaction(repairGpxTwins), repairLiftDistance: db.transaction(repairLiftDistance) };

@@ -398,6 +398,15 @@ function viewOverview(main, { ski = false } = {}) {
     tiles.push(tile('snow', t('Powder-Tage'), fmtInt(st.powder), st.total ? t('{pct} % aller Tage', { pct: Math.round((st.powder / st.total) * 100) }) : ''));
     tiles.push(tile('sun', t('Bluebird-Tage'), fmtInt(st.bluebird), st.total ? `${t('{pct} %', { pct: Math.round((st.bluebird / st.total) * 100) })} · ${tn(st.night, '{n} Nacht-Session', '{n} Nacht-Sessions')}` : ''));
   } else if (st.vert) tiles.push(tile('peak', t('Höhenmeter'), fmtInt(st.vert), t('Ø {vert} hm pro Aktivität mit Aufstieg', { vert: fmtInt(st.vert / Math.max(1, st.vertDays)) })));
+  // piste km of lift-served days (tracks only), next to the total
+  const pisteActs = days.flatMap((d) => d.acts.map(pisteOf)).filter(Boolean);
+  // shown under the hero's bar (the ski tiles stay six)
+  let pisteNote = '';
+  if ((ski || sport === 'ski') && pisteActs.length) {
+    const pm = pisteActs.reduce((a, x) => a + x.piste, 0);
+    const lm = pisteActs.reduce((a, x) => a + x.lift, 0);
+    pisteNote = t('{piste} km Piste · {lift} km Lift · {total} km gesamt ({n} mit Track)', { piste: fmtKm(pm), lift: fmtKm(lm), total: fmtKm(pm + lm), n: fmtInt(pisteActs.length) });
+  }
   if (!ski && st.distance) tiles.push(tile('route', t('Distanz'), `${fmtInt(st.distance / 1000)} km`, st.duration ? t('{time} unterwegs', { time: fmtDuration(st.duration) }) : ''));
   if (!ski && (sport === 'ski' || (sport === 'all' && st.withCat.ski))) {
     const skiDays = sport === 'ski' ? st.total : st.withCat.ski;
@@ -431,6 +440,7 @@ function viewOverview(main, { ski = false } = {}) {
             ${deltaHtml}
           </div>
           <div class="hero-bar" aria-hidden="true">${st.total ? shownCats.map((c) => `<i style="flex:${st.byCat[c.key] || 0};background:${c.color}"></i>`).join('') : ''}</div>
+          ${pisteNote ? `<div class="hero-note hero-piste">${icon('skier')}${esc(pisteNote)}</div>` : ''}
           ${mixed ? `<div class="hero-note">${t('Ein Tag mit mehreren Sportarten zählt bei jeder mit.')}</div>` : ''}
         </div>
       </div>
@@ -605,10 +615,11 @@ function paceOf(acts) {
 }
 const fmtPace = (secPerKm) => { const x = Math.round(secPerKm); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
 /** The numbers on the right of a list row: vertical and distance where there are any, then flight time, runs, pace. */
-function rowNumbers({ vertical = 0, distance = 0, air = 0, runs = 0, pace = null }) {
+function rowNumbers({ vertical = 0, distance = 0, air = 0, runs = 0, pace = null, piste = null }) {
   const n = [];
   if (vertical) n.push(`${fmtInt(vertical)} <small>${t('hm')}</small>`);
   if (distance) n.push(`${fmtKm(distance)} <small>km</small>`);
+  if (piste && piste.m > 0) n.push(`${fmtKm(piste.m)} <small>${esc(piste.word.row)}</small>`);
   if (air) n.push(`${fmtDuration(air * 60)} <small>${t('Flug')}</small>`);
   if (runs) n.push(`${runs} <small>${runs === 1 ? t('Abfahrt') : t('Abfahrten')}</small>`);
   if (pace) n.push(`${fmtPace(pace)} <small>/km</small>`);
@@ -714,7 +725,9 @@ function dayRowHtml(d, sel = null, { nested = false } = {}) {
   const hasTrack = d.tracks.length > 0;
   const runs = d.tracks.filter((tr) => tr.act.sport === 'ski' && tr.act.type === 'resort').reduce((a, tr) => a + (tr.runs || 0), 0);
   const air = d.acts.reduce((a, x) => a + (Number(x.details?.airtime_min) || 0), 0);
-  const big = rowNumbers({ vertical: d.vertical, distance: d.distance, air, runs, pace: paceOf(d.acts) });
+  const ps = d.acts.map(pisteOf);
+  const piste = ps.some(Boolean) ? { m: ps.reduce((a, x) => a + (x?.piste || 0), 0), word: pisteWord(d.acts[ps.findIndex(Boolean)]) } : null;
+  const big = rowNumbers({ vertical: d.vertical, distance: d.distance, air, runs, pace: paceOf(d.acts), piste });
   const others = d.actId ? 0 : d.activities.length - d.acts.length;
   const avy = d.acts.map((a) => a.details?.avy).find(Boolean);
   return `<div class="dayrow${nested ? ' nested' : ''}${sel === null ? '' : ' selecting'}${sel ? ' selected' : ''}" style="--c:${actColor(d.acts[0])}" data-day="${d.id}"${d.actId ? ` data-act="${d.actId}"` : ''} tabindex="0" role="${sel === null ? 'button' : 'checkbox'}"${sel === null ? '' : ` aria-checked="${sel}"`}>
@@ -952,6 +965,11 @@ function activityStats(a) {
     stat('up', t('Aufstieg'), fmtInt(sum('ascent_m')), t('hm'));
     stat('down', t('Abstieg'), fmtInt(sum('descent_m')), t('hm'));
     stat('route', t('Distanz'), fmtKm(sum('distance_m')), 'km');
+    const pl = pisteOf(a);
+    if (pl) {
+      stat('skier', pisteWord(a).stat, fmtKm(pl.piste), 'km');
+      stat('lift', t('Distanz Lift'), fmtKm(pl.lift), 'km');
+    }
     stat('clock', t('Dauer'), fmtDuration(sum('duration_s')));
     if (paceOf([a])) stat('speed', t('Pace'), fmtPace(paceOf([a])), '/km');
     stat('peak', t('Höchster Punkt'), fmtInt(max('max_ele')), 'm');
