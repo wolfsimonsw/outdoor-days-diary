@@ -71,8 +71,15 @@ data:
    [Skiline help](https://help.skiline.cc/en/support/solutions/articles/29000051689-how-do-i-request-my-data-stored-with-skiline-);
    the website has no full export, only a CSV per season).
 2. Skiline emails the data to your account's address – this can take a
-   while. It is a ZIP with `items.json`, your tickets and your ski movies.
-3. Drop the ZIP on the **Skiline** card (just `items.json` works too).
+   while. The email has **two download links**:
+   - **skiline-cc-data** (`skiline-cc-data.zip`, the big one): **use this
+     one.** It holds `items.json` with your ski days, your tickets and your
+     ski movies.
+   - **app data** (`skiline.cc-app-data.zip`, a few KB): not needed – only
+     your profile as Skiline's newsletter tool keeps it, no ski days. The
+     Skiline card refuses it ("not a Skiline export").
+3. Drop `skiline-cc-data.zip` on the **Skiline** card (just the
+   `items.json` from it works too).
 
 The preview groups the days into **trips** (days close together on the same
 ticket) and shows what happens to each day: **new**, **completes a day**
