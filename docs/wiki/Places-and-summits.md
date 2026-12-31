@@ -28,4 +28,8 @@ to apply. **Details** shows each proposal on a map with the track. One
 marker stands for the suggested place and summit; a small dot shows the
 track's highest point.
 
+Skiline days have no track: the [Skiline import](Importing.md#skiline)
+recognises the ski area from Skiline's area name or the day's lift names
+and asks in its preview where it isn't sure.
+
 Ski area and peak data © OpenStreetMap contributors, ODbL.

@@ -15,7 +15,7 @@ feature list see the [main README](../../README.md).
 
 - [Installation](Installation.md): run it with Docker in two minutes
 - [Entering activities](Entering-activities.md): the "+ Activity" button, days with several activities
-- [Importing](Importing.md): Strava, Garmin, Suunto, track files, the Excel ski log
+- [Importing](Importing.md): Strava, Garmin, Suunto, Skiline, track files, the Excel ski log
 - [Garmin Connect sync](Garmin-Connect-sync.md): new activities on their own
 
 ## Using it
