@@ -34,6 +34,8 @@
   const TOURS = ['tour', 'splitboard'];
   // paddling on rivers: flow, gauge, put-in and take-out
   const RIVER = ['kayak', 'canoe', 'whitewater'];
+  // surfing on the sea: swell, wind and tide matter; river waves have flow and gauge
+  const SEA_SURF = ['surf', 'bodyboard', 'foil'];
   const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const ASPECT_LABELS = { N: { de: 'N', en: 'N' }, NE: { de: 'NO', en: 'NE' }, E: { de: 'O', en: 'E' }, SE: { de: 'SO', en: 'SE' }, S: { de: 'S', en: 'S' }, SW: { de: 'SW', en: 'SW' }, W: { de: 'W', en: 'W' }, NW: { de: 'NW', en: 'NW' } };
   return [
@@ -192,9 +194,7 @@
       { key: 'windsurf', label: { de: 'Windsurfen', en: 'Windsurfing' }, color: '--cat-aqua', icon: 'wave' },
       { key: 'kitesurf', label: { de: 'Kitesurfen', en: 'Kitesurfing' }, color: '--cat-magenta', icon: 'wave' },
       { key: 'wingfoil', label: { de: 'Wingfoilen', en: 'Wing foiling' }, color: '--cat-violet', icon: 'wave' },
-      { key: 'surf', label: { de: 'Wellenreiten', en: 'Surfing' }, color: '--cat-blue', icon: 'wave' },
       { key: 'wakeboard', label: { de: 'Wakeboard & Wasserski', en: 'Wakeboard & water ski' }, short: { de: 'Wakeboard', en: 'Wakeboard' }, color: '--cat-yellow', icon: 'wave', assisted: true },
-      { key: 'dive', label: { de: 'Tauchen & Schnorcheln', en: 'Diving & snorkelling' }, short: { de: 'Tauchen', en: 'Diving' }, color: '--sport-other', icon: 'wave' },
     ],
     fields: [
       { key: 'spot', kind: 'text', max: 200, label: { de: 'Spot / Gewässer', en: 'Spot / water' } },
@@ -203,6 +203,74 @@
       { key: 'gauge_cm', kind: 'int', min: -1000, max: 5000, types: RIVER, label: { de: 'Pegel (cm)', en: 'Gauge (cm)' } },
       { key: 'put_in', kind: 'point', types: RIVER, label: { de: 'Einstieg', en: 'Put-in' } },
       { key: 'take_out', kind: 'point', types: RIVER, label: { de: 'Ausstieg', en: 'Take-out' } },
+    ],
+  },
+  {
+    // 1.2.1: a sport of its own (was water:surf)
+    key: 'surfing',
+    label: { de: 'Surfen', en: 'Surfing' },
+    color: '--sport-surfing',
+    icon: 'surf',
+    types: [
+      { key: 'surf', label: { de: 'Wellenreiten', en: 'Wave surfing' }, hint: { de: 'Shortboard, Longboard, Softtop', en: 'Shortboard, longboard, soft-top' }, color: '--cat-blue', icon: 'surf' },
+      { key: 'bodyboard', label: { de: 'Bodyboard & Bodysurf', en: 'Bodyboard & bodysurf' }, short: { de: 'Bodyboard', en: 'Bodyboard' }, color: '--cat-yellow', icon: 'surf' },
+      { key: 'foil', label: { de: 'Foilen', en: 'Foiling' }, hint: { de: 'Prone, Pump, SUP-Foil, E-Foil', en: 'Prone, pump, SUP foil, e-foil' }, color: '--cat-violet', icon: 'surf' },
+      { key: 'river', label: { de: 'Flusswelle', en: 'River surfing' }, hint: { de: 'z. B. Eisbach', en: 'e.g. a standing river wave' }, color: '--cat-aqua', icon: 'surf' },
+      { key: 'wavepool', label: { de: 'Surfpark & Wellenbecken', en: 'Surf park & wave pool' }, short: { de: 'Surfpark', en: 'Surf park' }, color: '--cat-magenta', icon: 'surf' },
+    ],
+    fields: [
+      { key: 'spot', kind: 'text', max: 200, label: { de: 'Spot / Break', en: 'Spot / break' } },
+      { key: 'break', kind: 'select', options: ['beach', 'reef', 'point', 'rivermouth'], types: SEA_SURF, label: { de: 'Brandung', en: 'Break' },
+        optionLabels: { beach: { de: 'Beachbreak', en: 'Beach break' }, reef: { de: 'Riffbreak', en: 'Reef break' }, point: { de: 'Pointbreak', en: 'Point break' }, rivermouth: { de: 'Flussmündung', en: 'River mouth' } } },
+      { key: 'wave_m', kind: 'num', min: 0, max: 30, label: { de: 'Wellenhöhe (m)', en: 'Wave height (m)' } },
+      { key: 'period_s', kind: 'int', min: 1, max: 30, types: SEA_SURF, label: { de: 'Periode (s)', en: 'Swell period (s)' } },
+      { key: 'wind', kind: 'select', options: ['glassy', 'offshore', 'cross', 'onshore'], types: SEA_SURF, label: { de: 'Wind', en: 'Wind' },
+        optionLabels: { glassy: { de: 'Glassy / kein Wind', en: 'Glassy / no wind' }, offshore: { de: 'Ablandig (offshore)', en: 'Offshore' }, cross: { de: 'Sideshore', en: 'Cross-shore' }, onshore: { de: 'Auflandig (onshore)', en: 'Onshore' } } },
+      { key: 'tide', kind: 'select', options: ['low', 'rising', 'high', 'falling'], types: SEA_SURF, label: { de: 'Gezeiten', en: 'Tide' },
+        optionLabels: { low: { de: 'Niedrigwasser', en: 'Low' }, rising: { de: 'Auflaufend', en: 'Rising' }, high: { de: 'Hochwasser', en: 'High' }, falling: { de: 'Ablaufend', en: 'Falling' } } },
+      // a river wave works at a certain flow / gauge
+      { key: 'flow_m3s', kind: 'num', min: 0, max: 50000, types: ['river'], label: { de: 'Durchfluss (m³/s)', en: 'Flow (m³/s)' } },
+      { key: 'gauge_cm', kind: 'int', min: -1000, max: 5000, types: ['river'], label: { de: 'Pegel (cm)', en: 'Gauge (cm)' } },
+      { key: 'waves', kind: 'int', min: 0, max: 500, label: { de: 'Wellen gesurft', en: 'Waves ridden' } },
+      { key: 'board', kind: 'text', max: 100, label: { de: 'Board', en: 'Board' }, placeholder: { de: 'z. B. 6\'2 Shortboard, 9\'0 Longboard', en: 'e.g. 6\'2 shortboard, 9\'0 longboard' } },
+      { key: 'water_temp_c', kind: 'num', min: -2, max: 40, label: { de: 'Wassertemperatur (°C)', en: 'Water temperature (°C)' } },
+      { key: 'wetsuit', kind: 'text', max: 60, label: { de: 'Neopren', en: 'Wetsuit' }, placeholder: { de: 'z. B. 4/3, Shorty, Boardshorts', en: 'e.g. 4/3, shorty, boardshorts' } },
+    ],
+  },
+  {
+    // 1.2.1: a sport of its own (was water:dive, now diving:scuba)
+    key: 'diving',
+    label: { de: 'Tauchen', en: 'Diving' },
+    color: '--sport-diving',
+    icon: 'mask',
+    types: [
+      { key: 'scuba', label: { de: 'Gerätetauchen', en: 'Scuba diving' }, short: { de: 'Tauchen', en: 'Scuba' }, color: '--cat-blue', icon: 'mask' },
+      { key: 'freedive', label: { de: 'Apnoetauchen', en: 'Freediving' }, short: { de: 'Apnoe', en: 'Freedive' }, color: '--cat-aqua', icon: 'mask' },
+      { key: 'snorkel', label: { de: 'Schnorcheln', en: 'Snorkelling' }, color: '--cat-yellow', icon: 'mask' },
+    ],
+    fields: [
+      { key: 'site', kind: 'text', max: 200, label: { de: 'Tauchplatz', en: 'Dive site' } },
+      { key: 'dive_no', kind: 'int', min: 1, max: 100000, types: ['scuba'], label: { de: 'Tauchgang Nr.', en: 'Dive no.' } },
+      { key: 'max_depth_m', kind: 'num', min: 0, max: 350, types: ['scuba', 'freedive'], label: { de: 'Max. Tiefe (m)', en: 'Max depth (m)' } },
+      { key: 'avg_depth_m', kind: 'num', min: 0, max: 350, types: ['scuba'], label: { de: 'Ø Tiefe (m)', en: 'Avg depth (m)' } },
+      { key: 'discipline', kind: 'select', options: ['CWT', 'CWTB', 'CNF', 'FIM', 'VWT', 'STA', 'DYN', 'DYNB', 'DNF'], types: ['freedive'], label: { de: 'Disziplin', en: 'Discipline' } },
+      { key: 'breath_hold_s', kind: 'int', min: 0, max: 1200, types: ['freedive'], label: { de: 'Längste Apnoe (s)', en: 'Longest breath-hold (s)' } },
+      { key: 'water_temp_c', kind: 'num', min: -2, max: 40, label: { de: 'Wassertemperatur (°C)', en: 'Water temperature (°C)' } },
+      { key: 'visibility_m', kind: 'int', min: 0, max: 100, label: { de: 'Sicht (m)', en: 'Visibility (m)' } },
+      { key: 'entry', kind: 'select', options: ['shore', 'boat'], label: { de: 'Einstieg', en: 'Entry' },
+        optionLabels: { shore: { de: 'Vom Ufer', en: 'Shore' }, boat: { de: 'Vom Boot', en: 'Boat' } } },
+      { key: 'dive_kind', kind: 'multi', options: ['reef', 'wall', 'wreck', 'cave', 'lake', 'drift', 'night', 'ice', 'deep', 'training'], types: ['scuba', 'freedive'], label: { de: 'Art', en: 'Kind' },
+        optionLabels: { reef: { de: 'Riff', en: 'Reef' }, wall: { de: 'Steilwand', en: 'Wall' }, wreck: { de: 'Wrack', en: 'Wreck' }, cave: { de: 'Höhle', en: 'Cave' }, lake: { de: 'See', en: 'Lake' }, drift: { de: 'Strömung', en: 'Drift' }, night: { de: 'Nacht', en: 'Night' }, ice: { de: 'Eis', en: 'Ice' }, deep: { de: 'Tief', en: 'Deep' }, training: { de: 'Ausbildung', en: 'Training' } } },
+      { key: 'gas', kind: 'select', options: ['air', 'nitrox', 'trimix', 'ccr'], types: ['scuba'], label: { de: 'Gas', en: 'Gas' },
+        optionLabels: { air: { de: 'Luft', en: 'Air' }, nitrox: { de: 'Nitrox', en: 'Nitrox' }, trimix: { de: 'Trimix', en: 'Trimix' }, ccr: { de: 'Rebreather (CCR)', en: 'Rebreather (CCR)' } } },
+      { key: 'o2_pct', kind: 'int', min: 21, max: 100, types: ['scuba'], showIf: { gas: 'nitrox' }, label: { de: 'O₂-Anteil (%)', en: 'O₂ (%)' } },
+      { key: 'tank_l', kind: 'num', min: 0, max: 50, types: ['scuba'], label: { de: 'Flasche (l)', en: 'Cylinder (l)' } },
+      { key: 'bar_start', kind: 'int', min: 0, max: 350, types: ['scuba'], label: { de: 'Druck Beginn (bar)', en: 'Start pressure (bar)' } },
+      { key: 'bar_end', kind: 'int', min: 0, max: 350, types: ['scuba'], label: { de: 'Druck Ende (bar)', en: 'End pressure (bar)' } },
+      { key: 'weight_kg', kind: 'num', min: 0, max: 40, types: ['scuba', 'freedive'], label: { de: 'Blei (kg)', en: 'Weights (kg)' } },
+      { key: 'suit', kind: 'select', options: ['none', 'shorty', 'wet', 'semidry', 'dry'], label: { de: 'Anzug', en: 'Suit' },
+        optionLabels: { none: { de: 'Keiner', en: 'None' }, shorty: { de: 'Shorty', en: 'Shorty' }, wet: { de: 'Nassanzug', en: 'Wetsuit' }, semidry: { de: 'Halbtrocken', en: 'Semi-dry' }, dry: { de: 'Trockenanzug', en: 'Drysuit' } } },
+      { key: 'center', kind: 'text', max: 200, types: ['scuba', 'freedive'], label: { de: 'Basis / Center', en: 'Dive centre' } },
     ],
   },
   {

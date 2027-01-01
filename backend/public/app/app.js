@@ -1958,6 +1958,9 @@ function viewMap(main) {
 
 /* ---------------- import ---------------- */
 const STRAVA_MAP_KEY = 'odd_strava_map';
+// types that moved to another sport (db.js MOVED_TYPES): remembered import choices still name the old key
+const MOVED_KEYS = { 'hiking:trail_run': 'running:trail', 'water:surf': 'surfing:surf', 'water:dive': 'diving:scuba' };
+const movedKey = (k) => MOVED_KEYS[k] || k;
 const FILES_MAP_KEY = 'odd_files_map';
 
 /** A progress bar with a line of text and a rough time left; call update() as often as you like. */
@@ -2271,7 +2274,7 @@ function viewImport(main) {
     const fmtD = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }) : '–');
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(FILES_MAP_KEY) || '{}'); } catch { /* ignore */ }
-    const choiceOf = (g) => (g.label in saved ? saved[g.label] : g.indoor ? '' : g.mapped ? `${g.mapped.sport}:${g.mapped.type}` : 'auto');
+    const choiceOf = (g) => (g.label in saved ? movedKey(saved[g.label]) : g.indoor ? '' : g.mapped ? `${g.mapped.sport}:${g.mapped.type}` : 'auto');
     const labelText = (g) => (g.label ? g.label.replace(/_/g, ' ') : t('ohne Sportart (GPX/TCX)'));
     const select = (g, i) => sportTypeSelect(choiceOf(g), `data-fmap-i="${i}" aria-label="${esc(labelText(g))}"`,
       `<option value="">${t('– nicht importieren –')}</option><option value="auto" ${choiceOf(g) === 'auto' ? 'selected' : ''}>${t('automatisch erkennen')}</option>`);
@@ -2444,7 +2447,7 @@ function viewImport(main) {
     // the last choices per Strava type win over the built-in suggestion
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(STRAVA_MAP_KEY) || '{}'); } catch { /* ignore */ }
-    const choiceOf = (x) => (x.type in saved ? saved[x.type] : x.mapped && !x.indoor ? `${x.mapped.sport}:${x.mapped.type}` : '');
+    const choiceOf = (x) => (x.type in saved ? movedKey(saved[x.type]) : x.mapped && !x.indoor ? `${x.mapped.sport}:${x.mapped.type}` : '');
     const typeSelect = (x, i) => sportTypeSelect(choiceOf(x), `data-map-i="${i}" aria-label="${esc(x.type || '–')}"`, `<option value="">${t('– nicht importieren –')}</option>`);
     out.innerHTML = `<p class="small" style="margin:14px 0 8px">${t('{n} Aktivitäten von {from} bis {to}, {files} mit Track.', { n: r.total, from: fmtD(r.from), to: fmtD(r.to), files: r.withFile })}${r.imported ? ` ${t('{n} davon sind schon importiert.', { n: r.imported })}` : ''}</p>
       <div style="overflow-x:auto"><table class="data">

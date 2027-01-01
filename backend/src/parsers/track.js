@@ -242,6 +242,7 @@ function processTrack(originalName, original, hint = '') {
   const validEle = eles.filter((e) => e !== null);
   const hrs = raw.map((p) => p.hr).filter((v) => v !== null);
   const temps = raw.map((p) => p.temp).filter((v) => v !== null);
+  const depths = raw.map((p) => p.depth).filter((v) => v != null && v >= 0 && v < 400);
   const s = parsed.summary || {};
 
   const summary = {
@@ -272,6 +273,7 @@ function processTrack(originalName, original, hint = '') {
     piste_m: null,
     min_temp: temps.length ? minOf(temps) : null,
     max_temp: temps.length ? maxOf(temps) : null,
+    max_depth_m: depths.length ? Math.round(maxOf(depths) * 10) / 10 : null, // dive computers
     start_lat: raw[0].lat,
     start_lon: raw[0].lon,
   };

@@ -33,7 +33,7 @@ test('every Strava sport type maps to a type of ours', () => {
     Ride: 'bike:road', MountainBikeRide: 'bike:mtb', EMountainBikeRide: 'bike:emtb', EBikeRide: 'bike:ebike', GravelRide: 'bike:gravel',
     Handcycle: 'bike:handcycle', Velomobile: 'bike:road', RockClimbing: 'climbing:sport',
     Swim: 'water:swim', StandUpPaddling: 'water:sup', Kayaking: 'water:kayak', Canoeing: 'water:canoe', Rowing: 'water:rowing',
-    Sail: 'water:sail', Windsurf: 'water:windsurf', Kitesurf: 'water:kitesurf', Surfing: 'water:surf',
+    Sail: 'water:sail', Windsurf: 'water:windsurf', Kitesurf: 'water:kitesurf', Surfing: 'surfing:surf',
     VirtualRide: 'fitness:indoor_bike', VirtualRun: 'fitness:treadmill', VirtualRow: 'fitness:indoor_row', Yoga: 'fitness:yoga',
     Pilates: 'fitness:yoga', WeightTraining: 'fitness:strength', Crossfit: 'fitness:hiit', HighIntensityIntervalTraining: 'fitness:hiit',
     Elliptical: 'fitness:cardio', StairStepper: 'fitness:cardio', Workout: 'fitness:workout', Dance: 'fitness:dance',

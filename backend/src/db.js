@@ -337,6 +337,8 @@ function migrateFromSkiSeasonStats() {
 // runs on every start and changes nothing once done.
 const MOVED_TYPES = [
   ['hiking', 'trail_run', 'running', 'trail'], // 0.4.0: running became a sport of its own
+  ['water', 'surf', 'surfing', 'surf'], // 1.2.1: surfing and diving became sports of their own
+  ['water', 'dive', 'diving', 'scuba'],
 ];
 
 /**
@@ -400,6 +402,14 @@ function migrate() {
   for (const [fromSport, fromType, toSport, toType] of MOVED_TYPES) {
     const n = db.prepare('UPDATE activities SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType).changes;
     if (n) console.log(`[db] moved ${n} activities from ${fromSport}:${fromType} to ${toSport}:${toType}`);
+    // training goals and gear defaults name types too
+    db.prepare('UPDATE training_goals SET sport = ?, type = ? WHERE sport = ? AND type = ?').run(toSport, toType, fromSport, fromType);
+    const from = `${fromSport}:${fromType}`, to = `${toSport}:${toType}`;
+    for (const g of db.prepare('SELECT id, defaults FROM gear WHERE defaults LIKE ?').all(`%"${from}"%`)) {
+      let list; try { list = JSON.parse(g.defaults); } catch { continue; }
+      if (!Array.isArray(list)) continue;
+      db.prepare('UPDATE gear SET defaults = ? WHERE id = ?').run(JSON.stringify([...new Set(list.map((k) => (k === from ? to : k)))]), g.id);
+    }
   }
 }
 migrate();

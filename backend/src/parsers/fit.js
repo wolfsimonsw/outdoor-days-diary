@@ -195,6 +195,7 @@ function parseFit(buf) {
       dist: r[5] !== undefined ? r[5] / 100 : null,
       speed: speedRaw !== undefined ? speedRaw / 1000 : null,
       temp: r[13] !== undefined ? r[13] : null,
+      depth: r[92] !== undefined ? r[92] / 1000 : null, // dive computers (m)
     });
   }
 

@@ -167,7 +167,15 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   totals are filled from the activity's tracks, except vertical for
   assisted types and any flight (`ASSISTED_ASCENT`, derived from the
   `assisted` flags in sports.js). A type that moves to another sport needs a
-  line in `MOVED_TYPES` (db.js), which rewrites stored rows on start.
+  line in `MOVED_TYPES` (db.js), which rewrites stored rows on start
+  (activities, training goals, gear defaults), and in `MOVED_KEYS` (app.js:
+  import choices remembered in localStorage). 1.2.1: water:surf →
+  surfing:surf, water:dive → diving:scuba (surfing and diving became sports:
+  surf, bodyboard, foil, river, wavepool / scuba, freedive, snorkel).
+  Dive computers: FIT record field 92 = depth (mm) → track `summary.max_depth_m`;
+  `fillActivityFromTracks` fills a dive's empty `max_depth_m` and
+  `water_temp_c` (its coldest reading). A FIT file without GPS imports
+  without a track, so without depth.
   `external_id`
   ('strava:<id>', 'garmin:<id>', 'fit:…', 'file:…') is unique per user: it
   keeps a re-import from duplicating anything. `normalizeDay` / `normalizeActivity` are the only

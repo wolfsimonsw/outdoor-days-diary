@@ -422,6 +422,16 @@ function fillActivityFromTracks(activityId) {
     if (details.flights == null) details.flights = Math.min(50, summaries.length);
     if (JSON.stringify(details) !== before) patch.details = JSON.stringify(details);
   }
+  if (a.sport === 'diving') {
+    // a dive computer's track: deepest point, and its coldest reading is the water
+    const details = JSON.parse(a.details || '{}');
+    const before = JSON.stringify(details);
+    const depth = Math.max(0, ...summaries.map((s) => s.max_depth_m || 0));
+    if (details.max_depth_m == null && depth && a.type !== 'snorkel') details.max_depth_m = Math.min(350, depth);
+    const temps = summaries.map((s) => s.min_temp).filter((v) => v != null);
+    if (details.water_temp_c == null && depth && temps.length) details.water_temp_c = Math.max(-2, Math.min(40, Math.min(...temps)));
+    if (JSON.stringify(details) !== before) patch.details = JSON.stringify(details);
+  }
   if (!Object.keys(patch).length) return;
   db.prepare(`UPDATE activities SET ${Object.keys(patch).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(patch), activityId);
 }

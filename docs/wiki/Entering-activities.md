@@ -27,6 +27,18 @@ activity at a time:
   *Track start* / *Track end* takes them from an attached track. The day map
   shows both as labelled dots. Without a map pin of its own the activity sits
   at its put-in (also on the Map tab).
+- **Surfing** (*Surfen*): spot / break, wave height, swell period, wind
+  (glassy, offshore, cross, onshore), tide, waves ridden, board, water
+  temperature and wetsuit. River waves (*Flusswelle*) have flow and gauge
+  instead of swell, wind and tide.
+- **Diving** (*Tauchen*: scuba, freediving, snorkelling): dive site, dive
+  number, max and average depth, water temperature, visibility, shore or boat,
+  the kind of dive (reef, wall, wreck, cave, lake, drift, night, ice, deep,
+  training), gas (air, nitrox with its O₂ %, trimix, rebreather), cylinder,
+  start and end pressure, weights, suit and dive centre; freediving adds the
+  discipline (CWT, FIM, STA, DYN …) and the longest breath-hold. A dive
+  computer's FIT file (e.g. Garmin Descent) fills the max depth and water
+  temperature when you attach or import it.
 - **Place, weather, rating, crew, notes, map pin.** These belong to each
   activity, so the tour and the flight of one day can have different places
   and crews.

@@ -2,7 +2,8 @@
 
 **More → Gear** (*Ausrüstung*) keeps track of your skis, ski boots, skins,
 splitboard, bikes, running and hiking shoes, gliders, harness, reserve,
-climbing shoes, ropes, boards and anything else.
+climbing shoes, ropes, boards, surfboards, wetsuits, dive computers,
+regulators, BCDs and anything else.
 
 ## The list
 

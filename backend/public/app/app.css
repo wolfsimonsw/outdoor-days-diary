@@ -36,6 +36,7 @@
      as a set and re-run the check (see CLAUDE.md). */
   --sport-ski: #338ced; --sport-paragliding: #8c46d3; --sport-hiking: #8eea6d; --sport-bike: #d1af5a; --sport-climbing: #ba3a88; --sport-other: #8a94a3;
   --sport-running: #e76a5b; --sport-water: #4ccac3; --sport-fitness: #9c643a;
+  --sport-surfing: #e14bf0; --sport-diving: #a6abff; /* 1.2.1, tools/check-palette.js: neighbours ok */
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -65,6 +66,7 @@
     /* light: the same checks against white and the gray --surface-2 */
     --sport-ski: #257de0; --sport-paragliding: #7429b7; --sport-hiking: #6b985b; --sport-bike: #bc7b06; --sport-climbing: #d644a4; --sport-other: #6b7585;
     --sport-running: #c0362d; --sport-water: #005e73; --sport-fitness: #763a12;
+    --sport-surfing: #a50f69; --sport-diving: #2d2dff;
   }
 }
 

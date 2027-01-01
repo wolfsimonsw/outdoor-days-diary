@@ -21,5 +21,10 @@
   { key: 'climbingshoes', label: { de: 'Kletterschuhe', en: 'Climbing shoes' }, icon: 'climb', sports: ['climbing'], unit: 'days' },
   { key: 'rope', label: { de: 'Seil', en: 'Rope' }, icon: 'climb', sports: ['climbing'], unit: 'days' },
   { key: 'board', label: { de: 'Board / Boot', en: 'Board / boat' }, icon: 'wave', sports: ['water'], unit: 'days' },
+  { key: 'surfboard', label: { de: 'Surfboard', en: 'Surfboard' }, icon: 'surf', sports: ['surfing'], unit: 'days' },
+  { key: 'wetsuit', label: { de: 'Neoprenanzug', en: 'Wetsuit' }, icon: 'wave', sports: ['surfing', 'diving', 'water'], unit: 'days' },
+  { key: 'divecomputer', label: { de: 'Tauchcomputer', en: 'Dive computer' }, icon: 'mask', sports: ['diving'], unit: 'activities' },
+  { key: 'regulator', label: { de: 'Atemregler', en: 'Regulator' }, icon: 'mask', sports: ['diving'], unit: 'activities' },
+  { key: 'bcd', label: { de: 'Tarierjacket', en: 'BCD' }, icon: 'mask', sports: ['diving'], unit: 'activities' },
   { key: 'other', label: { de: 'Sonstiges', en: 'Other' }, icon: 'pack', sports: [], unit: 'days' },
 ]);

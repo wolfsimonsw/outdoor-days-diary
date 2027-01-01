@@ -40,7 +40,7 @@
   notes, its sport and type, conditions, vertical, distance and duration,
   the sport's own fields and its own GPS tracks. The dashboard, list and
   map count activities; the ski season tab counts ski days.
-- **Sports and types** – 9 sports, 71 types, covering what Garmin and
+- **Sports and types** – 11 sports, 77 types, covering what Garmin and
   Suunto watches (every FIT sport and sub-sport) and Strava (every sport
   type) record:
   - **Ski & snowboard:** resort, ski tour, snowboard, splitboard, nordic
@@ -54,9 +54,17 @@
     cyclocross, commute, handcycle
   - **Climbing:** sport, alpine, trad, boulder, ice, gym
   - **Water sports:** open-water and pool swimming, SUP, kayak, canoe,
-    whitewater, rowing, sailing, windsurf, kitesurf, wing foil, surf,
-    wakeboard & water ski, diving & snorkelling – river trips with flow
+    whitewater, rowing, sailing, windsurf, kitesurf, wing foil,
+    wakeboard & water ski – river trips with flow
     (m³/s) or gauge (cm) and put-in / take-out on the map
+  - **Surfing:** waves, bodyboard & bodysurf, foiling, river waves, surf
+    parks – break, wave height, swell period, wind, tide, waves ridden,
+    board, water temperature, wetsuit (river waves: flow and gauge)
+  - **Diving:** scuba, freediving, snorkelling – dive site, dive number, max
+    and average depth, freediving discipline and breath-hold, water
+    temperature, visibility, shore/boat, kind of dive (reef, wreck, night …),
+    gas and O₂ %, cylinder, start/end pressure, weights, suit, dive centre;
+    a dive computer's FIT file fills max depth and water temperature
   - **Fitness & indoor:** workout, strength, HIIT, cardio machines, indoor
     cycling, treadmill, indoor rowing, yoga & mobility, dance
   - **Other:** skating, ice skating, sledding, horse riding, golf, racket
