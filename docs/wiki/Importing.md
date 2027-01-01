@@ -55,7 +55,7 @@ are skipped.
 
 The preview groups the activities by the sport the watch recorded; you choose
 what each group becomes, or "automatic". Indoor sessions without GPS are
-imported without a track.
+imported without a track. Dives from a dive computer (Garmin Descent …) come with depth, water temperature, times and the depth profile – also without GPS.
 
 For new activities from then on, use the [Garmin Connect sync](Garmin-Connect-sync.md).
 Suunto has no API for personal use.
@@ -125,6 +125,45 @@ The season CSV from the skiline.cc website is not supported: it names no
 usable ski area and has no lift km or times – the export has everything.
 
 ![The Skiline import: ski areas recognised by the lifts, one day not recognised, one with areas to pick from](images/skiline-import.webp)
+
+## Dive computer / logbook
+
+The **Dive computer / logbook** (*Tauchcomputer / Logbuch*) card imports
+dives from your logbook program or dive computer:
+
+- **UDDF** (`.uddf`), the open standard – exported by Subsurface (File →
+  Export → UDDF), Shearwater Cloud (select the dives → Export → UDDF),
+  Suunto DM5 (File → Export → UDDF), MacDive (File → Export → UDDF) and
+  divelogs.de;
+- **Subsurface XML** (`.ssrf` or `.xml`; File → Export → Subsurface XML, or
+  the logbook file itself);
+- a dive computer's **FIT file** (Garmin Descent and others), also without GPS;
+- a **ZIP** holding any of these.
+
+You see a preview first: every dive with its date, time, site, depth and
+duration, and what happens to it – **new**, **fills in** an activity you
+already have (and which fields), or **already there**. Untick a dive to
+leave it out, then **Import now**.
+
+Each dive becomes a *Diving* activity (scuba, or freediving when the log
+says apnea) on the day of its date, with start and end time, duration, the
+dive site as its place and map pin, your buddies as crew, notes, rating and
+the dive fields: dive number, max and average depth, water temperature
+(the coldest reading), visibility, gas and O₂ %, cylinder, start and end
+pressure, weights and suit. Units are converted (UDDF's Kelvin, Pascal and
+m³; feet, °F, psi, cuft and lbs). Subsurface's visibility is a star rating,
+so it isn't used.
+
+**The same dive twice.** A dive that starts within 5 minutes of a diving
+activity you already have on that day – e.g. the same dive from the Garmin
+sync – or has the same dive number is not added again: that activity only
+gets what it lacks (nothing is overwritten) and the depth profile. It works
+the other way round, too: a FIT dive from the Garmin export or sync completes
+a dive imported from your logbook. Importing the same file again adds
+nothing.
+
+The **depth profile** shows in the day view under the dive (see
+[Entering activities](Entering-activities.md)).
 
 ## Single track files
 

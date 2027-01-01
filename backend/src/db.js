@@ -319,6 +319,17 @@ const SCHEMA = `
     PRIMARY KEY (activity_id, gear_id)
   );
   CREATE INDEX IF NOT EXISTS activity_gear_gear ON activity_gear(gear_id);
+
+  -- A dive's depth profile (dive-import.js: UDDF, Subsurface, FIT of a dive
+  -- computer). Not a track: dives usually have no positions. Loaded by the day
+  -- view only (GET /api/dives/profiles), never with GET /api/days.
+  CREATE TABLE IF NOT EXISTS dive_profiles (
+    activity_id INTEGER PRIMARY KEY REFERENCES activities(id) ON DELETE CASCADE,
+    start_local TEXT,          -- 'YYYY-MM-DDTHH:MM:SS', the dive's own time
+    start_utc TEXT,            -- ISO, when the log says which zone
+    points TEXT NOT NULL,      -- JSON [[sec, depth m, temp °C | null], ...] (≤ 500)
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `;
 
 /**

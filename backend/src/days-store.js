@@ -473,6 +473,8 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   if (!keep || !drop || keep.id === drop.id || keep.day_id !== drop.day_id) throw new InputError('Two different activities of the same day are needed');
   assertNotShared(keep); assertNotShared(drop);
   db.prepare('UPDATE tracks SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
+  // a dive's depth profile (dive-import.js) goes along unless the kept one has its own
+  db.prepare('UPDATE OR IGNORE dive_profiles SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
   const out = { ...keep, details: { ...JSON.parse(drop.details || '{}'), ...JSON.parse(keep.details || '{}') } };
   for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'location', 'squad', 'weather', 'rating']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
   if (!empty(drop.notes) && drop.notes !== out.notes) out.notes = empty(out.notes) ? drop.notes : `${out.notes}\n\n${drop.notes}`.slice(0, 5000);

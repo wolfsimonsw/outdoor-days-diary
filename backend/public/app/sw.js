@@ -9,7 +9,7 @@
 const SHELL = 'odd-shell-v1';
 const DATA = 'odd-data-v1';
 const PRECACHE = ['/app/', '/app/app.css', '/app/sports.js', '/app/i18n.js', '/app/lib.js', '/app/charts.js', '/app/maps.js',
-  '/app/training.js', '/app/gear.js', '/app/passes.js', '/app/costs.js', '/app/family.js', '/app/milestones-data.js', '/app/milestones.js', '/app/immich.js', '/app/api-keys.js', '/app/app.js', '/app/ftt-resorts.js', '/app/gear-kinds.js', '/app/manifest.webmanifest', '/brand/icon.svg', '/brand/favicon.svg',
+  '/app/training.js', '/app/gear.js', '/app/passes.js', '/app/costs.js', '/app/family.js', '/app/milestones-data.js', '/app/milestones.js', '/app/immich.js', '/app/api-keys.js', '/app/divelog.js', '/app/app.js', '/app/ftt-resorts.js', '/app/gear-kinds.js', '/app/manifest.webmanifest', '/brand/icon.svg', '/brand/favicon.svg',
   '/brand/icon-192.png', '/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css'];
 const DATA_PATHS = [/^\/api\/auth\/me$/, /^\/api\/days$/, /^\/api\/training$/, /^\/api\/crew$/, /^\/api\/gear$/, /^\/api\/passes$/, /^\/api\/milestones$/, /^\/health$/];
 

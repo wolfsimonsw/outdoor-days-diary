@@ -36,9 +36,12 @@ activity at a time:
   the kind of dive (reef, wall, wreck, cave, lake, drift, night, ice, deep,
   training), gas (air, nitrox with its O₂ %, trimix, rebreather), cylinder,
   start and end pressure, weights, suit and dive centre; freediving adds the
-  discipline (CWT, FIM, STA, DYN …) and the longest breath-hold. A dive
-  computer's FIT file (e.g. Garmin Descent) fills the max depth and water
-  temperature when you attach or import it.
+  discipline (CWT, FIM, STA, DYN …) and the longest breath-hold.
+  A dive computer's FIT file (e.g. Garmin Descent) or a dive log (UDDF,
+  Subsurface – see [Importing](Importing.md#dive-computer--logbook)) fills
+  these fields, and the day view then shows the **depth profile**: depth
+  downwards over the minutes of the dive; tap or move along it to read depth,
+  time and temperature, "Table" lists the values.
 - **Place, weather, rating, crew, notes, map pin.** These belong to each
   activity, so the tour and the flight of one day can have different places
   and crews.

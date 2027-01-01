@@ -64,7 +64,7 @@
     and average depth, freediving discipline and breath-hold, water
     temperature, visibility, shore/boat, kind of dive (reef, wreck, night …),
     gas and O₂ %, cylinder, start/end pressure, weights, suit, dive centre;
-    a dive computer's FIT file fills max depth and water temperature
+    dive logs (UDDF, Subsurface) and dive computers' FIT files fill them, with a depth profile
   - **Fitness & indoor:** workout, strength, HIIT, cardio machines, indoor
     cycling, treadmill, indoor rowing, yoga & mobility, dance
   - **Other:** skating, ice skating, sledding, horse riding, golf, racket
@@ -211,6 +211,12 @@
   lift names (~9,600 lifts of the Alpine countries, Japan and Canada, from
   OpenStreetMap; times in the area's time zone); where that isn't certain,
   the preview asks and offers the areas found.
+- **Dive logs** (More → Import → "Dive computer / logbook"): UDDF (Shearwater Cloud, Suunto DM5,
+  MacDive, divelogs.de, Subsurface), Subsurface XML or a dive computer's FIT file – or a ZIP of them.
+  Each dive becomes a diving activity with time, depth, site and its GPS, buddies, gas, cylinder,
+  pressures, water temperature, weights and suit, and a depth profile in the day view. A dive you
+  already have (e.g. from the Garmin sync) is only completed; importing again adds nothing. FIT dives
+  from Garmin Descent & co. now bring depth, temperature and the profile also without GPS.
 - **Garmin and Suunto bulk import.** Drop Garmin's account export
   ("Export Your Data") or the Suunto app's data export – or several ZIPs,
   loose `.fit`/`.gpx`/`.tcx`/`.igc` files, or a whole unpacked folder.

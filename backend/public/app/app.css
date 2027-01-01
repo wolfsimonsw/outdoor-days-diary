@@ -1254,3 +1254,17 @@ body.readonly #api-card { display: none !important; }
   .ak-exp { grid-template-columns: minmax(0, 1fr); }
 }
 @media (pointer: coarse) { .ak-scope input { width: 20px; height: 20px; margin-top: 1px; } }
+/* dive logs (divelog.js): import preview rows, day-view depth profile */
+.dive-list { display: grid; gap: 0; max-height: 60vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+.dive-row { display: grid; gap: 3px; min-width: 0; padding: 9px 0; border-top: 1px solid var(--border); }
+.dive-row:first-child { border-top: none; }
+.dive-row .check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--text); }
+.dive-row .muted.small { overflow-wrap: anywhere; }
+.dive-fills { color: var(--text-2); overflow-wrap: anywhere; }
+.dive-profile { padding: 12px 14px; display: grid; gap: 6px; min-width: 0; margin: 0; }
+.dive-profile-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.dive-profile-head .muted { overflow-wrap: anywhere; }
+.dive-chart svg { height: 160px; }
+.dive-readout { min-height: 1.3em; }
+.dive-table summary { cursor: pointer; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.dive-table .table-scroll { max-height: 260px; overflow: auto; margin-top: 6px; }

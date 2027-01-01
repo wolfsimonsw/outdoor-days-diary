@@ -17,6 +17,8 @@ const store = require('./days-store');
 const { suggestSport, probeTrack } = require('./parsers/track');
 const { saveTrack, linkTrack } = require('./routes/tracks');
 const { fillDay } = require('./place-guess');
+const { diveFromFit } = require('./parsers/dive-log');
+const diveImport = require('./dive-import');
 
 const DUP_WINDOW_MS = 2 * 60 * 1000;
 
@@ -131,9 +133,39 @@ function createImporter(userId, { tz = 0 } = {}) {
     }
     if (o.skipIndoor && isIndoor(mapped)) { dropTrack(); report.skipped++; return 'skipped'; }
 
+    // a dive computer's FIT file: depth, water temperature and the depth
+    // profile come from all its records – most have no GPS at all (no_gps:
+    // no track), a Descent only at the surface (the track's depth is shallow)
+    let dive = null;
+    if (mapped.sport === 'diving' && o.buf) {
+      try { dive = diveFromFit(o.buf, { tz }); } catch { dive = null; }
+    }
+
     const offset = p.utcOffsetMin ?? track?.utc_offset_min;
-    const date = o.date || track?.local_date || (offset != null ? dateAt(start, offset) : dateAt(start, -tz));
+    const date = o.date || track?.local_date || (offset != null ? dateAt(start, offset) : dateAt(start, -tz)) || dive?.start_local?.slice(0, 10);
     if (!date) { dropTrack(); err(label, 'kein Datum'); return 'error'; }
+
+    // the same dive from a dive log (UDDF, Subsurface) already there: only its
+    // empty fields are filled, the track (if any) joins it
+    const twin = dive ? diveImport.findTwin(userId, dive, { tz }) : null;
+    if (twin) {
+      try {
+        db.transaction(() => {
+          const hasTracks = !!track || !!db.prepare('SELECT 1 FROM tracks WHERE activity_id = ?').get(twin.id);
+          const { row, fields } = diveImport.mergeDive(twin, dive, { hasTracks });
+          if (!twin.external_id && externalId && !known(externalId)) { row.external_id = externalId; fields.push('external_id'); }
+          if (fields.length) store.updateActivity(twin.id, row);
+          diveImport.saveProfile(twin.id, dive);
+          if (track) { linkTrack(track.id, twin.id); report.tracks++; } else store.touchDay(twin.day_id);
+        })();
+      } catch (e) {
+        dropTrack();
+        err(label, e.message);
+        return 'error';
+      }
+      report.duplicates++;
+      return 'duplicate';
+    }
 
     let dayId;
     try {
@@ -157,9 +189,11 @@ function createImporter(userId, { tz = 0 } = {}) {
           duration_s: track ? null : num(p.moving_s ?? t.moving_s ?? p.elapsed_s ?? t.elapsed_s, 30 * 86400),
           vertical_m: track || store.isAssisted(mapped) ? null : num(p.ascent_m ?? t.ascent_m, 20000),
           notes: note, // the recording's name and description belong to this activity
+          ...(dive ? diveImport.fitDiveFields(dive, mapped.type, { withTrack: !!track }) : {}),
         });
         const pos = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM activities WHERE day_id = ?').get(dayId).p;
         const actId = store.insertActivity(userId, dayId, { ...act, position: pos, external_id: externalId });
+        if (dive) diveImport.saveProfile(actId, dive);
         if (track) { linkTrack(track.id, actId); report.tracks++; } else store.touchDay(dayId);
       })();
     } catch (e) {

@@ -70,6 +70,7 @@ const strava = require('./routes/strava');
 
 app.use('/api/import/strava', strava);
 app.use('/api/import/files', require('./routes/files'));
+app.use('/api/dives', require('./routes/dives')); // dive logs: import + depth profiles (dive-import.js)
 app.use('/api/garmin', require('./routes/garmin'));
 app.use('/api/import', require('./routes/import'));
 app.use('/api/crew', require('./routes/crew').router);

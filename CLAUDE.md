@@ -38,6 +38,11 @@ backend/src/api-keys.js       API keys (1.2.3): scopes, create/list/revoke (sha2
                               rate limit for /api/v1; routes/api-keys.js (management, session),
                               routes/api-v1.js (the read API); public/app/api-keys.js (Mehr card,
                               admin dialog, token shown once)
+backend/src/dive-import.js    dive logs (1.2.5): UDDF / Subsurface XML / FIT (+ ZIP) → diving activities,
+                              the same dive twice (±5 min / dive no.) only fills empty fields,
+                              dive_profiles; parsers/dive-log.js (hand-written, streamed XML);
+                              routes/dives.js (POST /api/dives/import, GET /api/dives/profiles);
+                              public/app/divelog.js (Import card, day-view depth profile)
 backend/src/milestones.js     milestones (1.1.21): records per person, paired accounts' records
                               read-only; routes/milestones.js (GET/POST/PUT/DELETE /api/milestones)
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
@@ -147,7 +152,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   the calendar year, `season` the ski season (Aug 1 – Jul 31, "2025/26");
   both are derived from a date. `day_count` > 1 for multi-day entries
   ("Ischgl (Feb) 2 Days"); every statistic weights by it. `source` is
-  manual | xlsx | track | strava | garmin | suunto. Coordinates: `coord_source` is 'track'
+  manual | xlsx | track | strava | garmin | suunto | skiline | shared | divelog. Coordinates: `coord_source` is 'track'
   (from an attached track: summit for types flagged `summit`, else start),
   'manual' (user pin; wins over everything) or 'approx' (from `places.js`
   by name) – per activity, like the place.
@@ -178,8 +183,8 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   surf, bodyboard, foil, river, wavepool / scuba, freedive, snorkel).
   Dive computers: FIT record field 92 = depth (mm) → track `summary.max_depth_m`;
   `fillActivityFromTracks` fills a dive's empty `max_depth_m` and
-  `water_temp_c` (its coldest reading). A FIT file without GPS imports
-  without a track, so without depth.
+  `water_temp_c` (its coldest reading); dive logs and FIT dives without GPS: see
+  "Dive logs" below.
   `external_id`
   ('strava:<id>', 'garmin:<id>', 'fit:…', 'file:…') is unique per user: it
   keeps a re-import from duplicating anything. `normalizeDay` / `normalizeActivity` are the only
@@ -328,6 +333,35 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   unverified; a refused key is always refused. Media go through the server
   with short-lived tickets (`POST /api/immich/ticket`). Tests: a stand-in
   Immich on port 0 with made-up assets (test/immich.test.js).
+- Dive logs (1.2.5, `dive-import.js`, `parsers/dive-log.js`; Import card "Tauchcomputer / Logbuch",
+  `POST /api/dives/import?mode=preview|import`, stateless like Skiline). Formats: UDDF (SI units:
+  depth m, temperature **Kelvin**, pressure **Pascal**, volume **m³** – values that clearly are °C /
+  bar / litres already are kept), Subsurface XML (`<divelog>`, values with units; ft, F, psi, lbs and
+  cuft – water volume from the working pressure – converted; its `visibility` is stars, not metres,
+  so left out; `dctype`/`divemode` Freedive → freedive, CCR/PSCR → gas ccr), FIT of a dive computer
+  (all records with field 92, with or without GPS), and a ZIP of them (entry by entry via a temp file).
+  XML is read 1 MB at a time (`scanDiveXml`: the part before the first `<dive>` = sites, gases,
+  buddies, equipment; then one dive at a time), profiles kept as JSON text – a 287 MB made-up UDDF
+  (2000 dives × 1000 samples) peaks at ~220 MB RSS. One dive → activity `diving:<scuba|freedive>`
+  on the day of its local date (`findDay`, new day source 'divelog'): time_from/time_to, duration,
+  location + details.site = site name, lat/lon = site GPS (manual pin), squad = buddies, notes,
+  rating (UDDF 1–10 halved, Subsurface stars), details (dive no., max/avg depth, coldest temperature,
+  visibility, gas air/nitrox/trimix/ccr + O₂ % for nitrox, cylinder l, start/end bar, weights,
+  suit → none/shorty/wet/semidry/dry by keyword, freedive breath-hold = duration); values outside
+  a field's range are left out. external_id `dive:<sha1(device | start_local)>` (a FIT's own
+  `fit:<serial>:<created>`). The same dive twice: a diving activity of that date starting within ±5
+  min (time_from, the stored profile's start, its tracks' start) or with the same dive number gets
+  only EMPTY fields (`mergeDive`) and the profile if it has none; an activity used by one dive of a run
+  is no candidate for another (freedive sessions). The watch import (`activity-import.js`, bulk + Garmin
+  sync) does the same for a FIT dive: details and (without a track) times from all records
+  (`diveFromFit` – a Descent has GPS only at the surface, so the track's depth is too shallow), the
+  profile, and a twin from a dive log is filled instead of adding a second activity (counted as
+  duplicate). Depth profiles: table `dive_profiles` (activity_id PK, ON DELETE CASCADE; start_local,
+  start_utc, points JSON `[[sec, m, °C|null]]` ≤ 500 – the deepest sample of each time bucket), never a
+  `tracks` row; `mergeActivities` moves it along. Loaded only by the day view
+  (`GET /api/dives/profiles?ids=`, ≤ 50; a family copy shows its original's) – never in GET /api/days.
+  Day view: `mountDiveProfiles` (divelog.js), depth downwards, minutes along, crosshair + readout,
+  `data-tip` for the mouse, "Tabelle". Tests: test/dive-import.test.js (made-up logs).
 - Milestones (1.1.21, only with `users.family` on): `milestones` rows (user,
   crew_id – NULL = the user –, key from milestones-data.js or 'custom' + title,
   date, activity_id, note); one row per user + person + key (POST upserts),

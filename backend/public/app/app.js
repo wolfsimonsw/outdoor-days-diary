@@ -1094,7 +1094,7 @@ async function openDay(id) {
     </div>
     <div class="drawer-body">
       <div class="day-hero">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${all.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(all.rating)}${'☆'.repeat(5 - all.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : day.source === 'garmin' ? `<span class="badge neutral">${t('aus Garmin')}</span>` : day.source === 'suunto' ? `<span class="badge neutral">${t('aus Suunto')}</span>` : day.source === 'skiline' ? `<span class="badge neutral">${t('aus Skiline')}</span>` : day.source === 'shared' && day.activities.every((a) => a.shared) ? `<span class="badge neutral">${t('geteilt')}</span>` : ''}</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${day.activities.map((a) => `<span class="badge cat" style="--c:${actColor(a)}">${esc(actLabel(a))}</span>`).join('')}${periodBadge ? `<span class="badge neutral">${esc(periodBadge)}</span>` : ''}${all.rating ? `<span class="stars" style="font-size:15px">${'★'.repeat(all.rating)}${'☆'.repeat(5 - all.rating)}</span>` : ''}${day.source === 'xlsx' ? `<span class="badge neutral">${t('aus Excel')}</span>` : day.source === 'strava' ? `<span class="badge neutral">${t('aus Strava')}</span>` : day.source === 'garmin' ? `<span class="badge neutral">${t('aus Garmin')}</span>` : day.source === 'suunto' ? `<span class="badge neutral">${t('aus Suunto')}</span>` : day.source === 'skiline' ? `<span class="badge neutral">${t('aus Skiline')}</span>` : day.source === 'divelog' ? `<span class="badge neutral">${t('aus Tauchlog')}</span>` : day.source === 'shared' && day.activities.every((a) => a.shared) ? `<span class="badge neutral">${t('geteilt')}</span>` : ''}</div>
         <h1>${esc(dayName(all))}</h1>
         <div class="when">${esc(fmtDayDate(day))}${tracks[0]?.start_time ? ` · ${t('{time} Uhr', { time: new Date(tracks[0].start_time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) })}` : ''}</div>
       </div>
@@ -1115,6 +1115,8 @@ async function openDay(id) {
   el.querySelector('[data-add-act]').addEventListener('click', () => openForm(day));
   // photos and videos from the user's Immich (immich.js), when set up
   if (typeof mountDayPhotos === 'function' && App.immich?.configured !== false) mountDayPhotos(el, day).catch(() => {});
+  // depth profiles of dives (divelog.js), loaded only here – GET /api/days never carries them
+  if (typeof mountDiveProfiles === 'function') mountDiveProfiles(el, day).then((ctls) => ctls.forEach((c) => cleanups.push(() => c.destroy()))).catch(() => {});
   // a shared activity leaves this log (and is not shared again); the original stays
   el.querySelectorAll('[data-unshare]').forEach((b) => b.addEventListener('click', async () => {
     const a = day.activities.find((x) => x.id === Number(b.dataset.unshare));
@@ -2127,6 +2129,7 @@ function viewImport(main) {
           <p class="small muted">${t('Du kannst den Export jede Saison wieder importieren: Ein Tag, den es schon gibt, bekommt nur, was ihm noch fehlt – nichts wird überschrieben oder doppelt angelegt. Hat Skiline einen Tag mehrfach, fragt die Vorschau, welcher Eintrag zählt.')}</p>
         </details>
       </section>
+      ${diveImportCardHtml()}
       <section class="card">
         <div class="card-head"><div><h2>${t('Orte und Gipfel ergänzen')}</h2><div class="card-sub">${t('Für Tage mit Track, aber ohne Ort oder Gipfel – z. B. ältere Importe')}</div></div></div>
         <p class="muted small" style="margin:0 0 10px">${t('Die App schlägt vor, was die Tracks hergeben: deinen eigenen Ortsnamen aus der Nähe, sonst den erreichten Gipfel oder das Skigebiet (aus OpenStreetMap). Du wählst, was übernommen wird; Eingetragenes bleibt immer. Neue Importe bekommen das automatisch.')}</p>
@@ -2159,6 +2162,7 @@ function viewImport(main) {
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
     zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files.length) handler([...e.dataTransfer.files]); });
   }
+  wireDiveImport(main);
 
   main.querySelector('#pp-find').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
