@@ -647,6 +647,7 @@ const EN = {
   'Werte für {n} Tour setzen': 'Set values for {n} tour',
   'Werte für {n} Touren setzen': 'Set values for {n} tours',
   'Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.': 'Only ticked fields change – with an empty value they are cleared. Everything else stays as it is.',
+  'Felder der Aktivität': 'Activity fields',
   'Übernehmen': 'Apply',
   '{n} Tour geändert': '{n} tour changed',
   '{n} Touren geändert': '{n} tours changed',

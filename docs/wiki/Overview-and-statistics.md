@@ -22,7 +22,10 @@ Every chart has a tooltip and a **Table** toggle.
 The **Ski season** tab (*Skisaison*) is the overview just for skiing, by ski season
 (Aug 1 – Jul 31, written "2025/26"). It counts **ski days**: resort days, ski tours and
 cross-country, tour vertical, powder and bluebird days. It links to the
-[Tour log](Tour-log.md). Each account can hide the tab under
+[Tour log](Tour-log.md). **All days** (*Alle Tage*, under *Recent*) opens the
+**Ski days** list (*Skitage*): only skiing, filtered by ski season with the
+same season chips, counted in ski days, with its own search, type filter and
+[bulk edit](Days-list-and-bulk-edit.md#editing-several-at-once). Each account can hide the tab under
 *More → Show the "Ski season" tab*.
 
 **Piste km:** for resort and snowboard days with a GPS track, the distance
@@ -78,7 +81,9 @@ pass – and the *FTT resort …* picker next to the place (which fills in `FTT`
 Each card shows its validity, **€ per day**, your price or share, what the pass
 **saved** compared with day tickets (or from which day it **pays off**), and a
 table per person with days, price and € per day, plus the family total. The
-Ski season tab shows every pass valid in the chosen season; the Overview with
+Ski season tab shows the passes saved for the chosen season (an FTT, valid 1 Oct –
+30 Sep, is not shown again in the next season even though its validity reaches
+into that season's August and September); the Overview with
 the *Hiking*, *Paragliding* or *Bike* chip shows the passes used for that sport
 in the chosen year (the Gravity Card under Bike). With **All seasons** (or all
 years) chosen, a table lists every pass with its cost per day. Days on a day

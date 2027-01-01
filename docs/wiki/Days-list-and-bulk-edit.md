@@ -18,6 +18,10 @@ On a phone, and a day opened from the list:
   show their pace too.
 - The counts in the list are activities.
 
+The Ski season tab has a list of its own: **All days** there opens **Ski days**
+(*Skitage*) – only skiing, filtered by ski season, counted in ski days. It
+has the same search, filters and *Edit several*.
+
 ## Editing several at once
 
 ![Several activities selected in the Days list](images/days-select.webp)
@@ -33,6 +37,11 @@ select everything after a search or filter. Then:
   - sport/type, e.g. all trail runs → road runs. "From" narrows the change to
     one type of the selection. Fields the new type doesn't have are removed.
   - gear: add or remove an item
+  - **activity fields** (*Felder der Aktivität*): every field of the selected
+    activities' types – *Lift pass* (with the FTT / pass chips), *Price*,
+    *Lift rides*, *Piste km*, tour fields, flight fields … A field only some of
+    the selection has shows how many, e.g. "Lift pass (5/6)", and is set on
+    those only.
 - **Delete …** (*Löschen …*): deletes the selected activities with their tracks. A day left
   empty goes too.
 

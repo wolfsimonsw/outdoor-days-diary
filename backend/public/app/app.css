@@ -841,6 +841,7 @@ table.dup-table td, table.dup-table thead th { white-space: pre-line; vertical-a
 .bulk-row.on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .bulk-row .check { color: var(--text); font-weight: 600; }
 @media (max-width: 520px) { .bulk-row { grid-template-columns: 1fr; gap: 4px; } }
+.bulk-sep { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); margin: 18px 8px 8px; }
 /* big map for placing the pin */
 .bigmap-dialog { width: min(1200px, 100%); height: min(860px, calc(100vh - 40px)); display: flex; flex-direction: column; padding: 16px; }
 .bigmap-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }

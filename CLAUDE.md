@@ -467,12 +467,20 @@ once a season.
   all its day's activities): `dayBulkDialog`
   sends only the ticked fields to `POST /api/days/bulk-edit`
   (`bulkEditActivities`: location, weather, squad, rating, notes,
-  conditions; `addSquad` adds names without doubles; `retype` { sport, type }
+  conditions; `addSquad` adds names without doubles; `details` { field: value }
+  = any detail field of sports.js, set on the activities whose (new) type has
+  it, the rest skipped, refused if none has it – the dialog's "Felder der
+  Aktivität" lists the selected types' fields with "(n/m)" when only some
+  have one; `retype` { sport, type }
   – the dialog's "von" narrows the type change to one type of the selection,
   sent as a second request; details the new type lacks are dropped by
   normalizeActivity); "Löschen …" → `POST /api/days/bulk-delete`
   (`bulkDeleteActivities`: a day left empty goes too; then the track files).
-  Both refuse everything if one id is not the user's. The map pins per
+  Both refuse everything if one id is not the user's. The Skisaison tab's
+  "Alle Tage" opens `#/skidays` = `viewDays(main, { ski: true })`: only
+  skiing, the ski season chips (`activePeriod('season', 'ski')`), counted
+  in days, own search/type filter (`App.skiFilters`), same bulk edit;
+  highlights the Skisaison tab (Tage when that tab is off). The map pins per
   activity position (`placeRows`), the day map too.
   Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
   tours of the chosen season with the tour fields of sports.js (summit,

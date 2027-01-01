@@ -18,7 +18,8 @@
 //                                         same detail values on many activities ('' clears)
 //   POST   /api/days/bulk-edit           { activities: [ids], set: { location, weather, squad,
 //                                         rating, notes, conditions }, addSquad, retype: { sport,
-//                                         type }, addGear: [ids], removeGear: [ids] }
+//                                         type }, addGear: [ids], removeGear: [ids], details: { field:
+//                                         value } – only where the (new) type has the field }
 //                                         (Tage → "Mehrere bearbeiten")
 //   POST   /api/days/bulk-delete         { activities: [ids] } – with tracks; emptied days go too
 //   POST   /api/days/:id/merge            { from: dayId } – that day's activities into this one

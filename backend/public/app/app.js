@@ -15,6 +15,7 @@ const App = {
   periods: { year: localStorage.getItem(`${PERIOD_KEY}year`), season: localStorage.getItem(`${PERIOD_KEY}season`) },
   view: null,
   filters: { q: '', cat: 'all' },
+  skiFilters: { q: '', cat: 'all' }, // the Skisaison tab's own list (#/skidays)
   cleanup: [],
   drawer: null,
   version: null,
@@ -243,15 +244,16 @@ function route() {
 function renderView(view) {
   runCleanup();
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
+  if (view === 'skidays' && !App.user.skiTab) view = 'days';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' ? 'ski' : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, costs: viewCosts, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, costs: viewCosts, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -471,7 +473,7 @@ function viewOverview(main, { ski = false } = {}) {
     </div>
     <div class="grid cols-2">
       <section class="card"><div class="card-head"><div><h2>${t('Bestwerte')}</h2><div class="card-sub">${st.trackCount ? tn(st.trackCount, '{n} GPS-Track · {km} km aufgezeichnet', '{n} GPS-Tracks · {km} km aufgezeichnet', { km: fmtInt(st.trackKm) }) : t('Importier Tracks von Uhr oder Vario für mehr Bestwerte')}</div></div></div><div id="c-records"></div></section>
-      <section class="card"><div class="card-head"><div><h2>${t('Zuletzt')}</h2></div><div class="spacer"></div><a class="btn sm ghost" href="#/days">${ski ? t('Alle Tage') : t('Alle Aktivitäten')}</a></div><div id="c-recent" class="daylist"></div></section>
+      <section class="card"><div class="card-head"><div><h2>${t('Zuletzt')}</h2></div><div class="spacer"></div><a class="btn sm ghost" href="${ski ? '#/skidays' : '#/days'}">${ski ? t('Alle Tage') : t('Alle Aktivitäten')}</a></div><div id="c-recent" class="daylist"></div></section>
     </div>`}
     <footer class="app-foot">${versionText()}</footer>`;
   wireBars(main);
@@ -751,20 +753,30 @@ function wireDayRows(el) {
 /** Tage → "Mehrere bearbeiten": kept while the app is open, like the Tourenbuch's TB. */
 const DS = { select: false, sel: new Set() };
 
-function viewDays(main) {
-  const sport = activeSport();
-  const kind = activeKind();
-  const period = activePeriod();
+/**
+ * Tage: one row per activity, filtered by the sport and period chips.
+ * `ski` = the Skisaison tab's own list (#/skidays, "Alle Tage" there): only
+ * skiing, ski seasons as its filter (the Skisaison tab's period), counted
+ * in days like that tab; search and type filter of its own (App.skiFilters).
+ */
+function viewDays(main, { ski = false } = {}) {
+  const sport = ski ? 'ski' : activeSport();
+  const kind = ski ? 'season' : activeKind();
+  const period = ski ? activePeriod('season', 'ski') : activePeriod();
+  const F = ski ? App.skiFilters : App.filters;
+  const sDays = () => sportDays(sport);
   // selection = activity ids (rows are per activity)
-  const pool = new Map(inPeriod(sportDays(), period).flatMap((d) => d.acts.map((a) => [a.id, a])));
+  const pool = new Map(inPeriod(sDays(), period, kind).flatMap((d) => d.acts.map((a) => [a.id, a])));
   for (const id of DS.sel) if (!pool.has(id)) DS.sel.delete(id);
   const cats = catsFor(sport);
-  const shownCats = cats.filter((c) => sportDays().some((d) => d.cats.includes(c.key)));
-  if (App.filters.cat !== 'all' && App.filters.cat !== 'track' && !shownCats.some((c) => c.key === App.filters.cat)) App.filters.cat = 'all';
+  const shownCats = cats.filter((c) => sDays().some((d) => d.cats.includes(c.key)));
+  if (F.cat !== 'all' && F.cat !== 'track' && !shownCats.some((c) => c.key === F.cat)) F.cat = 'all';
+  const selectBtn = App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '';
   main.innerHTML = `
-    ${pageHead(sport === 'all' ? t('Tage') : esc(sportLabel(sport)), { extra: App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '' })}
+    ${ski ? pageHead(t('Skitage'), { ski: true, extra: `<a class="btn sm ghost" href="#/ski">${icon('back')}${t('Skisaison')}</a>${selectBtn}` })
+    : pageHead(sport === 'all' ? t('Tage') : esc(sportLabel(sport)), { extra: selectBtn })}
     <div class="filters">
-      <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(App.filters.q)}"></label>
+      <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(F.q)}"></label>
       <div class="seg" id="catseg">
         <button data-cat="all">${t('Alle')}</button>
         ${shownCats.length > 1 ? shownCats.map((c) => `<button data-cat="${c.key}"><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</button>`).join('') : ''}
@@ -783,17 +795,18 @@ function viewDays(main) {
   let shown = [];
   const draw = () => { drawList(); drawBulk(); };
   const drawList = () => {
-    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.cat === App.filters.cat));
-    const q = App.filters.q.trim().toLowerCase();
-    const rows = inPeriod(sportDays(), period).sort(byDateDesc).flatMap(actRows).filter((d) => {
-      if (App.filters.cat === 'track') { if (!d.tracks.length) return false; } else if (App.filters.cat !== 'all' && !d.cats.includes(App.filters.cat)) return false;
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.cat === F.cat));
+    const q = F.q.trim().toLowerCase();
+    const rows = inPeriod(sDays(), period, kind).sort(byDateDesc).flatMap(actRows).filter((d) => {
+      if (F.cat === 'track') { if (!d.tracks.length) return false; } else if (F.cat !== 'all' && !d.cats.includes(F.cat)) return false;
       if (!q) return true;
       return [d.location, d.conditions, d.squad, d.weather, d.notes, d.date, ...d.acts.flatMap((a) => [actLabel(a), sportLabel(a.sport), ...Object.values(a.details || {})])]
         .some((v) => String(v ?? '').toLowerCase().includes(q));
     });
     shown = rows;
-    // the list counts activities (the ski tab counts days)
-    const dayCount = (rs) => rs.reduce((a, r) => a + (r.day_count || 1), 0);
+    // the list counts activities; the ski list counts days, like the Skisaison tab
+    const dayCount = (rs) => (ski ? [...new Map(rs.map((r) => [r.id, r.day_count || 1])).values()] : rs.map((r) => r.day_count || 1)).reduce((a, n) => a + n, 0);
+    const countText = (n) => (ski ? tn(n, '{n} Skitag', '{n} Skitage', { n: fmtInt(n) }) : tn(n, '{n} Aktivität', '{n} Aktivitäten', { n: fmtInt(n) }));
     if (!App.days.length) { list.innerHTML = emptyState(); wireEmptyState(list); return; }
     if (!rows.length) { list.innerHTML = `<div class="card empty-state"><h2>${t('Nichts gefunden')}</h2><p>${t('Keine Tage passen zu deiner Auswahl.')}</p></div>`; return; }
     const groups = [];
@@ -806,10 +819,10 @@ function viewDays(main) {
     const total = dayCount(rows);
     const vert = rows.reduce((a, d) => a + d.vertical, 0);
     const dist = rows.reduce((a, d) => a + (d.distance || 0), 0);
-    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${tn(total, '{n} Aktivität', '{n} Aktivitäten', { n: fmtInt(total) })}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}${dist ? ` · ${fmtKm(dist)} km` : ''}</div>` + groups.map((g) => {
+    list.innerHTML = `<div class="muted small" style="margin:-4px 4px 14px">${countText(total)}${vert ? ` · ${t('{vert} Höhenmeter', { vert: fmtInt(vert) })}` : ''}${dist ? ` · ${fmtKm(dist)} km` : ''}</div>` + groups.map((g) => {
       const n = dayCount(g.days);
       const title = g.key.startsWith('x-') ? g.label : `${MONTHS[Number(g.key.slice(5, 7)) - 1]} ${g.key.slice(0, 4)}`;
-      return `<div class="month-head">${esc(title)}<span class="count">${tn(n, '{n} Aktivität', '{n} Aktivitäten')}</span></div><div class="daylist">${dayGroupsHtml(g.days, (r) => (DS.select ? DS.sel.has(r.actId) : null))}</div>`;
+      return `<div class="month-head">${esc(title)}<span class="count">${countText(n)}</span></div><div class="daylist">${dayGroupsHtml(g.days, (r) => (DS.select ? DS.sel.has(r.actId) : null))}</div>`;
     }).join('');
     if (!DS.select) { wireDayRows(list); return; }
     // a group head ticks (or unticks) all activities of its day
@@ -869,8 +882,8 @@ function viewDays(main) {
   };
   selTop.querySelector('input').addEventListener('change', toggleAll);
   main.querySelector('#ds-select')?.addEventListener('click', () => { DS.select = !DS.select; if (!DS.select) DS.sel.clear(); route(); });
-  main.querySelector('#q').addEventListener('input', debounce((e) => { App.filters.q = e.target.value; draw(); }, 120));
-  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { App.filters.cat = b.dataset.cat; draw(); } });
+  main.querySelector('#q').addEventListener('input', debounce((e) => { F.q = e.target.value; draw(); }, 120));
+  seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { F.cat = b.dataset.cat; draw(); } });
   draw();
 }
 
@@ -2966,8 +2979,11 @@ function bulkDialog(ids, done) {
   sync();
 }
 
-/** "Werte setzen" for days (Tage → "Mehrere bearbeiten"): only ticked fields change, empty clears. */
-/** Tage → "Werte setzen …" for the selected activities. */
+/** Tage / Skitage → "Werte setzen …" for the selected activities: only ticked
+    fields change, empty clears. Besides place, crew … it offers every detail
+    field (sports.js) of the selected activities' types – Liftkarte / Pass,
+    price, lift rides …; one that only some have shows "(n/m)" and is set on
+    those only (the server skips the others). */
 function dayBulkDialog(acts, done) {
   const ids = acts.map((a) => a.id);
   // types among the selected activities, most frequent first ("von")
@@ -2991,19 +3007,40 @@ function dayBulkDialog(acts, done) {
       <select data-b="gear"><option value="">${t('– wählen –')}</option>${(App.gear || []).map((g) => `<option value="${g.id}">${esc(g.name)}${g.retired ? ` (${t('ausgemustert')})` : ''}</option>`).join('')}</select>`]] : []),
     ['notes', t('Notizen'), `<textarea data-b="notes" rows="3" maxlength="5000" placeholder="${clear}"></textarea>`],
   ];
+  // the detail fields of the selected types, in sports.js order; n = activities that have it
+  const dFields = new Map();
+  for (const a of acts) {
+    for (const f of sportDef(a.sport).fields.filter((x) => !x.types || x.types.includes(a.type))) {
+      if (!dFields.has(f.key)) dFields.set(f.key, { f, n: 0 });
+      dFields.get(f.key).n++;
+    }
+  }
+  const dEditor = (f) => {
+    if (f.kind === 'multi') return multiPick(f, '');
+    if (f.kind === 'select') return `<select data-b="${f.key}"><option value="">${clear}</option>${f.options.map((o) => `<option value="${esc(o)}">${esc(optionLabel(f, o))}</option>`).join('')}</select>`;
+    if (f.kind === 'int' || f.kind === 'num') return `<input data-b="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" placeholder="${clear}">`;
+    if (f.key === 'summit') return `<input data-b="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" placeholder="${clear}">`;
+    const top = topValues(f.key, 12, { actKey: true });
+    const picks = f.key === 'pass' ? ['FTT', ...(App.passes || []).map((p) => p.name), ...top]
+      .filter((x, i, arr) => x && arr.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).slice(0, 6) : [];
+    return `<input data-b="${f.key}" maxlength="${f.max || 200}" list="ds-dl-d-${f.key}" placeholder="${esc(f.placeholder ? L10N(f.placeholder) : t('(leeren)'))}">${dl(`ds-dl-d-${f.key}`, top)}${picks.length ? `<span class="pick-chips">${picks.map((x) => `<button type="button" class="chip sm" data-bpick="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : ''}`;
+  };
+  const dRows = [...dFields.values()].map(({ f, n }) => [`d:${f.key}`, `${L10N(f.label)}${n < acts.length ? ` (${n}/${acts.length})` : ''}`, dEditor(f)]);
+  const rowHtml = ([key, label, editor]) => `<div class="bulk-row" data-key="${key}">
+      <label class="check"><input type="checkbox" data-on="${key}">${esc(label)}</label>
+      <div class="field bulk-editor">${editor}</div></div>`;
   const ov = document.createElement('div');
   ov.className = 'overlay center';
   ov.innerHTML = `<div class="dialog bulk-dialog" role="dialog" aria-modal="true">
     <h2>${tn(ids.length, 'Werte für {n} Aktivität setzen', 'Werte für {n} Aktivitäten setzen')}</h2>
     <p class="muted small" style="margin:0 0 12px">${t('Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.')}</p>
-    <div class="bulk-fields">${rows.map(([key, label, editor]) => `<div class="bulk-row" data-key="${key}">
-      <label class="check"><input type="checkbox" data-on="${key}">${esc(label)}</label>
-      <div class="field bulk-editor">${editor}</div></div>`).join('')}</div>
+    <div class="bulk-fields">${rows.map(rowHtml).join('')}</div>
+    ${dRows.length ? `<h3 class="bulk-sep">${t('Felder der Aktivität')}</h3><div class="bulk-fields">${dRows.map(rowHtml).join('')}</div>` : ''}
     <div class="error-text" hidden></div>
     <div class="actions"><button class="btn" data-no>${t('Abbrechen')}</button><button class="btn primary" data-yes disabled>${t('Übernehmen')}</button></div></div>`;
   document.body.appendChild(ov);
   const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !ov.querySelector('.multipick[open]')) close(); };
   document.addEventListener('keydown', onKey);
   const yes = ov.querySelector('[data-yes]');
   const err = ov.querySelector('.error-text');
@@ -3016,7 +3053,23 @@ function dayBulkDialog(acts, done) {
     const on = r.querySelector('[data-on]');
     const tick = () => { on.checked = true; sync(); };
     r.querySelector('.bulk-editor').addEventListener('input', tick);
-    r.querySelector('.bulk-editor').addEventListener('change', tick);
+    r.querySelector('.bulk-editor').addEventListener('change', (e) => {
+      const m = e.target.closest('[data-multi]');
+      if (m) {
+        const boxes = [...m.querySelectorAll('input')];
+        if (e.target.checked && e.target.value === 'none') boxes.forEach((b) => { if (b !== e.target) b.checked = false; });
+        else if (e.target.checked) boxes.forEach((b) => { if (b.value === 'none') b.checked = false; });
+        const picked = boxes.filter((b) => b.checked).map((b) => b.parentElement.textContent.trim());
+        m.querySelector('summary span').textContent = picked.length ? picked.join(', ') : '–';
+      }
+      tick();
+    });
+    // pass chips fill the field
+    r.querySelectorAll('[data-bpick]').forEach((b) => b.addEventListener('click', () => {
+      r.querySelector('[data-b]').value = b.dataset.bpick;
+      r.querySelectorAll('[data-bpick]').forEach((x) => x.classList.toggle('active', x === b));
+      tick();
+    }));
     on.addEventListener('change', sync);
   });
   let gearMode = 'add';
@@ -3040,6 +3093,12 @@ function dayBulkDialog(acts, done) {
     let pendingRetype = null; // a type change for part of the selection goes in a second request
     for (const r of ov.querySelectorAll('.bulk-row.on')) {
       const key = r.dataset.key;
+      if (key.startsWith('d:')) {
+        const m = r.querySelector('[data-multi]');
+        body.details = body.details || {};
+        body.details[key.slice(2)] = m ? [...m.querySelectorAll('input:checked')].map((x) => x.value) : r.querySelector('[data-b]').value.trim();
+        continue;
+      }
       const value = r.querySelector('[data-b]').value.trim();
       if (key === 'squad' && crewMode === 'add') {
         if (!value) { err.textContent = t('Wen soll ich zur Crew hinzufügen? Trag einen Namen ein.'); err.hidden = false; return; }
@@ -3053,7 +3112,7 @@ function dayBulkDialog(acts, done) {
         const [sp, ty] = value.split(':');
         // "von" narrows the selection for the type change only
         const targets = acts.filter((a) => from === '*' || `${a.sport}:${a.type}` === from).map((a) => a.id);
-        if (from !== '*' && (Object.keys(body.set).length || body.addSquad || body.addGear || body.removeGear || ov.querySelectorAll('.bulk-row.on').length > 1)) { pendingRetype = { sport: sp, type: ty, activities: targets }; continue; }
+        if (from !== '*' && ov.querySelectorAll('.bulk-row.on').length > 1) { pendingRetype = { sport: sp, type: ty, activities: targets }; continue; }
         body.retype = { sport: sp, type: ty };
         if (from !== '*') body.activities = targets;
       }

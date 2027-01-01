@@ -116,6 +116,21 @@ test('many activities at once: set fields, add crew, conditions, type, delete', 
   store.bulkEditActivities(user, { activities: [skiAct], retype: { sport: 'ski', type: 'resort' } });
   assert.strictEqual(get(tour).activities[0].type, 'resort');
   assert.ok(!('summit' in get(tour).activities[0].details));
+  // detail fields: set where the type has them (a hike has a pass field, no price or lift rides); '' clears
+  assert.strictEqual(store.bulkEditActivities(user, { activities: [skiAct, hikes[1]], details: { pass: 'Tageskarte', ticket_price: '62€', lift_rides: '14' } }), 2);
+  assert.deepStrictEqual(get(tour).activities[0].details, { pass: 'Tageskarte', ticket_price: '62€', lift_rides: 14 });
+  assert.deepStrictEqual(get(b).activities[0].details, { pass: 'Tageskarte' });
+  store.bulkEditActivities(user, { activities: [skiAct], details: { ticket_price: '' } });
+  assert.deepStrictEqual(get(tour).activities[0].details, { pass: 'Tageskarte', lift_rides: 14 });
+  // after a type change in the same request: the new type's fields
+  const tour2 = store.createDay(user, store.normalizeDay({ date: '2026-07-04' }), [store.normalizeActivity({ sport: 'ski', type: 'tour' })]);
+  const tourAct = get(tour2).activities[0].id;
+  store.bulkEditActivities(user, { activities: [tourAct], retype: { sport: 'ski', type: 'resort' }, details: { pass: 'FTT' } });
+  assert.deepStrictEqual([get(tour2).activities[0].type, get(tour2).activities[0].details], ['resort', { pass: 'FTT' }]);
+  // a field none of them has, or a bad value, changes nothing
+  assert.throws(() => store.bulkEditActivities(user, { activities: [hikes[1]], details: { lift_rides: 3 } }), /None of these activities has the field lift_rides/);
+  assert.throws(() => store.bulkEditActivities(user, { activities: [skiAct, tourAct], details: { pass: 'X', lift_rides: 9999 } }), /activity/);
+  assert.strictEqual(get(tour).activities[0].details.pass, 'Tageskarte');
   // refusals change nothing
   assert.throws(() => store.bulkEditActivities(user, { activities: [skiAct], set: { date: '2026-01-01' } }), /cannot be set/);
   assert.throws(() => store.bulkEditActivities(user, { activities: [skiAct], set: {} }), /Nothing to change/);

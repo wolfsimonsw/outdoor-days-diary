@@ -106,7 +106,9 @@
 - **Edit several activities at once** in the Days list: select activities
   (or all shown after a search or filter) and set place, weather, crew
   (replace, or add a person), rating, conditions, notes or the sport/type
-  (e.g. all trail runs → road runs) on all of them – or delete them.
+  (e.g. all trail runs → road runs) and any field of their type (lift pass,
+  ticket price, lift rides, tour and flight fields …) on all of them – or
+  delete them. The Ski season tab has its own *Ski days* list by season.
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the

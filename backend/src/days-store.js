@@ -563,11 +563,14 @@ const BULK_FIELDS = ['location', 'weather', 'squad', 'rating', 'notes', 'conditi
  * '' clears); `addSquad` adds names to each crew (no doubles, any case);
  * `retype` { sport, type } switches them to another sport/type (details the
  * new type lacks are dropped, as in the day form); `addGear` / `removeGear`
- * link or unlink gear ids. One transaction: one bad
- * id changes nothing. Answers the number of activities.
+ * link or unlink gear ids; `details` { field: value } sets detail fields of
+ * sports.js (Liftkarte / Pass, price, lift rides …; '' / [] clears) on each
+ * activity whose sport/type – after a retype – has that field, the others
+ * are left alone; a field none of them has is refused. One transaction: one
+ * bad id or value changes nothing. Answers the number of activities.
  */
 const bulkEditActivities = db.transaction((userId, body) => {
-  const { activities, set = {}, addSquad, retype } = body || {};
+  const { activities, set = {}, addSquad, retype, details } = body || {};
   const addGear = body?.addGear == null ? [] : gearStore.ownGearIds(userId, body.addGear);
   const removeGear = body?.removeGear == null ? [] : gearStore.ownGearIds(userId, body.removeGear);
   if (!Array.isArray(activities) || !activities.length || activities.length > 5000) throw new InputError('activities must be a list of 1 to 5000 ids');
@@ -577,8 +580,12 @@ const bulkEditActivities = db.transaction((userId, body) => {
   const add = text(addSquad, 300);
   if (add && has(set, 'squad')) throw new InputError('Either set or add the crew');
   if (retype && (typeof retype !== 'object' || !retype.sport || !retype.type)) throw new InputError('retype needs sport and type');
-  if (!Object.keys(set).length && !add && !retype && !addGear.length && !removeGear.length) throw new InputError('Nothing to change');
+  if (details != null && (typeof details !== 'object' || Array.isArray(details))) throw new InputError('details must be an object');
+  const dKeys = Object.keys(details || {});
+  if (!Object.keys(set).length && !add && !retype && !addGear.length && !removeGear.length && !dKeys.length) throw new InputError('Nothing to change');
   const ids = [...new Set(activities.map(Number))];
+  const fieldsOf = (sport, type) => sportOf(sport).fields.filter((f) => !f.types || f.types.includes(type)).map((f) => f.key);
+  const used = new Set();
   for (const id of ids) {
     const a = getActivity(userId, id);
     if (!a) throw new InputError(`Activity ${id} not found`);
@@ -591,11 +598,33 @@ const bulkEditActivities = db.transaction((userId, body) => {
       patch.squad = names.join(', ');
     }
     if (retype) Object.assign(patch, { sport: String(retype.sport), type: String(retype.type) });
-    if (Object.keys(patch).length) updateActivity(a.id, normalizeActivity(patch, a));
+    let next = Object.keys(patch).length ? normalizeActivity(patch, a) : null;
+    const own = dKeys.length ? fieldsOf(next ? next.sport : a.sport, next ? next.type : a.type) : [];
+    const mine = dKeys.filter((k) => own.includes(k));
+    if (mine.length) {
+      const part = Object.fromEntries(mine.map((k) => [k, details[k]]));
+      let checked;
+      try {
+        checked = normalizeActivity({ details: part }, { ...(next || a), details: {} }).details;
+      } catch (e) {
+        if (e instanceof InputError) throw new InputError(`${e.message} (activity ${a.id})`);
+        throw e;
+      }
+      const cur = next ? { ...next.details } : JSON.parse(a.details || '{}');
+      for (const k of mine) {
+        if (checked[k] === undefined) delete cur[k];
+        else cur[k] = checked[k];
+        used.add(k);
+      }
+      next = { ...(next || a), details: cur };
+    }
+    if (next) updateActivity(a.id, next);
     gearStore.removeActivityGear(a.id, removeGear);
     gearStore.addActivityGear(a.id, addGear);
     touchDay(a.day_id);
   }
+  const none = dKeys.find((k) => !used.has(k));
+  if (none) throw new InputError(`None of these activities has the field ${none}`);
   return ids.length;
 });
 
