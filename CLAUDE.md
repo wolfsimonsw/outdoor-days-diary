@@ -691,6 +691,12 @@ once a season.
   normalizeActivity); "Löschen …" → `POST /api/days/bulk-delete`
   (`bulkDeleteActivities`: a day left empty goes too; then the track files).
   Both refuse everything if one id is not the user's. The Skisaison tab's
+  pages share one tab bar (1.2.11, `skiSubnav`, the user's choice: the same bar on
+  phone and desktop, no fold-out): Übersicht `#/ski`, Tage `#/skidays`, Karte
+  `#/skimap` (= `viewMap(main, { ski: true })`: only skiing, ski-season chips, the
+  bar above the map – `main.full:has(.map-subnav)` is a flex column, `flex: none`)
+  and Tourenbuch `#/tourbook`; all on `activePeriod('season', 'ski')`; the bar
+  shows only while the tab is on (`skimap` falls back to `map` otherwise).
   "Alle Tage" opens `#/skidays` = `viewDays(main, { ski: true })`: only
   skiing, the ski season chips (`activePeriod('season', 'ski')`), counted
   in days, own search/type filter (`App.skiFilters`), same bulk edit;

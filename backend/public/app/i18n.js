@@ -654,6 +654,7 @@ const EN = {
   'Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.': 'Only ticked fields change – with an empty value they are cleared. Everything else stays as it is.',
   'Felder der Aktivität': 'Activity fields',
   'Übernehmen': 'Apply',
+  'Skikarte': 'Ski map',
   'z. B. Anna': 'e.g. Anna',
   'Eigenes Konto hier? (optional)': 'Own account here? (optional)',
   '{name} hinzugefügt – {user} muss die Verknüpfung einmal annehmen': '{name} added – {user} has to accept the link once',

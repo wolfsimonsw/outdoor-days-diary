@@ -255,15 +255,16 @@ function renderView(view) {
   runCleanup();
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   if (view === 'skidays' && !App.user.skiTab) view = 'days';
+  if (view === 'skimap' && !App.user.skiTab) view = 'map';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' || view === 'milestones' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' ? 'ski' : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' || view === 'milestones' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' || view === 'skimap' ? 'ski' : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
-  main.className = view === 'map' ? 'full' : '';
+  main.className = view === 'map' || view === 'skimap' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), milestones: (m) => (App.user.family ? viewMilestones(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, skimap: (m) => viewMap(m, { ski: true }), import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), milestones: (m) => (App.user.family ? viewMilestones(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -291,9 +292,20 @@ function wireBars(el) {
   el.querySelectorAll('[data-period]').forEach((b) => b.addEventListener('click', () => setPeriod(b.dataset.period, b.dataset.kind || activeKind())));
   el.querySelectorAll('[data-sport]').forEach((b) => b.addEventListener('click', () => setSport(b.dataset.sport)));
 }
+/**
+ * The Skisaison tab's pages (1.2.11, the user's call: one tab bar on phone and
+ * desktop alike): overview, the ski days, a map of the season's ski days and
+ * the Tourenbuch – all on the same chosen season (activePeriod('season', 'ski')).
+ * Only while the account shows the tab.
+ */
+function skiSubnav(active) {
+  if (!App.user.skiTab) return '';
+  const items = [['ski', 'chart', t('Übersicht')], ['skidays', 'list', t('Tage')], ['skimap', 'map', t('Karte')], ['tourbook', 'peak', t('Tourenbuch')]];
+  return `<nav class="subnav" aria-label="${t('Skisaison')}">${items.map(([v, ic, label]) => `<a href="#/${v}"${v === active ? ' class="active" aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`;
+}
 /** Page head: title, then sport chips and period chips (only seasons on the ski tab). */
 function pageHead(title, { ski = false, extra = '' } = {}) {
-  return `<div class="page-head"><h1>${title}</h1>${extra}${ski ? `<a class="btn sm" href="#/tourbook">${icon('peak')}${t('Tourenbuch')}</a>` : ''}<div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
+  return `<div class="page-head"><h1>${title}</h1>${extra}<div class="spacer"></div><div class="bars">${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}</div></div>`;
 }
 
 /* ---------------- overview ---------------- */
@@ -439,6 +451,7 @@ function viewOverview(main, { ski = false } = {}) {
   const per = allPeriods.map((p) => ({ key: p, days: inPeriod(allDays, p, kind) }));
   const perWord = kind === 'season' ? t('pro Saison') : t('pro Jahr');
   main.innerHTML = `
+    ${ski ? skiSubnav('ski') : ''}
     ${pageHead(title, { ski })}
     ${!App.days.length ? emptyState() : !allDays.length ? `<div class="card empty-state"><h2>${t('Noch nichts bei {sport}', { sport: esc(sportLabel(sport)) })}</h2><p>${ski ? t('Trag einen Skitag ein oder importier Tracks unter Mehr → Import.') : t('Trag eine Aktivität ein oder wähl oben eine andere Sportart.')}</p></div>` : `
     <section class="hero${ski ? ' hero-ski' : ' hero-outdoor'}">
@@ -784,7 +797,7 @@ function viewDays(main, { ski = false } = {}) {
   if (F.cat !== 'all' && F.cat !== 'track' && !shownCats.some((c) => c.key === F.cat)) F.cat = 'all';
   const selectBtn = App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '';
   main.innerHTML = `
-    ${ski ? pageHead(t('Skitage'), { ski: true, extra: `<a class="btn sm ghost" href="#/ski">${icon('back')}${t('Skisaison')}</a>${selectBtn}` })
+    ${ski ? `${skiSubnav('skidays')}${pageHead(t('Skitage'), { ski: true, extra: selectBtn })}`
     : pageHead(sport === 'all' ? t('Tage') : esc(sportLabel(sport)), { extra: selectBtn })}
     <div class="filters">
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(F.q)}"></label>
@@ -1987,20 +2000,21 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
 }
 
 /* ---------------- overview map ---------------- */
-function viewMap(main) {
-  const sport = activeSport();
-  const period = activePeriod();
+function viewMap(main, { ski = false } = {}) {
+  // ski (#/skimap, a page of the Skisaison tab): only skiing, by ski season
+  const sport = ski ? 'ski' : activeSport();
+  const kind = ski ? 'season' : activeKind();
+  const period = activePeriod(kind, sport);
   const cats = catsFor(sport);
-  const days0 = inPeriod(sportDays(), period);
+  const days0 = inPeriod(sportDays(sport), period, kind);
   const shownCats = cats.filter((c) => days0.some((d) => d.cats.includes(c.key)));
   const state = { cats: new Set(cats.map((c) => c.key)), tracks: true, pins: true };
-  main.innerHTML = `<div class="mapwrap"><div id="bigmap"></div>
+  main.innerHTML = `${ski ? `<div class="map-subnav">${skiSubnav('skimap')}</div>` : ''}<div class="mapwrap"><div id="bigmap"></div>
     <aside class="map-panel" id="mappanel">
-      <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">${t('Karte')}</h2><button class="btn sm ghost map-toggle" id="mp-toggle" title="${t('Ein-/ausklappen')}" aria-label="${t('Ein-/ausklappen')}">${icon('layers')}</button></div>
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">${ski ? `${t('Skikarte')}${period === 'all' ? '' : ` ${esc(period)}`}` : t('Karte')}</h2><button class="btn sm ghost map-toggle" id="mp-toggle" title="${t('Ein-/ausklappen')}" aria-label="${t('Ein-/ausklappen')}">${icon('layers')}</button></div>
       <div class="collapsible">
         <div class="muted small" id="mp-sum"></div>
-        ${sportBar()}
-        ${periodBar()}
+        ${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}
         ${shownCats.length > 1 ? shownCats.map((c) => `<div class="row"><label class="check"><input type="checkbox" data-c="${c.key}" checked><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</label></div>`).join('') : ''}
         <div class="row"><label class="check"><input type="checkbox" data-l="tracks" checked>${icon('route').replace('<svg', '<svg width="15" height="15"')}${t('GPS-Tracks')}</label><label class="check"><input type="checkbox" data-l="pins" checked>${icon('pin').replace('<svg', '<svg width="15" height="15"')}${t('Orte')}</label></div>
         <div class="list" id="mp-list"></div>
@@ -2966,6 +2980,7 @@ function viewTourbook(main) {
 
   const aspectOpts = skiField('aspect_up');
   main.innerHTML = `
+    ${skiSubnav('tourbook')}
     <div class="page-head"><h1>${t('Tourenbuch')}</h1>
       ${tours.length ? `<button class="btn sm${TB.select ? ' primary' : ''}" id="tb-select">${icon('edit')}${TB.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>
       <button class="btn sm ghost" id="tb-csv" title="${t('Die angezeigten Touren als CSV')}">${icon('download')}CSV</button>` : ''}

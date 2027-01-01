@@ -18,7 +18,7 @@ fields:
 - avalanche danger level and avalanche problems
 - warning signs (alarm signs)
 
-Open it from the head of the **Ski season** tab or under **More**.
+Open it from the top bar of the **Ski season** tab (*Tour log*) or under **More**.
 
 - **Filters:** reached / turned back, danger level, aspect, incomplete entries;
   plus a search and the season.

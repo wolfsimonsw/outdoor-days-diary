@@ -284,6 +284,23 @@ table.data th { color: var(--text-2); font-weight: 600; }
 .seg button svg { width: 15px; height: 15px; }
 .seg button { white-space: nowrap; }
 .seg button.active { background: var(--surface-3); color: var(--text); }
+/* the Skisaison tab's pages (1.2.11): one bar on phone and desktop */
+.subnav { display: inline-flex; max-width: 100%; margin: 0 0 16px; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.subnav a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 9px; color: var(--text-2); font-weight: 600; font-size: 14px; white-space: nowrap; text-decoration: none; }
+.subnav a svg { width: 16px; height: 16px; flex: none; }
+.subnav a:hover { color: var(--text); }
+.subnav a.active { background: var(--surface-3); color: var(--text); }
+@media (max-width: 600px) {
+  .subnav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .subnav a { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12px; min-height: 44px; justify-content: center; }
+  .subnav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 380px) { .subnav a { font-size: 11px; } }
+/* the ski map: the bar above the map, which takes the rest of the height */
+.map-subnav { padding: 12px 20px 0; }
+.map-subnav .subnav { margin-bottom: 12px; }
+main.full:has(.map-subnav) { flex: none; display: flex; flex-direction: column; height: calc(100vh - 57px); }
+.map-subnav + .mapwrap { flex: 1 1 auto; min-height: 0; height: auto; }
 
 .month-head { display: flex; align-items: baseline; gap: 10px; margin: 22px 4px 8px; color: var(--text-2); font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; }
 .month-head:first-child { margin-top: 0; }
@@ -551,6 +568,9 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
   .import-item .pv { width: 100%; height: 160px; }
   .mapwrap { height: calc(100vh - 57px - 64px); }
   .map-panel { width: auto; right: 62px; max-height: 45%; } /* room for the zoom and layer buttons on the right */
+  .map-subnav { padding: 10px 12px 0; }
+  .map-subnav .subnav { margin-bottom: 10px; }
+  main.full:has(.map-subnav) { height: calc(100vh - 57px - 64px); }
   .map-panel.collapsed .collapsible { display: none; }
   .map-toggle { display: inline-flex; }
   .records { grid-template-columns: 1fr 1fr; }

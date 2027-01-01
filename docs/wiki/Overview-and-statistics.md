@@ -21,11 +21,19 @@ Every chart has a tooltip and a **Table** toggle.
 
 The **Ski season** tab (*Skisaison*) is the overview just for skiing, by ski season
 (Aug 1 – Jul 31, written "2025/26"). It counts **ski days**: resort days, ski tours and
-cross-country, tour vertical, powder and bluebird days. It links to the
-[Tour log](Tour-log.md). **All days** (*Alle Tage*, under *Recent*) opens the
-**Ski days** list (*Skitage*): only skiing, filtered by ski season with the
-same season chips, counted in ski days, with its own search, type filter and
-[bulk edit](Days-list-and-bulk-edit.md#editing-several-at-once). Each account can hide the tab under
+cross-country, tour vertical, powder and bluebird days.
+
+A bar at the top of the tab (on phones and computers alike) switches between its
+four pages, which all show the same chosen season:
+
+- **Overview** (*Übersicht*): the numbers and charts of the season.
+- **Days** (*Tage*): the **Ski days** list (*Skitage*) – only skiing, counted in
+  ski days, with its own search, type filter and
+  [bulk edit](Days-list-and-bulk-edit.md#editing-several-at-once).
+- **Map** (*Karte*): the **ski map** – only skiing, by ski season (the Map tab
+  goes by calendar year and shows every sport).
+- **Tour log** (*Tourenbuch*): see [Tour log](Tour-log.md).
+ Each account can hide the tab under
 *More → Show the "Ski season" tab*.
 
 **Piste km:** for resort and snowboard days with a GPS track, the distance

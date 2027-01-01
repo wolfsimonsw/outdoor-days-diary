@@ -148,6 +148,9 @@
   (e.g. all trail runs → road runs) and any field of their type (lift pass,
   ticket price, lift rides, tour and flight fields …) on all of them – or
   delete them. The Ski season tab has its own *Ski days* list by season.
+- **Ski season tab with four pages** (a bar at the top, phone and desktop):
+  overview, ski days, a ski map by season and the tour log – all on the
+  same chosen season.
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the
