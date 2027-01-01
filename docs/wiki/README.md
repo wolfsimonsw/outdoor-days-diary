@@ -25,6 +25,7 @@ feature list see the [main README](../../README.md).
 - [Tour log](Tour-log.md): ski tours with summit, aspect, avalanche danger
 - [Gear tracker](Gear-tracker.md): skis, shoes, bikes, gliders, lifetime and service
 - [Photos from Immich](Photos-from-Immich.md): your pictures and videos under the activity they were taken at
+- [API for other tools](API.md): API keys with read-only scopes, `/api/v1` endpoints, pagination, rate limits
 - [Family](Family.md): tag your kids, pair them with their own account later, family dashboard, milestones
 - [Training](Training.md): load, fitness, form, VO2max, goals
 - [Duplicates](Duplicates.md): find and merge what was logged twice
@@ -38,7 +39,7 @@ feature list see the [main README](../../README.md).
 - **Logbook** (*Logbuch*): Gear, Costs, Tour log, My crew, Family & own accounts
 - **Settings** (*Einstellungen*): view (Ski season tab on/off, southern hemisphere), language,
   account (password), install as an app
-- **Data & info** (*Daten & Info*): CSV and JSON export, About
+- **Data & info** (*Daten & Info*): CSV and JSON export, API keys (fold-out), About
 
 Admins also get an **Admin** tab there (accounts, backups); **Sign out** sits at the top.
 

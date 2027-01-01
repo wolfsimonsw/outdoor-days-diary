@@ -80,6 +80,8 @@ function apiMessage(path, status, data) {
   if (code === 'taken') return t('Diesen Benutzernamen gibt es schon.');
   if (code === 'self') return t('Du kannst dich nicht selbst löschen.');
   if (code === 'too_large') return t('Die Datei ist zu groß.');
+  if (code === 'no_scope') return t('Wähl mindestens einen Bereich aus.');
+  if (code === 'too_many_keys') return t('Höchstens 50 Schlüssel pro Konto – widerruf erst einen alten.');
   if (code === 'no_space') return t('Auf dem Server ist nicht genug Platz frei für diese Datei.');
   if (code === 'empty') return t('Die Datei ist leer.');
   if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');

@@ -80,6 +80,9 @@ app.use('/api/passes', require('./routes/passes'));
 app.use('/api/backups', require('./routes/backups'));
 app.use('/api/tracks', tracks);
 app.use('/api/training', require('./routes/training'));
+// API keys (api-keys.js): managed with a session; /api/v1 is the read API that takes only keys
+app.use('/api/api-keys', require('./routes/api-keys'));
+app.use('/api/v1', require('./routes/api-v1'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, req, res, next) => {

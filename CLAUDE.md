@@ -34,6 +34,10 @@ backend/src/immich.js         Immich (1.2.0, per user: immich_settings url/key/e
                               never sent back, only its last 4): matching photos/videos to activities
                               (pure functions); routes/immich.js (settings, /day/:id matches, media
                               proxy with tickets); public/app/immich.js (Mehr card, strips, lightbox)
+backend/src/api-keys.js       API keys (1.2.3): scopes, create/list/revoke (sha256 only), key auth +
+                              rate limit for /api/v1; routes/api-keys.js (management, session),
+                              routes/api-v1.js (the read API); public/app/api-keys.js (Mehr card,
+                              admin dialog, token shown once)
 backend/src/milestones.js     milestones (1.1.21): records per person, paired accounts' records
                               read-only; routes/milestones.js (GET/POST/PUT/DELETE /api/milestones)
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
@@ -337,6 +341,26 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   (`localStorage.odd_ms_mode_<id>`) filters the catalogue, reached ones
   always show. Deleting a crew member deletes its milestones (cascade; the app
   asks first).
+- API keys (1.2.3, `api-keys.js`; guide docs/wiki/API.md): per user `api_keys` (name, prefix = first
+  12 characters, sha256 `hash` – the token `odd_` + 32 random bytes base64url is shown once –, `scopes`
+  JSON, `include_shared`, `created_by`, ISO `created_at`/`last_used_at`/`expires_at`/`revoked_at`;
+  ≤ 50 active per user). Scopes are read-only `<area>:read` (activities, tracks, gear, passes, training,
+  family, profile, export; a later `activities:write` fits). Managed with a session: `routes/api-keys.js`
+  (GET/POST/DELETE /api/api-keys; admins /api/api-keys/users/:uid – a kid account can't create keys,
+  its writes are refused in auth.js, an admin makes one for it). Used only on the read API
+  `routes/api-v1.js` (`/api/v1/*`, GET, `Cache-Control: no-store`, no CORS): `apiKeyAuth` takes
+  `Authorization: Bearer odd_…` or `X-API-Key`; 401 `no_key` / `invalid_key` (revoked, expired, user
+  gone), 403 `{ code: 'scope', needed }`, 429 + Retry-After from a token bucket per key (10/s, burst 30,
+  `API_RATE_PER_SEC` / `API_RATE_BURST`; ≤ 1000 buckets; /export costs 10, /training 5, /days 2; two
+  exports at a time). The internal /api routes never take keys (`requireAuth` matches 64 hex only) –
+  deny by default; /api/v1 never takes sessions. `last_used_at` is written at most once a minute (SD
+  card). /activities and /days: SQL page (limit ≤ 1000, offset, from/to, sport/type, updated_since =
+  days.updated_at, order; undated last), then the page's days via `dayWithActivities` +
+  `attachCompanions` (the app's shape); without `tracks:read` the track summaries lose lat/lon/bbox.
+  /activities/:id/track: GeoJSON from the stored points, `?format=gpx|original`. /passes and /training
+  call the app's own GET handlers (`appHandler`), /export is `writeExport` (routes/import.js; always the
+  full backup, copies included – `include_shared` applies to /activities and /days). Family copies are
+  synced (`syncShared`) at most once a minute per user. Tests: test/api-keys.test.js.
 - Calendar (Skisaison / overview, `periodCalendar` in charts.js): exact days
   in the grid; month-only days (older Excel logs: "Resort (Jan)") as a month
   strip under it, undated ones as chips below the legend (1.1.19 – before they
@@ -650,7 +674,7 @@ once a season.
   Mehr (`viewSettings`) is grouped under small headings: Daten holen
   (Import, Garmin Connect, Immich, Duplikate), Logbuch (Ausrüstung, Kosten, Tourenbuch,
   Crew, Familie & eigene Konten → Familien-Dashboard), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
-  Info (Export, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
+  Info (Export, API-Schlüssel – a fold-out, hidden for kid accounts –, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
   the head is the summary) that always starts folded – the user's rule, never
   remember it open; its head shows the state via `mountGarmin(box,
   onStatus)` (set up with key and start date, status, sync now, polls while

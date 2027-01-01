@@ -117,6 +117,10 @@
   during each activity and near it – by time and place, or for days without
   times by place over the whole day – with a full-screen viewer. Keeps
   working when Immich is offline.
+- **API for other tools**: per-account API keys with granular read-only scopes (activities, GPS
+  tracks, gear, passes, training, family, profile, full export), optional expiry, revocable; a
+  versioned, paginated JSON API under `/api/v1` – for Home Assistant, Grafana, scripts and backups
+  ([guide](docs/wiki/API.md))
 - **Family.** Tag the kids as crew on your days; when one gets an account of
   their own, pair it and their log starts with every day you had them along –
   the early ones too, kept in step when you edit. Days you both logged link

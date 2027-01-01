@@ -181,6 +181,28 @@ const SCHEMA = `
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- API keys (api-keys.js): read access to one user's data for other tools
+  -- under /api/v1. Only the sha256 of the token is stored (the token is shown
+  -- once); prefix = its first characters, for telling keys apart. scopes =
+  -- JSON list ('activities:read' …); include_shared = the family's shared
+  -- copies are part of the answers. Times are ISO strings; expires_at NULL =
+  -- never; a revoked key stays (revoked_at) but never works again.
+  CREATE TABLE IF NOT EXISTS api_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    prefix TEXT NOT NULL,
+    hash TEXT NOT NULL UNIQUE,
+    scopes TEXT NOT NULL DEFAULT '[]',
+    include_shared INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT,
+    expires_at TEXT,
+    revoked_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS api_keys_user ON api_keys(user_id);
+
   -- Training (see training.js): the user's heart-rate profile, all
   -- optional (missing values come from the tracks or the age) ...
   CREATE TABLE IF NOT EXISTS training_profile (

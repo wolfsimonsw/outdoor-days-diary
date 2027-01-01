@@ -3773,6 +3773,7 @@ function viewSettings(main) {
           <button class="btn" id="exp-json">${icon('download')}${t('Komplett-Export (JSON, mit Tracks)')}</button>
         </div>
       </section>
+      ${readOnly() ? '' : apiKeysCardHtml()}
       <section class="card"><div class="card-head"><div><h2>${t('Über')}</h2></div></div>
         <p class="small muted" style="margin:0">${versionText()}. ${t('Karten: OpenTopoMap, basemap.at, Esri, OpenStreetMap, OpenSnowMap – die Kacheln lädt dein Browser direkt bei den Anbietern. Positionen aus Ortsnamen sind ungefähr.')}</p>
         <p class="small muted" style="margin:8px 0 0">${t('Gipfel und Skigebiete für die Vorschläge beim Tippen: © {osm}, verfügbar unter der {odbl}.', {
@@ -3939,6 +3940,7 @@ function viewSettings(main) {
   });
   mountGarmin(main.querySelector('#garmin'), (html) => { const el = main.querySelector('#garmin-sub'); if (el) el.innerHTML = html; });
   if (!readOnly()) wireImmichCard(main);
+  if (!readOnly()) wireApiKeysCard(main);
 }
 
 /* ---------------- admin (a tab of Mehr, admins only) ---------------- */
@@ -4008,6 +4010,7 @@ function viewAdmin(main) {
       <select class="role-pick" data-role="${u.id}" aria-label="${esc(t('Rolle'))}">${[['user', t('Benutzer')], ['kid', t('Kind (nur ansehen)')], ['admin', t('Admin')]].map(([v, l]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="check small fam-perm" title="${esc(t('Aktivitäten, die die Familie teilt, in diesem Logbuch zeigen'))}"><input type="checkbox" data-showshared="${u.id}" ${u.showShared ? 'checked' : ''}>${t('Geteilte zeigen')}</label>
       <label class="check small fam-perm" title="${esc(t('Darf Familien-Verknüpfungen lösen und geteilte Aktivitäten entfernen'))}"><input type="checkbox" data-famperm="${u.id}" ${u.familyManage ? 'checked' : ''}>${t('Familie lösen')}</label>
+      <button class="btn sm" data-apikeys="${u.id}" data-name="${esc(u.username)}">${akTitle()}</button>
       <button class="btn sm" data-reset="${u.id}" data-name="${esc(u.username)}">${t('Passwort setzen')}</button>
       ${u.id === App.user.id ? '' : `<button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">${icon('trash')}</button>`}</div>`).join('');
     main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
@@ -4034,6 +4037,7 @@ function viewAdmin(main) {
         toast(c.checked ? t('Familien-Berechtigung erteilt') : t('Familien-Berechtigung entzogen'));
       } catch (e) { c.checked = !c.checked; toast(e.message, true); }
     }));
+    main.querySelectorAll('[data-apikeys]').forEach((b) => b.addEventListener('click', () => openApiKeysAdmin(b.dataset.apikeys, b.dataset.name)));
     main.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
       const pw = prompt(t('Neues Passwort für {name} (mind. 8 Zeichen):', { name: b.dataset.name }));
       if (!pw) return;
