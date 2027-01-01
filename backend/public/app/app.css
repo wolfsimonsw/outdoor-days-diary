@@ -465,7 +465,9 @@ a.badge { text-decoration: none; }
 .map-toggle { display: none; }
 
 /* Leaflet theming */
-.leaflet-container { font-family: var(--font); background: var(--surface-2); }
+/* isolate: Leaflet's panes (z-index 400+) stay inside their map – without it a map
+   scrolled under a sticky drawer head (z-index 10) was drawn over it */
+.leaflet-container { font-family: var(--font); background: var(--surface-2); isolation: isolate; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.4; }
 .leaflet-popup-content b { font-size: 14px; }
@@ -1059,8 +1061,15 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .fam-together { display: flex; flex-direction: column; align-items: center; line-height: 1.1; padding: 6px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .fam-together b { font-size: 22px; }
 .fam-together span { font-size: 11.5px; color: var(--text-2); }
-.fam-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 900px) { .fam-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* by the card's own width (two cards side by side on a desktop): four tiles
+   only where they fit, their numbers a little smaller – "125,432" was cut off */
+.fam-card { container-type: inline-size; }
+.tiles.fam-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fam-tiles .tile .value { font-size: clamp(18px, 6.2cqi, 26px); }
+@container (min-width: 520px) {
+  .tiles.fam-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fam-tiles .tile .value { font-size: clamp(18px, 3.4cqi, 26px); }
+}
 .fam-ski { margin-bottom: 16px; }
 .fam-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .fam-chip { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; min-width: 120px; font-size: 13.5px; }

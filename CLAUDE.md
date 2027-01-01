@@ -844,7 +844,8 @@ once a season.
   `pinOrigin` is 'user' (placed in this form) or 'track', and a summit
   wins over a place. Credits: README "Credits", Mehr → Über, the box.
 - Leaflet: a map needs a view before polylines are added (else
-  `_clipPoints` crashes). Tiles load directly from the providers.
+  `_clipPoints` crashes). `.leaflet-container` has `isolation: isolate` (1.2.14): its
+  panes (z-index 400+) would otherwise be drawn over sticky drawer heads when scrolled. Tiles load directly from the providers.
 - The header's `backdrop-filter` is switched off under 860px: it would make
   the header the containing block of the fixed bottom nav.
 - **Phones first-class (the user's rule):** every UI change must work well
