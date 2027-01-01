@@ -1324,9 +1324,12 @@ function loadPlaces() {
         resorts: d.resorts.map(([name, lat, lon, cc]) => ({ name, kind: 'resort', key: acNorm(name), lat, lon, cc })),
         peaks: d.peaks.map(([name, ele, lat, lon, cc]) => ({ name, kind: 'peak', ele, key: acNorm(name), lat, lon, cc })),
       };
-      // height of the highest peak of a name, for own entries of that name
+      // the height of a name, for own entries of that name – none when peaks
+      // of different heights share it (two "Kesselspitze": Tauern and Stubai)
       Places.data.eleOf = new Map();
-      for (const p of Places.data.peaks) if (!Places.data.eleOf.has(p.key)) Places.data.eleOf.set(p.key, p.ele);
+      for (const p of Places.data.peaks) {
+        Places.data.eleOf.set(p.key, Places.data.eleOf.has(p.key) && Places.data.eleOf.get(p.key) !== p.ele ? null : p.ele);
+      }
       // the position of a name, if only one ski area or peak has it (else null)
       Places.data.posOf = new Map();
       for (const p of [...Places.data.resorts, ...Places.data.peaks]) {
@@ -1358,7 +1361,15 @@ function acCandidates(kind, only = 'both') {
   }
   return out;
 }
-function acMatches(kind, q, only = 'both') {
+/** Kilometres between two points (haversine). */
+function kmBetween(lat1, lon1, lat2, lon2) {
+  const r = Math.PI / 180;
+  const a = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lon2 - lon1) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/** Suggestions for what is typed. `near` = [lat, lon] of the activity's pin, if any:
+ *  peaks then go nearest first and carry their distance. */
+function acMatches(kind, q, only = 'both', near = null) {
   const words = acNorm(q).split(' ').filter(Boolean);
   if (!words.length) return [];
   const qs = words.join(' ');
@@ -1369,14 +1380,21 @@ function acMatches(kind, q, only = 'both') {
       const k = c.key;
       if (!words.every((w) => k.includes(w))) continue;
       const score = k.startsWith(qs) ? 0 : words.every((w) => k.startsWith(w) || k.includes(` ${w}`)) ? 1 : 2;
-      const dedupe = c.name.toLowerCase();
-      if (seen.has(dedupe)) continue;
-      seen.add(dedupe);
-      hits.push({ ...c, score, gi });
+      // peaks of the same name are different peaks: told apart by position
+      // (an own entry hides only the one peak it is known to be)
+      const name = c.name.toLowerCase();
+      const at = c.lat != null ? `${name}@${c.lat},${c.lon}` : null;
+      if (c.kind === 'peak' ? seen.has(at) : seen.has(name)) continue;
+      seen.add(name);
+      if (at) seen.add(at);
+      const km = near && c.kind === 'peak' ? kmBetween(near[0], near[1], c.lat, c.lon) : null;
+      hits.push({ ...c, score, gi, km });
     }
   });
-  // word matches before substrings; own entries first (most used first), then FTT, ski areas, peaks (highest first)
-  hits.sort((a, b) => a.score - b.score || a.gi - b.gi || (a.kind === 'peak' && b.kind === 'peak' ? b.ele - a.ele : 0) || (a.kind === 'own' ? 0 : a.name.localeCompare(b.name)));
+  // word matches before substrings; own entries first (most used first), then FTT, ski areas,
+  // peaks (nearest first with a pin, else highest first)
+  const peakOrder = (a, b) => (near ? a.km - b.km : b.ele - a.ele);
+  hits.sort((a, b) => a.score - b.score || a.gi - b.gi || (a.kind === 'peak' && b.kind === 'peak' ? peakOrder(a, b) : 0) || (a.kind === 'own' ? 0 : a.name.localeCompare(b.name)));
   return hits.slice(0, 6);
 }
 const acBox = { el: null, input: null, items: [], active: -1 };
@@ -1400,7 +1418,9 @@ function acPlace() {
 }
 function acRender() {
   const { input } = acBox;
-  const items = acMatches(input.dataset.ac, input.value, input.dataset.acOnly || 'both');
+  // the activity's pin (day form: data-ac-near on its card) puts nearby peaks first
+  const near = (input.closest('[data-ac-near]')?.dataset.acNear || '').split(',').map(Number);
+  const items = acMatches(input.dataset.ac, input.value, input.dataset.acOnly || 'both', near.length === 2 && near.every(Number.isFinite) ? near : null);
   // nothing to add: no match, or exactly what is typed
   if (!items.length || (items.length === 1 && items[0].name === input.value.trim())) { acBox.el.hidden = true; acBox.items = []; return; }
   acBox.items = items;
@@ -1417,7 +1437,7 @@ function acRender() {
     return html;
   };
   const meta = (c) => (c.kind === 'own' ? `${t('schon eingetragen')}${c.ele ? ` · ${fmtInt(c.ele)} m` : ''}` : c.kind === 'ftt' ? `Freizeitticket Tirol${c.official !== c.name ? ` · ${esc(c.official)}` : ''}`
-    : c.kind === 'resort' ? `${t('Skigebiet')}${c.cc ? ` · ${c.cc}` : ''}` : `${t('Gipfel')} · ${fmtInt(c.ele)} m${c.cc ? ` · ${c.cc}` : ''}`);
+    : c.kind === 'resort' ? `${t('Skigebiet')}${c.cc ? ` · ${c.cc}` : ''}` : `${t('Gipfel')} · ${fmtInt(c.ele)} m${c.cc ? ` · ${c.cc}` : ''}${c.km != null ? ` · ${t('{km} km entfernt', { km: fmtInt(Math.max(1, Math.round(c.km))) })}` : ''}`);
   const osm = items.some((c) => c.kind === 'resort' || c.kind === 'peak');
   acBox.el.innerHTML = items.map((c, i) => `<button type="button" class="ac-item" data-i="${i}" role="option"><span class="ac-name">${mark(c.name)}</span><span class="ac-meta">${meta(c)}</span></button>`).join('')
     + (osm ? `<div class="ac-src">${t('Gipfel & Skigebiete: © OpenStreetMap-Mitwirkende')}</div>` : '');
@@ -1730,6 +1750,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
       ? `${a.pin.lat.toFixed(5)}, ${a.pin.lon.toFixed(5)}${a.src0 === 'track' && !a.touched ? ` · ${t('vom GPS-Track')}` : a.from ? ` · ${t('von „{name}“ (OpenStreetMap)', { name: a.from })}` : ''}`
       : a.src0 === 'approx' && !a.touched ? t('Ungefähre Position aus dem Ortsnamen – klick auf die Karte für den genauen Punkt') : t('Klick auf die Karte, um den Ort zu markieren');
     card.querySelector('[data-apply-wrap]').hidden = !(a.pin && a.touched && loc);
+    card.dataset.acNear = a.pin ? `${a.pin.lat},${a.pin.lon}` : '';
     const date = form.dateMode.value === 'day' ? form.date_day.value : '';
     if (!a.gearTouched) a.gear = gearDefaultsFor(a.sport, a.type, date);
     card.querySelector('[data-gearpick]').innerHTML = gearPickHtml(a, date);

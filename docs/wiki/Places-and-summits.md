@@ -12,8 +12,13 @@ The place and summit fields suggest, as you type:
 
 Accents and case don't matter. The place field suggests only what the
 activity benefits from: ski areas for resort skiing, cross-country, sledding
-and bike parks; peaks for tours, hikes, trail runs and alpine climbs; both for
+and bike parks; peaks for hikes, trail runs and alpine climbs (and a ski tour's summits); both for
 flying. A swim or a road ride gets only your own places.
+
+Once the activity has a pin (from its track, or placed on the map), peaks come
+nearest first with their distance ("10 km away") – handy where several peaks
+share a name, like the two Kesselspitzen in the Stubai Alps and the Hohe Tauern.
+Without a pin the highest come first; peaks of the same name are all listed.
 
 Picking a peak or ski area sets the map pin, but never over a pin you placed
 yourself or one from a track.

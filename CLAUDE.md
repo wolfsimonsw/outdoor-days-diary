@@ -831,7 +831,10 @@ once a season.
   sets `data-ac-only` on the place field from its activities: the union of
   their types' `places` in sports.js ('resort' → FTT + ski areas, 'peak'
   → peaks; 'both' | 'none' – types without `places` get only own entries;
-  `placeFocus`). Add `places` to a new type only if those suggestions
+  `placeFocus`). Peaks of the same name are different peaks (1.2.13: the list
+  deduped by name, so the Stubai Kesselspitze hid behind the Tauern one): deduped
+  by name + position only; the day form sets `data-ac-near` (the card's pin) and
+  peaks then sort nearest first with "{km} km entfernt". Add `places` to a new type only if those suggestions
   help it,
   built by `tools/build-places.js` from Overpass (OpenStreetMap, ODbL –
   keep the attribution line in the box and the data README); loaded on

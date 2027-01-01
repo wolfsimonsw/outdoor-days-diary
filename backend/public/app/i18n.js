@@ -654,6 +654,7 @@ const EN = {
   'Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.': 'Only ticked fields change – with an empty value they are cleared. Everything else stays as it is.',
   'Felder der Aktivität': 'Activity fields',
   'Übernehmen': 'Apply',
+  '{km} km entfernt': '{km} km away',
   'Wintersaison': 'Winter season',
   'Wintersaison {season}': 'Winter season {season}',
   'Tab „Wintersaison“ zeigen': 'Show the “Winter season” tab',
