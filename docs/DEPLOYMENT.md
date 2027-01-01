@@ -177,7 +177,7 @@ Two volumes (Docker names with the stack prefix):
 ### Built-in backups
 
 The app backs itself up: every night at `BACKUP_TIME`, and on demand with
-**Mehr → Backups → Jetzt sichern** (admins only). They're **off until an
+**Mehr → Admin → Backups → Jetzt sichern** (admins only). They're **off until an
 admin switches them on** there. The same card shows the last run, the next
 one, free space and the list of archives, where you can download or delete
 them.
@@ -222,7 +222,7 @@ mkdir -p /mnt/usb/outdoor-diary-backups
 ```
 
 Then set in the stack: `BACKUP_HOST_DIR=/mnt/usb/outdoor-diary-backups`
-and `BACKUP_SKIP_CHOWN=true`, redeploy, and switch backups on under Mehr.
+and `BACKUP_SKIP_CHOWN=true`, redeploy, and switch backups on under Mehr → Admin → Backups.
 If the card reports `EACCES`, the mount isn't writable for uid 1000. Check
 the `uid=1000,gid=1000` options in `/etc/fstab`.
 
@@ -230,7 +230,7 @@ the `uid=1000,gid=1000` options in `/etc/fstab`.
 
 **On a fresh install (easiest):** start the stack with an empty data
 volume and open the app. The first screen offers **Restore backup** next to
-"Create account": pick the `.tar` (downloaded under Mehr → Backups). The app
+"Create account": pick the `.tar` (downloaded under Mehr → Admin → Backups). The app
 checks it, restores accounts, days and tracks, and converts an older
 version; then you sign in with an account
 from the backup. This only works while no account exists, so it can never

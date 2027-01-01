@@ -27,6 +27,20 @@
   <img src="docs/wiki/images/phone-day.webp" width="200" alt="A day with two activities on a phone">
   <img src="docs/wiki/images/phone-gear.webp" width="200" alt="The gear tracker on a phone">
 </p>
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/wiki/images/ski-season.webp" alt="The Winter season tab: ski days by type, tour vertical, powder and bluebird days, the season pass"><br><sub>Winter season: ski days, tours and the season pass</sub></td>
+    <td width="50%" align="center"><img src="docs/wiki/images/tour-log.webp" alt="The tour log: tours by aspect and danger level, summits"><br><sub>Tour log: aspects, danger levels, summits</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/wiki/images/day.webp" alt="A day with a ski tour and a flight on one topo map, with the elevation profile"><br><sub>A day: ski tour and flight on one topo map</sub></td>
+    <td width="50%" align="center"><img src="docs/wiki/images/map.webp" alt="The map of a year: places and GPS tracks by sport"><br><sub>Map: a year's places and tracks, by sport</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/wiki/images/training.webp" alt="The Training page: status, load ratio, fitness and fatigue"><br><sub>Training: load, fitness, fatigue, form</sub></td>
+    <td width="50%" align="center"><img src="docs/wiki/images/family.webp" alt="The family dashboard: everyone's days, ski days, vertical and days together"><br><sub>Family: everyone side by side, days together</sub></td>
+  </tr>
+</table>
 <p align="center"><sub>Screenshots with made-up demo data. More in the <a href="docs/wiki/README.md">user guide</a>.</sub></p>
 
 ## Features
@@ -39,7 +53,7 @@
   Each activity has its own place, map pin, weather, crew, rating and
   notes, its sport and type, conditions, vertical, distance and duration,
   the sport's own fields and its own GPS tracks. The dashboard, list and
-  map count activities; the ski season tab counts ski days.
+  map count activities; the Winter season tab counts ski days.
 - **Sports and types** – 11 sports, 80 types, covering what Garmin and
   Suunto watches (every FIT sport and sub-sport) and Strava (every sport
   type) record:
@@ -62,7 +76,7 @@
     wakeboard & water ski – river trips (kayak, canoe, whitewater,
     packrafting) with whitewater class (I–VI), flow (m³/s) or gauge (cm)
     and put-in / take-out on the map; packrafting also approach (on foot /
-    by bike, km) and boat
+    by bike / by car, km) and boat
   - **Surfing:** waves, bodyboard & bodysurf, foiling, river waves, surf
     parks – break, wave height, swell period, wind, tide, waves ridden,
     board, water temperature, wetsuit (river waves: flow and gauge)
@@ -90,9 +104,12 @@
   crew, longest streak, a comparison with the same date last year, charts
   per year/season, month and weekday, cumulative progress next to earlier
   years, a calendar, and records. Every chart has a tooltip and a table view.
-- **A "Ski season" tab** with a season overview for skiing –
+- **A "Winter season" tab** (*Wintersaison*) for skiing by ski season –
   resort days, ski tours and cross-country, tour vertical, powder and
-  bluebird days. Each account can hide it under More.
+  bluebird days – with a bar at the top on phone and desktop: overview,
+  tour log and ski days, all on the same chosen season. The map filters by
+  calendar year or winter season. Each account can hide the tab under
+  More → View.
 - **Season pass costs** (Freizeitticket Tirol, Snow Card Tirol, Gravity
   Card or any other): enter what each pass cost and when it is valid –
   presets fill in the usual dates (FTT 1 Oct – 30 Sep, winter and summer),
@@ -148,9 +165,6 @@
   (e.g. all trail runs → road runs) and any field of their type (lift pass,
   ticket price, lift rides, tour and flight fields …) on all of them – or
   delete them. The Winter season tab has its own *Ski days* list by season.
-- **Winter season tab** (the ski season's own pages, a bar at the top on
-  phone and desktop): overview, tour log and ski days – all on the same
-  chosen season. The map filters by calendar year or winter season.
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the
@@ -159,10 +173,10 @@
   heights and the country) – a short list under the field, not a long
   dropdown; accents and case don't matter. The place field suggests only
   what the day's activities benefit from: ski areas for resort skiing,
-  snowboarding, cross-country, sledding and bike parks; peaks for ski and
-  splitboard tours, hikes, mountaineering, via ferratas, snowshoeing, trail
+  snowboarding, cross-country, sledding and bike parks; peaks for hikes, mountaineering, via ferratas, snowshoeing, trail
   runs, mountain bike rides and alpine climbs; both for paragliding and
-  hang gliding. A swim, a road ride or a gym session gets only your own
+  hang gliding. Ski and splitboard tours have no place field: their summit
+  chips suggest peaks. A swim, a road ride or a gym session gets only your own
   places. Picking a peak or ski area sets
   the map pin (never over a pin you placed yourself or one from a track).
 - **Places and summits from the track.** Imported days (Strava, Garmin,
@@ -356,11 +370,11 @@ backups and restore; releases, image tags and rollback are in
 | `TZ` | `Europe/Vienna` | time zone, also for the nightly backup |
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
-| `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
+| `BACKUP_HOST_DIR` | `./backups` (Portainer stack: the `backups` volume) | host folder for backups, e.g. a USB drive |
 | `GARMIN_SYNC_HOURS` | `4` | how often the Garmin sync runs |
 
-All data lives in one volume: `app.db` (SQLite) plus the original track
-files.
+All data lives in `data/` next to the compose file (a volume in the
+Portainer stack): `app.db` (SQLite) plus the original track files.
 
 ## How it's built
 

@@ -55,4 +55,9 @@ Setup, updates and backups in full detail:
 [docs/DEPLOYMENT.md](../DEPLOYMENT.md); releases and rollback:
 [deploy/README.md](../../deploy/README.md).
 
-The screenshots use made-up demo data.
+The screenshots use made-up demo data. To try the app with it, start an empty
+instance and run `node tools/demo-data.js seed http://localhost:3000` – it
+creates the accounts **anna** (admin, password `demo-anna-1`), **lena** and the
+kid account **leo** with about three years of invented days, tracks, gear and
+family. `node tools/wiki-screenshots.js` re-shoots every picture of this guide
+from the same data (it needs Playwright).

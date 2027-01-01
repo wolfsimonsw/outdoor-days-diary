@@ -110,7 +110,7 @@ curl -H "Authorization: Bearer $KEY" "$URL/api/v1/activities?from=2026-12-01&spo
       "location": "Musterkogel", "squad": "Sam", "weather": "sunny", "rating": 5, "notes": "…",
       "vertical_m": 1100, "distance_m": 9800, "duration_s": 14400, "time_from": "08:30", "time_to": null,
       "lat": 47.1, "lon": 11.2, "coord_source": "track",
-      "details": { "summit": "Musterkogel", "avy": 2 },
+      "details": { "summit": "Musterkogel · Nachbarspitze", "avy": "2" },
       "gear": [4, 7],
       "tracks": [ { "id": 77, "format": "fit", "distance_m": 9800, "ascent_m": 1105, "duration_s": 14400, "avg_hr": 138, "…": "…" } ],
       "companions": [], "shared_from": null, "external_id": "garmin:123", "created_at": "2026-12-20 17:02:11"
@@ -123,7 +123,9 @@ curl -H "Authorization: Bearer $KEY" "$URL/api/v1/activities?from=2026-12-01&spo
 - `date` is `YYYY-MM-DD` (`date_precision` "day"), `YYYY-MM` ("month", older
   logs) or `null` ("none" – then `year` and/or `season` say where it belongs).
   `day_count` > 1 is a multi-day entry.
-- `details` holds the sport's own fields (the same keys the app uses).
+- `details` holds the sport's own fields (the same keys the app uses). Choice
+  fields come as text (`"avy": "2"`); a list field such as a tour's `summit` is one
+  string joined by " · ".
 - `gear` lists gear ids (see `/api/v1/gear`).
 - A copy shared by the family has `shared_from` (the original's id) and
   `shared: { "from": "Sam", "frozen": false }`; `companions` are paired

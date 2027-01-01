@@ -113,7 +113,7 @@ is preselected – or **add them all up** (parts of one day).
 What an imported day gets: *Skiing*, vertical, duration, the place, and the
 fields **Lift rides** (*Liftfahrten*), **Piste km** and **Lift km** – shown
 in the day view and counted in the season's piste km (see
-[Overview and statistics](Overview-and-statistics.md#ski-season-tab)). The
+[Overview and statistics](Overview-and-statistics.md#winter-season-tab)). The
 total distance is set only when both piste and lift km are known.
 
 **Run it again every season.** Request a new export and drop it on the

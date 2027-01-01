@@ -122,7 +122,7 @@ account: pairing, the family dashboard, milestones, the family card and
 ## Family dashboard
 
 **More → Family dashboard** (*Familien-Dashboard*) puts everyone side by side
-for a ski season or calendar year: days, ski days, vertical and distance,
+for a winter season or calendar year (**Winter season | Year**): days, ski days, vertical and distance,
 and the days spent **together** with you. Paired accounts count their own log
 (their own days too); crew without an account count the days you have them on.
 Below, your activities with the family in that period.

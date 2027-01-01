@@ -10,7 +10,7 @@
 #
 # Your data stays next to this file:
 #   ./data      database (app.db) and the original track files (tracks/)
-#   ./backups   the built-in backups (switch them on under Mehr → Backups)
+#   ./backups   the built-in backups (switch them on under Mehr → Admin → Backups)
 # Docker creates both folders on the first start; the container makes them
 # belong to uid 1000 (its `node` user). Moving the whole folder moves the app.
 #

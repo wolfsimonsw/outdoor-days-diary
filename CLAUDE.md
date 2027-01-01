@@ -139,7 +139,13 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   page(s) a feature change touches, like the README's feature list.
   Screenshots live in `docs/wiki/images/` (webp, English UI, light mode,
   1280 px desktop / 390 px phone at 2×) and show only made-up demo data –
-  never the user's own diary.
+  never the user's own diary. `tools/demo-data.js seed <url>` fills an empty
+  instance through the API (anna/lena/leo, ~3 years relative to today, GPX
+  tracks with heart rate on real OSM peaks, gear, passes, milestones, a
+  duplicate, a Skiline file, a stand-in Immich via `demo-data.js immich`);
+  `tools/wiki-screenshots.js` starts its own server + seed and re-shoots all
+  32 pictures (list `SHOTS`; `--only a,b`; needs playwright-core and `CHROME`).
+  A new screenshot = a line in `SHOTS` (and data in the seed if needed).
 - **One version number:** `"version"` in `backend/package.json` (+ the two
   entries at the top of `package-lock.json`). Bump the patch with every
   commit that changes the image or the app; docs-only commits keep it.

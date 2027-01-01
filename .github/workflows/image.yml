@@ -1,5 +1,5 @@
 # Builds the Docker image and pushes it to GitHub's container registry
-# (private, like the repo). Deploying is manual: in Portainer, "Pull and
+# (public, like the repo). Deploying is manual: in Portainer, "Pull and
 # redeploy" the stack (deploy/compose.yml). Setup: docs/DEPLOYMENT.md.
 #   push to main  -> :latest, :sha-<short>, and for a new version in
 #                    backend/package.json also :1.2.3 + :1.2 and the git

@@ -6,3 +6,5 @@ backend/.env
 /data/
 /backups/
 .env
+# tools/demo-data.js output (session tokens of the demo accounts)
+demo-out/

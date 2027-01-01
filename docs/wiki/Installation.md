@@ -46,7 +46,7 @@ The first visit asks you to **create the admin account**. Or pick
 | `TZ` | `Europe/Vienna` | time zone, also for the nightly backup |
 | `BACKUP_TIME` | `03:30` | nightly backup, or `off` |
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
-| `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
+| `BACKUP_HOST_DIR` | `./backups` (Portainer stack: the `backups` volume) | host folder for backups, e.g. a USB drive |
 | `GARMIN_SYNC_HOURS` | `4` | how often the Garmin sync runs |
 | `IMMICH_TIMEOUT_MS` | `4000` | how long to wait for Immich before showing it as offline |
 | `IMMICH_CACHE_ASSETS` | `20000` | photos remembered for when Immich is offline (~650 bytes each) |

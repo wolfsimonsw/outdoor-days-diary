@@ -36,8 +36,8 @@ For a map of a winter season: the **Map** tab (*Karte*) has **Year | Winter
 season** (*Jahr | Wintersaison*) above its period chips – pick the sport chip
 *Skiing* too for the ski days only. With the southern hemisphere switched on a
 winter season is a calendar year, so the switch isn't shown there.
- Each account can hide the tab under
-*More → Show the "Ski season" tab*.
+Each account can hide the tab under
+*More → View → Show the "Winter season" tab* (*Tab „Wintersaison“ zeigen*).
 
 **Piste km:** for resort and snowboard days with a GPS track, the distance
 is split into **piste** and **lift**: every climb of at least 80 m in the
@@ -105,7 +105,7 @@ ticket keep their own price in the *Price* field and show up under *Records*.
 ### Costs page
 
 **More → Costs** (*Mehr → Kosten*) adds up what your days outdoors cost, per
-calendar **year** or **ski season** (switch top right), or over everything
+calendar **year** or **winter season** (**Year | Winter season**, top right), or over everything
 (**All**):
 
 - **Season passes**: what each pass cost – a family pass at its family
