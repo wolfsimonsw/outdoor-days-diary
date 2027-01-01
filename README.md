@@ -111,10 +111,12 @@
   per year or ski season, with the cost per day outdoors and per item.
 - **Southern hemisphere** (More → View): ski seasons are calendar years
   ("Season 2026", charts from May to November) instead of August to July.
-- **Tour log** (Tourenbuch): every ski and splitboard tour with summit,
-  reached or turned back (and why), aspect of ascent and descent, avalanche
-  danger level and problems, and warning signs; summit list, search and
-  season filter. Open it from the Ski season tab or under More.
+- **Tour log** (Tourenbuch): every ski and splitboard tour with its
+  summits (several per tour, picked as chips; the first is the tour's place –
+  tours have no separate place field), reached or turned back (and why, and
+  at what height – filled in from the track's highest point), aspect of
+  ascent and descent, avalanche danger level and problems, and warning
+  signs; summit list (each summit counted), search and season filter. Open it from the Ski season tab or under More.
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.

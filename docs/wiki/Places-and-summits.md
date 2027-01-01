@@ -25,6 +25,8 @@ Imported activities get a place and summit where those fields are empty:
 - else the peak the track tops out on (within 80 m, at summit height);
 - or the ski area it runs through.
 
+A ski or splitboard tour gets only its summit – its place is its first summit.
+
 For older activities: **More → Import → Fill in places and summits**. Tick what
 to apply. **Details** shows each proposal on a map with the track. One
 marker stands for the suggested place and summit; a small dot shows the

@@ -18,7 +18,9 @@ activity at a time:
   from the track, and the time fields show the track's start and end – change
   them if you like; unchanged they keep following the track.
 - **The sport's own fields:** e.g. summit, avalanche danger level, launch,
-  glider or grade. The *Lift pass* field (*Liftkarte / Pass*) has buttons
+  glider or grade. A ski or splitboard tour has no place field: its summits
+  (*Gipfel / Ziel*, several as chips) say where it was, the first one is
+  its place. The *Lift pass* field (*Liftkarte / Pass*) has buttons
   below it for FTT, your season passes and what you entered most – tap one
   to fill it in, tap it again to clear it.
 - **Hike & fly and ski tour & fly** (*Hike & Fly*, *Skitour & Fly*, under

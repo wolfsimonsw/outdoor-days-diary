@@ -15,10 +15,14 @@
    "a,b" in options order), point (a spot on the map, stored as "lat,lon"
    with 6 decimals; picked on the big map or taken from the track, drawn on
    the day map with its label). optionLabels: { option: { de, en } } for the
-   shown text; showIf: { field: value } hides a field in the form unless
+   shown text; list (1.2.9) = several free texts (the ski tour's summits),
+   stored as one string joined by " · " (LIST_SEP), picked as chips in the
+   form; showIf: { field: value } hides a field in the form unless
    the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
-   thermals), so it does not count as vertical; summit = the day's pin goes
+   thermals), so it does not count as vertical; placeIsSummit = the
+   activity has no place of its own: its place is its first summit (ski and
+   splitboard tours, 1.2.9 – the form hides the place field); summit = the day's pin goes
    on the track's highest point; legs = usually recorded in several tracks
    (walk or skin up, then the flight): the day view takes several files at
    once, the import offers the activity for every track of the day, and the
@@ -53,19 +57,22 @@
     seasons: true, // statistics also by ski season (Aug 1 – Jul 31)
     types: [
       { key: 'resort', label: { de: 'Skifahren', en: 'Skiing' }, short: { de: 'Piste', en: 'Resort' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--resort', icon: 'lift', assisted: true, places: ['resort'] },
-      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true, places: ['peak'] },
+      { key: 'tour', label: { de: 'Skitour', en: 'Ski tour' }, short: { de: 'Skitour', en: 'Ski tour' }, hint: { de: 'Aufstieg aus eigener Kraft', en: 'Climbing on skins' }, color: '--tour', icon: 'peak', summit: true, placeIsSummit: true, places: ['peak'] },
       { key: 'snowboard', label: { de: 'Snowboard', en: 'Snowboarding' }, hint: { de: 'Skigebiet, Lift', en: 'Ski resort, lifts' }, color: '--cat-yellow', icon: 'lift', assisted: true, places: ['resort'] },
-      { key: 'splitboard', label: { de: 'Splitboard', en: 'Splitboarding' }, hint: { de: 'Tour mit dem Board', en: 'Touring on a board' }, color: '--cat-violet', icon: 'peak', summit: true, places: ['peak'] },
+      { key: 'splitboard', label: { de: 'Splitboard', en: 'Splitboarding' }, hint: { de: 'Tour mit dem Board', en: 'Touring on a board' }, color: '--cat-violet', icon: 'peak', summit: true, placeIsSummit: true, places: ['peak'] },
       { key: 'nordic', label: { de: 'Langlauf klassisch', en: 'Cross-country (classic)' }, short: { de: 'Langlauf', en: 'XC ski' }, color: '--cat-aqua', icon: 'skier', places: ['resort'] },
       { key: 'skate', label: { de: 'Langlauf Skating', en: 'Cross-country (skate)' }, short: { de: 'Skating', en: 'Skate ski' }, color: '--cat-magenta', icon: 'skier', places: ['resort'] },
       { key: 'rollerski', label: { de: 'Rollski', en: 'Roller skiing' }, color: '--sport-other', icon: 'skier' },
     ],
     fields: [
       // Tourenbuch (tours and splitboard tours; #/tourbook lists them)
-      { key: 'summit', kind: 'text', max: 200, types: TOURS, label: { de: 'Gipfel / Ziel', en: 'Summit / goal' } },
+      // several summits per tour (1.2.9); the first is the tour's place
+      { key: 'summit', kind: 'list', max: 400, types: TOURS, label: { de: 'Gipfel / Ziel', en: 'Summit / goal' } },
       { key: 'outcome', kind: 'select', options: ['summit', 'turned'], types: TOURS, label: { de: 'Ziel erreicht?', en: 'Goal reached?' },
         optionLabels: { summit: { de: 'Ziel erreicht', en: 'Reached' }, turned: { de: 'Umgekehrt', en: 'Turned back' } } },
       { key: 'turn_reason', kind: 'text', max: 200, types: TOURS, showIf: { outcome: 'turned' }, label: { de: 'Umkehrgrund', en: 'Why turned back' }, placeholder: { de: 'Lawinengefahr, Wetter, Zeit …', en: 'Avalanche danger, weather, time …' } },
+      // how far up a turned-back tour got: the track's highest point fills it (1.2.9)
+      { key: 'turn_alt_m', kind: 'int', min: 0, max: 9000, types: TOURS, showIf: { outcome: 'turned' }, label: { de: 'Umkehrpunkt (m)', en: 'Turned back at (m)' } },
       { key: 'aspect_up', kind: 'select', options: ASPECTS, optionLabels: ASPECT_LABELS, types: TOURS, label: { de: 'Exposition Aufstieg', en: 'Aspect (ascent)' } },
       { key: 'aspect_down', kind: 'select', options: ASPECTS, optionLabels: ASPECT_LABELS, types: TOURS, label: { de: 'Exposition Abfahrt', en: 'Aspect (descent)' } },
       { key: 'avy', kind: 'select', options: ['1', '2', '3', '4', '5'], types: ['tour', 'splitboard'], label: { de: 'Lawinenwarnstufe', en: 'Avalanche danger level' } },

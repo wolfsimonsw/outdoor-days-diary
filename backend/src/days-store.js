@@ -137,6 +137,13 @@ function hhmmOrNull(v, key) {
   return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
+// list fields (sports.js kind 'list', 1.2.9: the ski tour's summits): one string joined by LIST_SEP
+const LIST_SEP = ' · ';
+const splitList = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/\s*[·;]\s*/)).map((x) => String(x ?? '').trim().slice(0, 120)).filter(Boolean)
+  .filter((x, i, arr) => arr.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+const PLACE_IS_SUMMIT = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.placeIsSummit).map((t) => `${s.key}:${t.key}`)));
+const placeIsSummit = (a) => PLACE_IS_SUMMIT.has(`${a.sport}:${a.type}`);
+
 function normalizeActivity(body, existing = null) {
   const b = body || {};
   const out = existing
@@ -183,10 +190,29 @@ function normalizeActivity(body, existing = null) {
       if (bad) throw new InputError(`${f.key} must be from ${f.options.join(', ')}`);
       val = picked.length ? f.options.filter((o) => picked.includes(o)).join(',') : null;
     } else if (f.kind === 'point') val = pointOrNull(v, f.key);
-    else val = text(v, f.max || 200);
+    else if (f.kind === 'list') {
+      const list = splitList(v);
+      val = list.length ? list.join(LIST_SEP) : null;
+      if (val && val.length > (f.max || 400)) throw new InputError(`${f.key} is too long`);
+    } else val = text(v, f.max || 200);
     if (val !== null) details[f.key] = val;
   }
   out.details = details;
+  // ski and splitboard tours have no place of their own (1.2.9): it is the
+  // first summit. A place sent without summits (imports, bulk edit, older
+  // clients, a hike turned into a tour) joins the summits; taking
+  // every summit out clears the place.
+  if (placeIsSummit(out)) {
+    const list = splitList(details.summit);
+    const loc = String(out.location || '').trim();
+    if (!has(given, 'summit') && loc && !list.some((x) => x.toLowerCase() === loc.toLowerCase())) list.push(loc.slice(0, 120));
+    if (list.length) {
+      while (list.length > 1 && list.join(LIST_SEP).length > 400) list.pop();
+      details.summit = list.join(LIST_SEP);
+      out.location = list[0];
+    } else if (has(given, 'summit')) out.location = null;
+    setPin(out, {}, locationBefore); // a guessed pin follows the new place
+  }
   // no pin (or only a guess from the place name): a river trip sits at its put-in
   if ((out.lat == null || out.coord_source === 'approx') && details.put_in) {
     const [lat, lon] = details.put_in.split(',').map(Number);
@@ -434,6 +460,12 @@ function trackTotals(a, summaries) {
     if (maxEle) details.max_alt_m = Math.min(9000, Math.round(maxEle));
     details.flights = Math.min(50, legs ? flights.length : summaries.length);
   }
+  if (a.sport === 'ski' && ['tour', 'splitboard'].includes(a.type)) {
+    // how far up a turned-back tour got (1.2.9)
+    const d = (() => { try { return JSON.parse(a.details || '{}'); } catch { return {}; } })();
+    const top = Math.max(0, ...summaries.map((s) => s.max_ele || 0));
+    if (d.outcome === 'turned' && top) details.turn_alt_m = Math.min(9000, Math.round(top));
+  }
   if (a.sport === 'diving') {
     // a dive computer's track: deepest point, and its coldest reading is the water
     const depth = Math.max(0, ...summaries.map((s) => s.max_depth_m || 0));
@@ -563,7 +595,8 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
       if (checked[k] === undefined) delete details[k];
       else details[k] = checked[k];
     }
-    updateActivity(a.id, { ...a, details });
+    const place = placeIsSummit(a) && 'summit' in set ? { location: splitList(details.summit)[0] || null } : {};
+    updateActivity(a.id, { ...a, ...place, details });
     touched.add(a.day_id);
   }
   for (const d of touched) touchDay(d);
@@ -621,6 +654,7 @@ const saveActivity = db.transaction((userId, body, actId = null) => {
   } else {
     activityId = insertActivity(userId, target.id, { ...normalizeActivity(b.activity || {}), position: nextPos() }, gear);
   }
+  fillActivityFromTracks(activityId); // e.g. the turn-back point once a tour is marked "turned back"
   pinDayToTrack(target.id);
   touchDay(target.id);
   return { dayId: target.id, activityId };
@@ -703,6 +737,7 @@ const bulkEditActivities = db.transaction((userId, body) => {
         used.add(k);
       }
       next = { ...(next || a), details: cur };
+      if (placeIsSummit(next) && mine.includes('summit')) next.location = splitList(cur.summit)[0] || null; // the place follows
     }
     if (next) updateActivity(a.id, next);
     gearStore.removeActivityGear(a.id, removeGear);
@@ -745,5 +780,5 @@ module.exports = {
   mergeDays, mergeActivities, bulkSetDetails, saveActivity, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
   InputError, assertNotShared, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
-  fillActivityFromTracks, currentTrackTotals, trackNote, appendNote,
+  fillActivityFromTracks, currentTrackTotals, trackNote, appendNote, splitList, LIST_SEP, placeIsSummit,
 };

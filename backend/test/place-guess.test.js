@@ -62,7 +62,7 @@ const TULFEIN = [47.2280, 11.5330, 2000];
 test('a ski tour to a summit: summit and place', () => {
   const { dayId, actId } = dayWithTrack('2026-02-01', 'ski', 'tour', path3(TULFEIN, GLUNGEZER, 120));
   const r = pg.fillDay(userId, dayId);
-  assert.deepStrictEqual(r, { location: true, summits: 1 });
+  assert.deepStrictEqual(r, { location: false, summits: 1 }); // the place comes with the summit (1.2.9)
   assert.strictEqual(summitOf(actId), 'Glungezer');
   assert.strictEqual(dayRow(dayId).location, 'Glungezer');
 });
@@ -87,10 +87,15 @@ test('own places win; a road ride gets only own places; nothing is overwritten',
   const own = store.normalizeDay({ date: '2026-01-05', location: 'Kofel', lat: 47.2095, lon: 11.4600 });
   store.createDay(userId, own, [store.normalizeActivity({ sport: 'hiking', type: 'hike' })]);
   assert.strictEqual(dayRow(db.prepare("SELECT id FROM days WHERE location = 'Kofel'").get().id).coord_source, 'manual');
-  const tour = dayWithTrack('2026-02-04', 'ski', 'tour', path3([47.2250, 11.4500, 1300], [47.2088, 11.4606, 2240], 120, '2026-02-04T08:00:00Z'));
+  const hike = dayWithTrack('2026-02-04', 'hiking', 'hike', path3([47.2250, 11.4500, 1300], [47.2088, 11.4606, 2240], 120, '2026-02-04T08:00:00Z'));
+  pg.fillDay(userId, hike.dayId);
+  assert.strictEqual(dayRow(hike.dayId).location, 'Kofel');
+  assert.strictEqual(summitOf(hike.actId), 'Patscherkofel');
+  // a ski tour has no place of its own (1.2.9): its place is its summit
+  const tour = dayWithTrack('2026-02-07', 'ski', 'tour', path3([47.2250, 11.4500, 1300], [47.2088, 11.4606, 2240], 120, '2026-02-07T08:00:00Z'));
   pg.fillDay(userId, tour.dayId);
-  assert.strictEqual(dayRow(tour.dayId).location, 'Kofel');
   assert.strictEqual(summitOf(tour.actId), 'Patscherkofel');
+  assert.strictEqual(dayRow(tour.dayId).location, 'Patscherkofel');
 
   // a road ride in the Inn valley: no own place near, no OSM suggestions for road cycling
   const ride = dayWithTrack('2026-02-05', 'bike', 'road', path3([47.2700, 11.4000, 570], [47.2800, 11.5000, 560], 60, '2026-02-05T08:00:00Z'));
@@ -112,7 +117,7 @@ test('proposals for older days: list, then apply the chosen ones', async () => {
   const list = await fetch(`${base}/api/days/place-proposals`, { headers: H }).then((r) => r.json());
   const pa = list.find((p) => p.dayId === a.dayId);
   assert.ok(pa, JSON.stringify(list));
-  assert.strictEqual(pa.location, 'Glungezer'); // the place of the first test's day, now an own place
+  assert.strictEqual(pa.location, null); // a ski tour's place is its summit: only that is proposed
   assert.deepStrictEqual(pa.summits, { [a.actId]: 'Glungezer' });
   assert.ok(list.find((p) => p.dayId === b.dayId));
   // the user keeps the summit of a, changes the place of b, and leaves out everything else
@@ -121,7 +126,7 @@ test('proposals for older days: list, then apply the chosen ones', async () => {
   }).then((r) => r.json());
   assert.deepStrictEqual(res, { places: 1, summits: 1 });
   assert.strictEqual(summitOf(a.actId), 'Glungezer');
-  assert.strictEqual(dayRow(a.dayId).location, '');
+  assert.strictEqual(dayRow(a.dayId).location, 'Glungezer'); // the tour's place followed its summit
   assert.strictEqual(dayRow(b.dayId).location, 'Tulfein');
   assert.strictEqual(summitOf(b.actId), undefined);
   // another user's day can't be touched

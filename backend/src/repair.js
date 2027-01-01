@@ -173,4 +173,31 @@ function repairLiftDistance() {
   return { tracks: ids.length, withElevation: done };
 }
 
-module.exports = { repairNullIsland: db.transaction(repairNullIsland), repairGpxTwins: db.transaction(repairGpxTwins), repairLiftDistance: db.transaction(repairLiftDistance) };
+/**
+ * 1.2.9: ski and splitboard tours have no place of their own any more – their
+ * place is their first summit. A tour's earlier place joins its summits (the
+ * user's call: "merge the Ort into Summit / Ziel"), then the place is set to
+ * the first summit. Finds nothing once done: afterwards every such tour's
+ * place equals its first summit.
+ */
+function repairTourPlaces() {
+  const store = require('./days-store');
+  const rows = db.prepare(`SELECT id, day_id, location, details FROM activities
+    WHERE sport = 'ski' AND type IN ('tour', 'splitboard') AND (trim(COALESCE(location, '')) != '' OR details LIKE '%"summit"%')`).all();
+  const days = new Set();
+  for (const a of rows) {
+    const d = (() => { try { return JSON.parse(a.details || '{}'); } catch { return {}; } })();
+    const list = store.splitList(d.summit);
+    const loc = String(a.location || '').trim();
+    if ((list[0] || '') === loc) continue; // done
+    if (loc && !list.some((x) => x.toLowerCase() === loc.toLowerCase())) list.push(loc.slice(0, 120));
+    while (list.length > 1 && list.join(store.LIST_SEP).length > 400) list.pop();
+    if (list.length) d.summit = list.join(store.LIST_SEP);
+    db.prepare('UPDATE activities SET location = ?, details = ? WHERE id = ?').run(list[0], JSON.stringify(d), a.id);
+    days.add(a.day_id);
+  }
+  for (const id of days) store.syncDay(id); // not touchDay: an Excel day must not count as edited (re-import)
+  if (days.size) console.log(`[repair] ski tours: place merged into the summits on ${days.size} day(s)`);
+}
+
+module.exports = { repairTourPlaces: db.transaction(repairTourPlaces), repairNullIsland: db.transaction(repairNullIsland), repairGpxTwins: db.transaction(repairGpxTwins), repairLiftDistance: db.transaction(repairLiftDistance) };

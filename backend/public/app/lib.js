@@ -222,6 +222,12 @@ const typeDef = (sport, type) => { const s = sportDef(sport); return s.types.fin
 const sportLabel = (key, short = false) => { const s = sportDef(key); return L10N(short && s.short ? s.short : s.label); };
 const typeLabel = (sport, type, short = false) => { const d = typeDef(sport, type); return L10N(short && d.short ? d.short : d.label); };
 const sportColor = (key) => `var(${sportDef(key).color})`;
+/** A list field's value (sports.js kind 'list': the ski tour's summits) as its items. */
+const LIST_SEP = ' · ';
+const splitList = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/\s*[·;]\s*/)).map((x) => String(x ?? '').trim()).filter(Boolean)
+  .filter((x, i, arr) => arr.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+/** Ski and splitboard tours (1.2.9): no place of their own, the first summit is it. */
+const placeIsSummit = (a) => !!typeDef(a.sport, a.type)?.placeIsSummit;
 const typeColor = (sport, type) => `var(${typeDef(sport, type).color})`;
 /** "Skitour", "Wanderung" – or the sport's name when it has only one type. */
 const actLabel = (a) => (sportDef(a.sport).types.length > 1 ? typeLabel(a.sport, a.type) : sportLabel(a.sport));

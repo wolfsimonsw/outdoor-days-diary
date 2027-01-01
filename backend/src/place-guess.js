@@ -171,7 +171,8 @@ function guessDay(userId, dayId) {
     const t = typeOf(a.sport, a.type);
     const details = (() => { try { return JSON.parse(a.details || '{}'); } catch { return {}; } })();
     const needSummit = hasSummitField(a.sport, a.type) && !String(details.summit || '').trim();
-    const needLocation = !String(a.location || '').trim();
+    // a ski tour's place is its first summit (1.2.9): only the summit is guessed
+    const needLocation = !store.placeIsSummit(a) && !String(a.location || '').trim();
     if (!needSummit && !needLocation) continue;
     const points = pointsOf(a.id);
     const summit = points.length && (needSummit || t?.places?.includes('peak')) ? summitOf(points) : null;
@@ -219,6 +220,7 @@ function guessDay(userId, dayId) {
  */
 function applyGuess(userId, dayId, g) {
   const res = { location: false, summits: 0 };
+  let placeMoved = false; // a ski tour's place followed its new summit
   db.transaction(() => {
     const day = db.prepare('SELECT * FROM days WHERE id = ? AND user_id = ?').get(dayId, userId);
     if (!day) return;
@@ -226,7 +228,7 @@ function applyGuess(userId, dayId, g) {
     const one = String(g.location || '').trim().slice(0, 120);
     const per = g.locations && typeof g.locations === 'object' ? g.locations : null;
     for (const a of acts) {
-      if (String(a.location || '').trim()) continue;
+      if (String(a.location || '').trim() || store.placeIsSummit(a)) continue;
       const loc = per ? String(per[a.id] || '').trim().slice(0, 120) : one;
       if (!loc) continue;
       db.prepare('UPDATE activities SET location = ? WHERE id = ?').run(loc, a.id);
@@ -240,9 +242,11 @@ function applyGuess(userId, dayId, g) {
       if (String(details.summit || '').trim()) continue;
       details.summit = s2;
       db.prepare('UPDATE activities SET details = ? WHERE id = ?').run(JSON.stringify(details), a.id);
+      // a ski tour's place is its first summit
+      if (store.placeIsSummit(a)) { db.prepare('UPDATE activities SET location = ? WHERE id = ?').run(store.splitList(s2)[0] || null, a.id); placeMoved = true; }
       res.summits++;
     }
-    if (res.location) store.pinDayToTrack(dayId); // approximate pins for the new names; and the summary
+    if (res.location || placeMoved) store.pinDayToTrack(dayId); // approximate pins for the new names; and the summary
   })();
   return res;
 }

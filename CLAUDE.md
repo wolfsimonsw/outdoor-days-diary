@@ -693,7 +693,7 @@ once a season.
   activity position (`placeRows`), the day map too.
   Tourenbuch (`#/tourbook`, `viewTourbook`): ski tours + splitboard
   tours of the chosen season with the tour fields of sports.js (summit,
-  outcome/turn_reason, aspect_up/down, avy, avy_problems, alarm); linked
+  outcome/turn_reason/turn_alt_m, aspect_up/down, avy, avy_problems, alarm); linked
   from the Skisaison head and Mehr, highlights Skisaison (Mehr when that
   tab is off). Filters, sort and the selection live in `TB` (kept while
   the app is open); "Mehrere bearbeiten" selects tours, "Werte setzen"
@@ -786,6 +786,28 @@ once a season.
   `openBigPinMap` (overlay, wheel zoom on) and copies its pin back on
   "Übernehmen". Overlays use `.overlay.center`, which keeps Escape from
   also closing the drawer.
+- Several summits (1.2.9, the user's call: "remove place, only keep Summit /
+  Goal; merge existing Ort into it"): field kind `list` in sports.js (ski
+  `summit`, and skifly's copy) = one string joined by " · " (`LIST_SEP`,
+  `splitList` in lib.js and days-store.js – also splits on ";", drops
+  doubles in any case; ≤ 400 chars, each ≤ 120). Form and both bulk dialogs:
+  `listPickHtml` (chips + input with `data-ac`, hidden `data-d`/`data-b`
+  input; pick / Enter / blur adds, × on mousedown so a blur can't redraw first,
+  Backspace on empty drops the last; delegated document handlers). Types
+  flagged `placeIsSummit` (ski tour, splitboard) have no place of their own:
+  `normalizeActivity` sets location = first summit (the column stays for stats,
+  day title, search); a location sent without `details.summit` (imports, Excel,
+  bulk place, a hike retyped to a tour) joins the summits; all summits removed
+  = no place. The form hides the place field for them (kept in the DOM),
+  the day view drops their place line, place-guess proposes only the summit
+  (applying it sets the place), bulk edits keep both in step. Start-up
+  `repairTourPlaces` (repair.js) merged each tour's earlier place into its
+  summits once (no touchDay: Excel days must not count as edited). Tourenbuch
+  chips and "Verschiedene Ziele" count each summit (`tourGoals`).
+  `turn_alt_m` (int, showIf outcome turned): `trackTotals` gives the tracks'
+  highest `max_ele` for a turned-back tour; `saveActivity` now calls
+  `fillActivityFromTracks` after every save, so marking a tour "turned" later
+  fills it (typed values stay – the `before` rule).
 - Place/summit suggestions: inputs with `data-ac="location|summit"` (one
   delegated focusin handler, one fixed `.ac-box`; `acMatches` ranks own
   entries, FTT, ski areas, peaks). Data: `public/app/data/places.json`

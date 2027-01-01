@@ -1055,7 +1055,7 @@ async function openDay(id) {
     const sp = sportDef(a.sport);
     const stats = activityStats(a);
     const ctx = [
-      a.location ? `<span>${icon('pin')}${esc(a.location)}</span>` : '',
+      a.location && !placeIsSummit(a) ? `<span>${icon('pin')}${esc(a.location)}</span>` : '',
       a.weather ? `<span>${icon(weatherCategory(a.weather)?.key === 'sun' ? 'sun' : 'cloud')}${esc(a.weather)}</span>` : '',
       a.squad ? `<span>${icon('users')}${esc(a.squad)}</span>` : '',
       a.rating ? `<span class="stars" title="${esc(tn(a.rating, '{n} Stern', '{n} Sterne'))}">${'★'.repeat(a.rating)}${'☆'.repeat(5 - a.rating)}</span>` : '',
@@ -1218,6 +1218,62 @@ function confirmDialog(title, text, okLabel = t('OK'), noLabel = t('Abbrechen'))
   });
 }
 
+/* ---------------- list fields (several summits, 1.2.9) ---------------- */
+/**
+ * A list field (sports.js kind 'list') as chips + an input with suggestions:
+ * a pick, Enter or leaving the input adds the typed name, × takes one out.
+ * The value lives in a hidden input (`data-<attr>`, joined by LIST_SEP), so
+ * the day form and the bulk dialogs read it like any other field.
+ */
+function listPickHtml(f, v, attr = 'd') {
+  const items = splitList(v);
+  return `<div class="list-pick" data-list="${f.key}"><input type="hidden" data-${attr}="${f.key}" value="${esc(items.join(LIST_SEP))}">
+    <span class="list-chips">${listChipsHtml(items)}</span>
+    <input data-list-in ${f.key === 'summit' ? 'data-ac="summit"' : ''} autocomplete="off" maxlength="120" enterkeyhint="done" aria-label="${esc(L10N(f.label))}" placeholder="${esc(listPlaceholder(items))}"></div>`;
+}
+const listPlaceholder = (items) => (items.length ? t('+ weiterer Gipfel') : t('Gipfel suchen oder eintippen'));
+const listChipsHtml = (items) => items.map((x, i) => `<span class="list-chip">${esc(x)}<button type="button" data-list-del="${i}" aria-label="${esc(t('„{name}“ entfernen', { name: x }))}">×</button></span>`).join('');
+function listSet(box, items) {
+  const hidden = box.querySelector('input[type="hidden"]');
+  hidden.value = items.join(LIST_SEP);
+  box.querySelector('.list-chips').innerHTML = listChipsHtml(items);
+  box.querySelector('[data-list-in]').placeholder = listPlaceholder(items);
+  hidden.dispatchEvent(new Event('input', { bubbles: true })); // ticks the field in the bulk dialogs
+}
+function listAdd(input) {
+  const box = input.closest('.list-pick');
+  const name = input.value.trim();
+  if (!box || !name) return;
+  const items = splitList(box.querySelector('input[type="hidden"]').value);
+  if (!items.some((x) => x.toLowerCase() === name.toLowerCase())) items.push(name.slice(0, 120));
+  input.value = '';
+  listSet(box, items);
+}
+document.addEventListener('change', (e) => { if (e.target.matches?.('[data-list-in]')) listAdd(e.target); });
+document.addEventListener('keydown', (e) => {
+  if (!e.target.matches?.('[data-list-in]')) return;
+  if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); listAdd(e.target); } // (a suggestion picked with Enter was added already)
+  else if (e.key === 'Backspace' && !e.target.value) {
+    const box = e.target.closest('.list-pick');
+    const items = splitList(box.querySelector('input[type="hidden"]').value);
+    if (items.length) { items.pop(); listSet(box, items); }
+  }
+});
+// × on mousedown: the input keeps the focus (a blur would add its text and redraw
+// the chips before the click); click only for the keyboard (Enter / Space)
+const listDel = (e) => {
+  const del = e.target.closest?.('[data-list-del]');
+  if (!del || (e.type === 'click' && e.detail !== 0)) return;
+  e.preventDefault();
+  const box = del.closest('.list-pick');
+  const items = splitList(box.querySelector('input[type="hidden"]').value);
+  items.splice(Number(del.dataset.listDel), 1);
+  listSet(box, items);
+  if (e.type === 'click') box.querySelector('[data-list-in]').focus(); // the button is gone: keep the keyboard in the field
+};
+document.addEventListener('mousedown', listDel);
+document.addEventListener('click', listDel);
+
 /* ---------------- add / edit form ---------------- */
 /** Most frequent values of a day field, or of an activity field when `actKey`. */
 function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
@@ -1226,7 +1282,11 @@ function topValues(key, n = 40, { actKey = false, sport = null } = {}) {
   for (const d of App.days) {
     // place and weather are per activity since 1.0.17 (the day's are joined summaries)
     if (!actKey && !['location', 'weather'].includes(key)) { add(d[key]); continue; }
-    for (const a of d.activities) if (!sport || a.sport === sport) add(key in a ? a[key] : a.details?.[key]);
+    for (const a of d.activities) {
+      if (sport && a.sport !== sport) continue;
+      const v = key in a ? a[key] : a.details?.[key];
+      if (key === 'summit') splitList(v).forEach(add); else add(v); // several summits per tour (1.2.9)
+    }
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map((e) => e[0]);
 }
@@ -1520,6 +1580,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     }
     if (f.kind === 'multi') return multiPick(f, v);
     if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
+    if (f.kind === 'list') return listPickHtml(f, v, 'd');
     if (f.key === 'summit') return `<input data-d="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" value="${esc(v)}"${ph}>`;
     if (f.kind === 'point') return pointPickHtml(f, v, (a.trackIds || []).length > 0);
     if (f.key === 'pass') {
@@ -1552,14 +1613,14 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         <div class="field act-times"><span>${t('Uhrzeit (optional)')}</span><div class="time-pair"><input data-k="time_from" type="time" step="60" value="${esc(a.time_from)}" aria-label="${t('Start')}" title="${t('Start')}"><span aria-hidden="true">–</span><input data-k="time_to" type="time" step="60" value="${esc(a.time_to)}" aria-label="${t('Ende')}" title="${t('Ende')}"></div>${a.trackFrom ? `<small class="muted">${t('Aus dem Track – du kannst sie ändern')}</small>` : a.trackCount ? `<small class="muted">${t('Leer lassen: kommt aus dem Track')}</small>` : ''}</div>
         ${fields.map((f) => {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
-          const tag = f.kind === 'multi' || f.kind === 'point' ? 'div' : 'label'; // a point field holds buttons
+          const tag = f.kind === 'multi' || f.kind === 'point' || f.kind === 'list' ? 'div' : 'label'; // point and list fields hold buttons
           const [ifKey, ifVal] = Object.entries(f.showIf || {})[0] || [];
           const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}` : '';
-          return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</${tag}>`;
+          return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}${f.key === 'summit' && placeIsSummit(a) ? `<span class="hint">${t('Der erste ist der Ort der Tour.')}</span>` : ''}</${tag}>`;
         }).join('')}
       </div>
       <div class="form act-context">
-        <label class="field full"><span>${t('Ort')}</span><div class="loc-row"><input data-k="location" data-ac="location" data-ac-only="${placeFocus(a)}" autocomplete="off" maxlength="200" value="${esc(a.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
+        <label class="field full"${placeIsSummit(a) ? ' hidden' : ''}><span>${t('Ort')}</span><div class="loc-row"><input data-k="location" data-ac="location" data-ac-only="${placeFocus(a)}" autocomplete="off" maxlength="200" value="${esc(a.location)}" placeholder="${t('z. B. Kühtai, Rangger Köpfl, Gardasee …')}">
           ${(a.sport === 'ski' && a.type === 'resort') || (a.sport === 'bike' && a.type === 'downhill') ? `<select data-ftt aria-label="${t('FTT-Skigebiet wählen')}"><option value="">${t('FTT-Skigebiet …')}</option>${FTT_RESORTS.map(([n, official]) => `<option value="${esc(n)}">${esc(n)}${official !== n ? ` – ${esc(official)}` : ''}</option>`).join('')}</select>` : ''}</div></label>
         <label class="field"><span>${t('Wetter')}</span><input data-k="weather" list="dl-weather" maxlength="200" value="${esc(a.weather)}" placeholder="Bluebird, Föhn, Gewitter …"></label>
         <div class="field"><span>${t('Bewertung')}</span><div class="starpick">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${tn(n, '{n} Stern', '{n} Sterne')}">★</button>`).join('')}</div></div>
@@ -1598,9 +1659,11 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
   const collect = () => {
     actsEl.querySelectorAll('.act-card').forEach((card) => {
       const a = acts[Number(card.dataset.i)];
+      card.querySelectorAll('[data-list-in]').forEach(listAdd); // a summit typed but not added yet
       card.querySelectorAll('[data-k]').forEach((inp) => { if (inp.dataset.k !== 'sport') a[inp.dataset.k] = inp.value; });
       card.querySelectorAll('[data-d]').forEach((inp) => { a.details[inp.dataset.d] = inp.value; });
       card.querySelectorAll('[data-multi]').forEach((m) => { a.details[m.dataset.multi] = [...m.querySelectorAll('input:checked')].map((x) => x.value).join(','); });
+      if (placeIsSummit(a)) a.location = splitList(a.details.summit)[0] || '';
     });
   };
   // what the place field suggests besides the user's own places: what the
@@ -1782,7 +1845,20 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (!card) return;
     const i = Number(card.dataset.i);
     const typeBtn = e.target.closest('[data-type]');
-    if (typeBtn) { collect(); acts[i].type = typeBtn.dataset.type; drawActs(); return; }
+    if (typeBtn) {
+      collect();
+      const a = acts[i];
+      a.type = typeBtn.dataset.type;
+      // a tour has no place of its own: the place joins its summits (as on the server)
+      if (placeIsSummit(a) && a.location.trim()) {
+        const list = splitList(a.details.summit);
+        if (!list.some((x) => x.toLowerCase() === a.location.trim().toLowerCase())) list.push(a.location.trim());
+        a.details.summit = list.join(LIST_SEP);
+        a.location = list[0];
+      }
+      drawActs();
+      return;
+    }
     const gearBtn = e.target.closest('[data-gear]');
     if (gearBtn) {
       const a = acts[i];
@@ -1834,6 +1910,8 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     const a = acts[i];
     const { field, name, lat, lon } = e.detail;
     if (a.origin === 'user' || a.origin === 'track' || (field === 'location' && a.origin === 'summit')) return;
+    const first = splitList(card.querySelector('[data-d="summit"]')?.value)[0];
+    if (field === 'summit' && a.origin === 'summit' && first && first.toLowerCase() !== String(name).toLowerCase()) return;
     autoPin = true;
     pickers[i].setPin([lat, lon]);
     autoPin = false;
@@ -2802,14 +2880,16 @@ function mountBackups(box) {
 
 /* ---------------- Tourenbuch: every ski tour and splitboard tour ---------------- */
 const TOUR_TYPES = ['tour', 'splitboard'];
-const TOUR_FIELDS = ['summit', 'outcome', 'turn_reason', 'aspect_up', 'aspect_down', 'avy', 'avy_problems', 'alarm'];
+const TOUR_FIELDS = ['summit', 'outcome', 'turn_reason', 'turn_alt_m', 'aspect_up', 'aspect_down', 'avy', 'avy_problems', 'alarm'];
 /** Fields a complete entry has (turn_reason only when turned back). */
 const TOUR_CORE = ['summit', 'outcome', 'aspect_up', 'aspect_down', 'avy', 'avy_problems', 'alarm'];
 const skiField = (key) => sportDef('ski').fields.find((f) => f.key === key);
 /** Filters and selection of the page; kept while the app is open. */
 const TB = { q: '', outcome: 'all', avy: 'all', aspect: 'all', incomplete: false, sort: 'date', select: false, sel: new Set() };
 const tourVert = (a) => a.vertical_m || a.tracks.reduce((s, x) => s + (x.ascent_m || 0), 0) || 0;
-const tourGoal = ({ a }) => a.details?.summit || a.location || t('Ohne Ort');
+const tourGoal = ({ a }) => a.details?.summit || a.location || t('Ohne Ziel');
+/** A tour's summits (several since 1.2.9); none → "Ohne Ziel". */
+const tourGoals = ({ a }) => { const l = splitList(a.details?.summit || a.location); return l.length ? l : [t('Ohne Ziel')]; };
 const tourMissing = (a) => TOUR_CORE.filter((k) => !a.details?.[k]);
 
 function viewTourbook(main) {
@@ -2825,10 +2905,11 @@ function viewTourbook(main) {
   const turned = tours.filter((x) => x.a.details?.outcome === 'turned').length;
   const summits = new Map();
   for (const x of tours) {
-    const k = tourGoal(x).trim();
-    const e = summits.get(k.toLowerCase()) || { name: k, n: 0 };
-    e.n += 1;
-    summits.set(k.toLowerCase(), e);
+    for (const k of tourGoals(x)) {
+      const e = summits.get(k.toLowerCase()) || { name: k, n: 0 };
+      e.n += 1;
+      summits.set(k.toLowerCase(), e);
+    }
   }
   const top = [...summits.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
   const totalVert = tours.reduce((s, x) => s + tourVert(x.a), 0);
@@ -2840,7 +2921,6 @@ function viewTourbook(main) {
     const txt = (key) => detailText(a, skiField(key));
     const aspects = [det.aspect_up && `↗ ${txt('aspect_up')}`, det.aspect_down && `↘ ${txt('aspect_down')}`].filter(Boolean).join(' · ');
     const meta = [
-      a.location && det.summit && a.location.trim().toLowerCase() !== det.summit.trim().toLowerCase() ? `<span>${icon('pin')}${esc(a.location)}</span>` : '',
       aspects ? `<span title="${t('Exposition Aufstieg / Abfahrt')}">${icon('crosshair')}${esc(aspects)}</span>` : '',
       a.duration_s ? `<span>${icon('clock')}${fmtDuration(a.duration_s)}</span>` : '',
       a.conditions ? `<span>${icon('snow')}${esc(a.conditions)}</span>` : '',
@@ -2852,7 +2932,7 @@ function viewTourbook(main) {
       det.alarm ? (det.alarm === 'none' ? `<span class="small muted">${t('Alarmzeichen')}: ${esc(txt('alarm'))}</span>` : `<span class="badge warn">${t('Alarmzeichen')}: ${esc(txt('alarm'))}</span>`) : '',
     ].filter(Boolean);
     const outcome = det.outcome === 'summit' ? `<span class="badge ok">${t('Ziel erreicht')}</span>`
-      : det.outcome === 'turned' ? `<span class="badge turned" title="${esc(det.turn_reason || '')}">${t('Umgekehrt')}${det.turn_reason ? ` – ${esc(det.turn_reason)}` : ''}</span>` : '';
+      : det.outcome === 'turned' ? `<span class="badge turned" title="${esc(det.turn_reason || '')}">${det.turn_alt_m ? t('Umgekehrt auf {alt} m', { alt: fmtInt(det.turn_alt_m) }) : t('Umgekehrt')}${det.turn_reason ? ` – ${esc(det.turn_reason)}` : ''}</span>` : '';
     const missing = tourMissing(a);
     const v = tourVert(a);
     const on = TB.sel.has(a.id);
@@ -2868,7 +2948,7 @@ function viewTourbook(main) {
       <div class="right">${rowNumbers({ vertical: v, distance: a.distance_m || a.tracks.reduce((x, tr) => x + (tr.distance_m || 0), 0) })}${a.tracks.length ? `<div class="icons"><span title="${t('GPS-Track')}" class="has">${icon('route')}</span></div>` : ''}</div>
     </div>`;
   };
-  const hay = ({ d, a }) => [tourGoal({ d, a }), a.location, a.squad, a.conditions, a.notes, a.details?.turn_reason].filter(Boolean).join(' ').toLowerCase();
+  const hay = ({ d, a }) => [tourGoal({ d, a }), a.squad, a.conditions, a.notes, a.details?.turn_reason].filter(Boolean).join(' ').toLowerCase();
   const filtered = () => {
     const q = TB.q.trim().toLowerCase();
     const list = tours.filter((x) => {
@@ -2906,7 +2986,7 @@ function viewTourbook(main) {
       <div class="summit-chips">${top.map((s) => `<button class="chip${TB.q === s.name ? ' active' : ''}" data-q="${esc(s.name)}">${esc(s.name)}${s.n > 1 ? ` <b>${s.n}×</b>` : ''}</button>`).join('')}</div>
     </section>
     <div class="filters tour-filters">
-      <label class="search">${icon('search')}<input id="tq" type="search" placeholder="${t('Suche nach Gipfel, Ort, Crew, Bedingungen …')}" value="${esc(TB.q)}"></label>
+      <label class="search">${icon('search')}<input id="tq" type="search" placeholder="${t('Suche nach Gipfel, Crew, Bedingungen …')}" value="${esc(TB.q)}"></label>
       <div class="seg" id="tb-outcome">${[['all', t('Alle')], ['summit', t('Erreicht')], ['turned', t('Umgekehrt')]].map(([k, l]) => `<button data-v="${k}" class="${TB.outcome === k ? 'active' : ''}">${l}</button>`).join('')}</div>
       <select id="tb-avy" class="tb-select" aria-label="${t('Lawinenwarnstufe')}"><option value="all">${t('Alle Warnstufen')}</option>${['1', '2', '3', '4', '5'].map((s) => `<option value="${s}" ${TB.avy === s ? 'selected' : ''}>${t('Stufe {n}', { n: s })}</option>`).join('')}</select>
       <select id="tb-aspect" class="tb-select" aria-label="${t('Exposition')}"><option value="all">${t('Alle Expositionen')}</option>${aspectOpts.options.map((o) => `<option value="${o}" ${TB.aspect === o ? 'selected' : ''}>${esc(optionLabel(aspectOpts, o))}</option>`).join('')}</select>
@@ -3022,6 +3102,8 @@ function bulkDialog(ids, done) {
   const fields = TOUR_FIELDS.map(skiField);
   const editor = (f) => {
     if (f.kind === 'multi') return multiPick(f, '');
+    if (f.kind === 'list') return listPickHtml(f, '', 'b');
+    if (f.kind === 'int' || f.kind === 'num') return `<input data-b="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="1" placeholder="${t('(leeren)')}">`;
     if (f.kind === 'select') return `<select data-b="${f.key}"><option value="">${t('(leeren)')}</option>${f.options.map((o) => `<option value="${esc(o)}">${esc(optionLabel(f, o))}</option>`).join('')}</select>`;
     return `<input data-b="${f.key}" maxlength="${f.max || 200}" ${f.key === 'summit' ? 'data-ac="summit" autocomplete="off"' : ''} placeholder="${esc(f.placeholder ? L10N(f.placeholder) : t('(leeren)'))}">`;
   };
@@ -3065,6 +3147,7 @@ function bulkDialog(ids, done) {
   ov.querySelector('[data-no]').addEventListener('click', close);
   ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
   yes.addEventListener('click', async () => {
+    ov.querySelectorAll('[data-list-in]').forEach(listAdd); // a name typed but not added yet
     const set = {};
     for (const r of ov.querySelectorAll('.bulk-row.on')) {
       const key = r.dataset.key;
@@ -3128,7 +3211,7 @@ function dayBulkDialog(acts, done) {
     if (f.kind === 'multi') return multiPick(f, '');
     if (f.kind === 'select') return `<select data-b="${f.key}"><option value="">${clear}</option>${f.options.map((o) => `<option value="${esc(o)}">${esc(optionLabel(f, o))}</option>`).join('')}</select>`;
     if (f.kind === 'int' || f.kind === 'num') return `<input data-b="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" placeholder="${clear}">`;
-    if (f.key === 'summit') return `<input data-b="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" placeholder="${clear}">`;
+    if (f.kind === 'list') return listPickHtml(f, '', 'b');
     const top = topValues(f.key, 12, { actKey: true });
     const picks = f.key === 'pass' ? ['FTT', ...(App.passes || []).map((p) => p.name), ...top]
       .filter((x, i, arr) => x && arr.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).slice(0, 6) : [];
@@ -3198,6 +3281,7 @@ function dayBulkDialog(acts, done) {
   ov.querySelector('[data-no]').addEventListener('click', close);
   ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
   yes.addEventListener('click', async () => {
+    ov.querySelectorAll('[data-list-in]').forEach(listAdd); // a name typed but not added yet
     const body = { activities: ids, set: {} };
     let pendingRetype = null; // a type change for part of the selection goes in a second request
     for (const r of ov.querySelectorAll('.bulk-row.on')) {
