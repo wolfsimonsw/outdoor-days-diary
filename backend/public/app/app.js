@@ -228,11 +228,12 @@ function startApp() {
 }
 
 /** The tabs. "Skisaison" only while the account has it switched on (Mehr);
-    Import lives under Mehr. */
+    Import lives under Mehr. "Alle Aktivitäten" is too long for the phone's
+    bottom bar (six tabs): there it reads "Aktivitäten" (.nav-short). */
 function navLinks() {
   return `<a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
     ${App.user.skiTab ? `<a href="#/ski" data-nav="ski">${icon('snow')}<span>${t('Wintersaison')}</span></a>` : ''}
-    <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
+    <a href="#/days" data-nav="days" aria-label="${t('Alle Aktivitäten')}">${icon('list')}<span class="nav-full">${t('Alle Aktivitäten')}</span><span class="nav-short">${t('Aktivitäten')}</span></a>
     <a href="#/training" data-nav="training">${icon('pulse')}<span>${t('Training')}</span></a>
     <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
     <a href="#/settings" data-nav="settings">${icon('settings')}<span>${t('Mehr')}</span></a>`;
@@ -775,7 +776,7 @@ function wireDayRows(el) {
   });
 }
 
-/** Tage → "Mehrere bearbeiten": kept while the app is open, like the Tourenbuch's TB. */
+/** Alle Aktivitäten (#/days) → "Mehrere bearbeiten": kept while the app is open, like the Tourenbuch's TB. */
 const DS = { select: false, sel: new Set() };
 
 /**
@@ -799,7 +800,7 @@ function viewDays(main, { ski = false } = {}) {
   const selectBtn = App.days.length ? `<button class="btn sm${DS.select ? ' primary' : ''}" id="ds-select">${icon('edit')}${DS.select ? t('Fertig') : t('Mehrere bearbeiten')}</button>` : '';
   main.innerHTML = `
     ${ski ? `${skiSubnav('skidays')}${pageHead(t('Skitage'), { ski: true, extra: selectBtn })}`
-    : pageHead(sport === 'all' ? t('Tage') : esc(sportLabel(sport)), { extra: selectBtn })}
+    : pageHead(sport === 'all' ? t('Alle Aktivitäten') : esc(sportLabel(sport)), { extra: selectBtn })}
     <div class="filters">
       <label class="search">${icon('search')}<input id="q" type="search" placeholder="${t('Suche nach Ort, Crew, Bedingungen …')}" value="${esc(F.q)}"></label>
       <div class="seg" id="catseg">

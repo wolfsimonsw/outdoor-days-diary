@@ -669,7 +669,10 @@ once a season.
   `--tour`). In the "all sports" view the categories are sports, in a
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
-- Tabs: Übersicht, Wintersaison (= the Skisaison tab, `#/ski`; named so since 1.2.12), Tage, Training, Karte, Mehr (`navLinks()`).
+- Tabs: Übersicht, Wintersaison (= the Skisaison tab, `#/ski`; named so since 1.2.12), Alle Aktivitäten (`#/days`, `viewDays`; "Tage" until
+  1.2.15 – the user's call; the phone's bottom bar shows the short "Aktivitäten",
+  `.nav-short`; 861–1060 px the tabs drop their icons to stay on one line), Training,
+  Karte, Mehr (`navLinks()`). The Wintersaison bar's "Tage" (`#/skidays`) stays: it counts days.
   "+" opens `openForm()` for one new activity (date + one activity card,
   `#join-hint` names the day it joins); the day view has "Bearbeiten" (one
   activity) or a "Bearbeiten" per activity, and "Aktivität hinzufügen" (same

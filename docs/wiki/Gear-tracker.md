@@ -61,7 +61,7 @@ activities, while a retired item keeps its statistics.
   fits the sport; the rest is behind "+ n more". For a new activity, the
   default gear of its type is selected until you tap a chip.
 - **Day view:** each activity links to its gear.
-- **Days → Edit several → Set values … → Gear:** add or remove an item on many
+- **All activities → Edit several → Set values … → Gear:** add or remove an item on many
   activities at once.
 - **Strava export:** the gear picked on Strava comes along by name.
 - **CSV export:** a *Gear* column.

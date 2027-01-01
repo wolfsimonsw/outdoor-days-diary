@@ -181,7 +181,7 @@ function viewGearItem(main, g) {
       </section>` : ''}
     </div>
     <section class="card gear-acts">
-      <div class="card-head"><div><h2>${t('Aktivitäten')}</h2><div class="card-sub">${rows.length ? tn(rows.length, '{n} Aktivität mit dieser Ausrüstung', '{n} Aktivitäten mit dieser Ausrüstung') : t('Noch keine Aktivität – wähl die Ausrüstung im Formular einer Aktivität oder unter Tage → „Mehrere bearbeiten“.')}</div></div></div>
+      <div class="card-head"><div><h2>${t('Aktivitäten')}</h2><div class="card-sub">${rows.length ? tn(rows.length, '{n} Aktivität mit dieser Ausrüstung', '{n} Aktivitäten mit dieser Ausrüstung') : t('Noch keine Aktivität – wähl die Ausrüstung im Formular einer Aktivität oder unter Alle Aktivitäten → „Mehrere bearbeiten“.')}</div></div></div>
       <div class="daylist" id="gear-list">${dayGroupsHtml(rows.slice(0, 200))}</div>
       ${rows.length > 200 ? `<p class="muted small">${t('Die neuesten 200 – alle unter Tage.')}</p>` : ''}
     </section>`;

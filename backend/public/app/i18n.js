@@ -264,7 +264,7 @@ const EN = {
   'Standard für': 'Default for',
   'Tipp: Mit „Standard für“ bekommen neue Aktivitäten diese Ausrüstung automatisch.': 'Tip: with “Default for”, new activities get this gear on their own.',
   'Pro Jahr': 'Per year',
-  'Noch keine Aktivität – wähl die Ausrüstung im Formular einer Aktivität oder unter Tage → „Mehrere bearbeiten“.': 'No activity yet – pick the gear in an activity’s form or under Days → “Edit several”.',
+  'Noch keine Aktivität – wähl die Ausrüstung im Formular einer Aktivität oder unter Alle Aktivitäten → „Mehrere bearbeiten“.': 'No activity yet – pick the gear in an activity’s form or under All activities → “Edit several”.',
   'Die neuesten 200 – alle unter Tage.': 'The newest 200 – all of them under Days.',
   'Service eingetragen': 'Service saved',
   'Ausrüstung bearbeiten': 'Edit gear',

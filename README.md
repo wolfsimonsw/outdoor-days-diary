@@ -23,7 +23,7 @@
   <img src="docs/wiki/images/overview.webp" width="760" alt="The overview: a year's activities by sport, tiles and charts">
 </p>
 <p align="center">
-  <img src="docs/wiki/images/phone-days.webp" width="200" alt="The Days list on a phone">
+  <img src="docs/wiki/images/phone-days.webp" width="200" alt="The All activities list on a phone">
   <img src="docs/wiki/images/phone-day.webp" width="200" alt="A day with two activities on a phone">
   <img src="docs/wiki/images/phone-gear.webp" width="200" alt="The gear tracker on a phone">
 </p>
@@ -159,7 +159,7 @@
   44 in all, some found automatically – can be switched off). Family can be switched off per account,
   shared activities can be hidden per account, and a **kid role** makes an
   account view-only.
-- **Edit several activities at once** in the Days list: select activities
+- **Edit several activities at once** in the All activities list: select activities
   (or all shown after a search or filter) and set place, weather, crew
   (replace, or add a person), rating, conditions, notes or the sport/type
   (e.g. all trail runs → road runs) and any field of their type (lift pass,
@@ -200,7 +200,7 @@
   lifetime (e.g. 800 km for running shoes) and service interval (e.g. wax
   every 10 days) with a bar that warns when it is due, and "Service done".
   Pick the gear in an activity's form (the gear that fits the sport comes
-  first), several at once in the Days list, or set gear as the default for
+  first), several at once in the All activities list, or set gear as the default for
   a sport or type: new activities then get it on their own – Garmin sync
   and imports too, but never gear that was retired or not yet bought on
   that date. A new item can be added to your earlier activities in one go.

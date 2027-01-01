@@ -20,7 +20,7 @@ feature list see the [main README](../../README.md).
 
 ## Using it
 
-- [Days list and bulk edit](Days-list-and-bulk-edit.md): search, filter, edit or delete many at once
+- [All activities and bulk edit](Days-list-and-bulk-edit.md): search, filter, edit or delete many at once
 - [Overview and statistics](Overview-and-statistics.md): dashboard, Winter season tab, season pass costs, the Costs page, map
 - [Tour log](Tour-log.md): ski tours with summit, aspect, avalanche danger
 - [Gear tracker](Gear-tracker.md): skis, shoes, bikes, gliders, lifetime and service

@@ -1,14 +1,15 @@
-# Days list and bulk edit
+# All activities and bulk edit
 
-The **Days** tab (*Tage*) lists your activities, newest first, by month. It follows the
+The **All activities** tab (*Alle Aktivitäten*; *Activities* / *Aktivitäten*
+in a phone's bottom bar) lists your activities, newest first, by month. It follows the
 sport chips and the period chips (calendar year, or ski season for skiing) and
 has a search and filters.
 
-![The Days list: a day with two activities grouped under its head](images/days.webp)
+![The All activities list: a day with two activities grouped under its head](images/days.webp)
 
 On a phone, and a day opened from the list:
 
-<img src="images/phone-days.webp" width="280" alt="The Days list on a phone"> <img src="images/phone-day.webp" width="280" alt="A day with a ski tour and a flight on a phone">
+<img src="images/phone-days.webp" width="280" alt="The All activities list on a phone"> <img src="images/phone-day.webp" width="280" alt="A day with a ski tour and a flight on a phone">
 
 - A day with **one activity** is one row.
 - A day with **several activities** has a head with the date, the day's type
@@ -24,7 +25,7 @@ has the same search, filters and *Edit several*.
 
 ## Editing several at once
 
-![Several activities selected in the Days list](images/days-select.webp)
+![Several activities selected in the All activities list](images/days-select.webp)
 
 **Edit several** (*Mehrere bearbeiten*) switches to selection mode. Tap rows to select them,
 tap a day's head to select all of its activities, or use **All shown** to

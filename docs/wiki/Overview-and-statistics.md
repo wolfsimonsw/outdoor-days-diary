@@ -44,7 +44,7 @@ is split into **piste** and **lift**: every climb of at least 80 m in the
 track's elevation counts as a lift ride, the rest (runs, cat tracks, queues)
 as piste. Under the ski days bar the tab shows the season's
 "x km piste · y km lift · z km total"; the day view shows *Distance piste*
-and *Distance lift* next to the total distance, and the Days list shows
+and *Distance lift* next to the total distance, and the activity lists show
 "km piste" beside the total. Bike park days (*Bike park & downhill*) get the
 same split as "km trails". Days without a track use the *Piste km* and *Lift
 km* fields instead (filled by the [Skiline import](Importing.md#skiline), or

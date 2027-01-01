@@ -108,6 +108,10 @@ a { color: var(--accent); text-decoration: none; }
   padding: 8px 12px; border-radius: 10px; color: var(--text-2); font-weight: 550; font-size: 14px;
 }
 .nav a svg { width: 17px; height: 17px; }
+.nav a span { white-space: nowrap; }
+.nav .nav-short { display: none; }
+/* narrow desktops: the labels stay on one line without the icons */
+@media (min-width: 861px) and (max-width: 1060px) { .nav a svg { display: none; } .nav a { padding: 8px 10px; } }
 .nav a:hover { background: var(--surface-2); color: var(--text); }
 .nav a.active { background: var(--surface-2); color: var(--text); }
 .topbar .spacer { flex: 1; }
@@ -552,6 +556,8 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
   .nav a { flex-direction: column; gap: 3px; font-size: 11px; padding: 6px 8px; }
   .nav a svg { width: 21px; height: 21px; }
   .nav a.active { background: transparent; color: var(--accent); }
+  .nav .nav-full { display: none; }
+  .nav .nav-short { display: inline; }
   .topbar-inner { padding: 10px 14px; gap: 10px; }
   .topbar .add-label { display: none; }
   main { padding: 16px 14px 100px; }
