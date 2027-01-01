@@ -33,6 +33,10 @@ services:
       BACKUP_SKIP_CHOWN: ${BACKUP_SKIP_CHOWN:-false}
       # Garmin sync (Mehr → Garmin Connect): hours between automatic runs
       GARMIN_SYNC_HOURS: ${GARMIN_SYNC_HOURS:-4}
+      # Immich: seconds to wait for it (raise it if Immich runs on a slow Pi),
+      # and how many photos the app remembers for when Immich is offline (~650 bytes each)
+      IMMICH_TIMEOUT_MS: ${IMMICH_TIMEOUT_MS:-4000}
+      IMMICH_CACHE_ASSETS: ${IMMICH_CACHE_ASSETS:-20000}
     ports:
       - "${HOST_BIND:-0.0.0.0}:${HOST_PORT:-3010}:3000"
     volumes:

@@ -9,6 +9,10 @@ fs.mkdirSync(TRACK_DIR, { recursive: true });
 
 const db = new Database(path.join(DATA_DIR, 'app.db'));
 db.pragma('journal_mode = WAL');
+// with WAL, NORMAL is still crash-safe (a power cut loses at most the last
+// commits, never the database) and flushes far less often – kinder to a
+// Raspberry Pi's SD card, and faster on it
+db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
 
 const SCHEMA = `

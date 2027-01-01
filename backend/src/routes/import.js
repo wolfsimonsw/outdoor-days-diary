@@ -140,16 +140,40 @@ router.get('/template', (req, res) => {
   res.send(buf);
 });
 
-// Everything of the user's, for a backup or a move: days with activities and tracks.
-router.get('/export', (req, res) => {
-  const days = store.listDays(req.user.id);
-  const tracks = db.prepare('SELECT id, activity_id, day_id, filename, format, summary, points, start_time FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL').all(req.user.id)
-    .map((t) => ({ ...t, summary: JSON.parse(t.summary), points: JSON.parse(t.points) }));
-  res.set('Content-Disposition', `attachment; filename="outdoor-days-diary-${new Date().toISOString().slice(0, 10)}.json"`);
+/**
+ * Everything of the user's, for a backup or a move: days with activities and
+ * tracks. Written piece by piece: each track's points are copied as the JSON
+ * text they are stored as, one track at a time – building it all in memory
+ * took ~1 GB for 1000 tracks, more than a Raspberry Pi has.
+ */
+async function writeExport(userId, username, res) {
+  const days = store.listDays(userId);
   const passes = db.prepare('SELECT season, name, price, family, members, day_price, valid_from, valid_to FROM season_passes WHERE user_id = ? ORDER BY season')
-    .all(req.user.id).map((p) => ({ ...p, family: p.family === 1, members: JSON.parse(p.members) }));
-  res.json({ exportedAt: new Date().toISOString(), user: req.user.username, days, tracks, passes });
+    .all(userId).map((p) => ({ ...p, family: p.family === 1, members: JSON.parse(p.members) }));
+  const ids = db.prepare('SELECT id FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL ORDER BY id').pluck().all(userId);
+  const one = db.prepare('SELECT id, activity_id, day_id, filename, format, summary, points, start_time FROM tracks WHERE id = ? AND user_id = ?');
+  const write = (s) => (res.write(s) ? null : new Promise((ok) => res.once('drain', ok)));
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  let wait = write(`{"exportedAt":${JSON.stringify(new Date().toISOString())},"user":${JSON.stringify(username)},"days":${JSON.stringify(days)},"tracks":[`);
+  let first = true;
+  for (const id of ids) {
+    if (wait) await wait;
+    if (res.destroyed) return;
+    const t = one.get(id, userId);
+    if (!t) continue; // deleted meanwhile
+    const head = JSON.stringify({ id: t.id, activity_id: t.activity_id, day_id: t.day_id, filename: t.filename, format: t.format }).slice(0, -1);
+    wait = write(`${first ? '' : ','}${head},"summary":${t.summary},"points":${t.points},"start_time":${JSON.stringify(t.start_time)}}`);
+    first = false;
+  }
+  if (wait) await wait;
+  res.end(`],"passes":${JSON.stringify(passes)}}`);
+}
+
+router.get('/export', (req, res, next) => {
+  res.set('Content-Disposition', `attachment; filename="outdoor-days-diary-${new Date().toISOString().slice(0, 10)}.json"`);
+  writeExport(req.user.id, req.user.username, res).catch((e) => (res.headersSent ? res.destroy(e) : next(e)));
 });
 
 module.exports = router;
 module.exports.splitSkiRow = splitSkiRow;
+module.exports.writeExport = writeExport;

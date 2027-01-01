@@ -29,12 +29,9 @@ router.get('/', (req, res) => {
   const days = store.listDays(uid);
   // points only of tracks with heart rate (others need nothing but their summary)
   const ids = days.flatMap((d) => d.activities.flatMap((a) => (a.tracks || []).filter((t) => t.avg_hr || t.max_hr).map((t) => t.id)));
-  const streams = new Map();
+  // read one track's points at a time (all at once took 100s of MB – too much for a Pi)
   const q = db.prepare('SELECT points FROM tracks WHERE id = ? AND user_id = ?');
-  for (const id of ids) {
-    const row = q.get(id, uid);
-    if (row) streams.set(id, JSON.parse(row.points));
-  }
+  const streams = { ids, load: (id) => { const row = q.get(id, uid); return row ? JSON.parse(row.points) : null; } };
   const out = analyse({ days, streams, profile: getProfile(uid), goals: getGoals(uid), today: todayFor(req), south: req.user.south });
   out.profile.saved = getProfile(uid);
   res.json(out);

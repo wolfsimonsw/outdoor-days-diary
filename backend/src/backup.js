@@ -244,6 +244,20 @@ async function saveStatus() {
   }
 }
 
+/**
+ * Cheap "did anything change": size and time of the database files and the
+ * tracks folder. A nightly run with the same fingerprint as the last good
+ * backup is skipped – on a Raspberry Pi that saves writing the whole archive
+ * (hundreds of MB with many tracks) to the SD card every night for nothing.
+ */
+async function fingerprint() {
+  const parts = [];
+  for (const f of ['app.db', 'app.db-wal', 'tracks']) {
+    try { const s = await fsp.stat(path.join(DATA_DIR, f)); parts.push(`${f}:${s.size}:${Math.round(s.mtimeMs)}`); } catch { parts.push(`${f}:-`); }
+  }
+  return parts.join('|');
+}
+
 async function runBackup(trigger) {
   const startedAt = new Date();
   const name = `outdoor-days-diary-${stamp(startedAt)}.tar`;
@@ -253,13 +267,14 @@ async function runBackup(trigger) {
   running = { startedAt: startedAt.toISOString(), trigger, bytes: 0 };
   try {
     await fsp.mkdir(DIR, { recursive: true });
+    const fp = await fingerprint();
     // 1. The database, by SQLite (pages copied in steps; the server keeps working).
     await db.backup(snapshot);
     // 2. Snapshot + track files into the archive, under a temporary name.
     await pipeline(Readable.from(counted(archive(snapshot))), fs.createWriteStream(tmp, { flags: 'wx' }));
     await fsp.rename(tmp, out);
     const { size } = await fsp.stat(out);
-    lastRun = { startedAt: running.startedAt, finishedAt: new Date().toISOString(), trigger, ok: true, file: name, size };
+    lastRun = { startedAt: running.startedAt, finishedAt: new Date().toISOString(), trigger, ok: true, file: name, size, fingerprint: fp };
     console.log(`[backup] wrote ${name} (${(size / 1024 / 1024).toFixed(1)} MB)`);
   } catch (e) {
     lastRun = { startedAt: running.startedAt, finishedAt: new Date().toISOString(), trigger, ok: false, error: e.message };
@@ -366,7 +381,10 @@ function scheduleNext() {
   timer = setTimeout(async () => {
     if (!isEnabled()) return; // switched off meanwhile
     if (running) console.warn('[backup] skipped the nightly run: a backup is still running');
-    else await runBackup('schedule');
+    else if (lastRun?.ok && lastRun.fingerprint && lastRun.fingerprint === await fingerprint()
+      && (await listArchives().catch(() => [])).some((a) => a.name === lastRun.file)) {
+      console.log(`[backup] nothing changed since ${lastRun.file} – skipped the nightly run`);
+    } else await runBackup('schedule');
     scheduleNext();
   }, next - now);
   timer.unref();

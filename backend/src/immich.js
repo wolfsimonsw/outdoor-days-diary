@@ -41,7 +41,8 @@ const CAP_PER_ACTIVITY = 1000;
 const FRESH_MS = Number(process.env.IMMICH_FRESH_MS) || 5 * MIN; // a search answer is used without asking again
 const STALE_MS = Number(process.env.IMMICH_STALE_MS) || 14 * 24 * HOUR; // …and while Immich is down
 const CACHE_MAX_ENTRIES = 300;
-const CACHE_MAX_ASSETS = 60000; // across all entries (LRU)
+// across all entries (LRU); ~650 bytes each, so 20000 ≈ 13 MB – fine on a 512 MB Pi
+const CACHE_MAX_ASSETS = Math.max(1000, Number(process.env.IMMICH_CACHE_ASSETS) || 20000);
 const TIMEOUT_MS = Number(process.env.IMMICH_TIMEOUT_MS) || 4000; // connect + answer, per call
 const BREAKER_MS = Number(process.env.IMMICH_BREAKER_MS) || 60 * 1000; // no calls after a failure
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

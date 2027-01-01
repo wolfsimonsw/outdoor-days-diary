@@ -527,6 +527,18 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   track start/end from GET /api/tracks/:id); day map: labelled dots
   (`.map-flag`, mountDayMap); not in bulk edit. An activity without a pin
   (or only an approx one) gets its put-in as manual pin (normalizeActivity).
+- **Raspberry Pi (the user's rule: it must run well on a Pi, 64-bit, 512 MB–8 GB,
+  SD card).** Never load every track's `points` at once – read ids, then one
+  track at a time (routes/training.js `streams.load`, `writeExport` in
+  routes/import.js copies the stored JSON text, repair.js); no unbounded
+  in-memory caches (Immich: `IMMICH_CACHE_ASSETS`, default 20000); big
+  answers stream. SQLite: WAL + `synchronous = NORMAL`. /api JSON ≥ 16 KB goes
+  out gzipped (level 3, async – index.js). Uploads check free disk space
+  (`saveUpload`: 2× the size + 200 MB, 507 `no_space`). Nightly backups are
+  skipped when the data's fingerprint (size + mtime of app.db, -wal, tracks/)
+  equals the last good one's. Measured on 1000 made-up tracks (1.2.2): peak RSS
+  ~180 MB (before: Training 486 MB, export 866 MB). No armv7 image: Node 26
+  publishes none. User docs: docs/wiki/Installation.md "On a Raspberry Pi".
 - Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
   overflows the call stack at ~120k points (a 1 s recording over 33 h);
   parsers/track.js has `minOf`/`maxOf`.

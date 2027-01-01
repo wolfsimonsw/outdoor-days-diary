@@ -238,22 +238,23 @@ const syncShared = db.transaction((userId) => {
  * duration_s }), without the original of a copy. Changes `days` in place.
  */
 function attachCompanions(userId, days) {
+  // a few queries for all copies together, not three per copy (a Pi felt it on every load)
   const who = partners(userId);
-  const origOwner = new Map();
   const copies = days.flatMap((d) => d.activities).filter((a) => a.shared_from);
+  const origSquad = new Map();
   if (copies.length) {
-    const q = db.prepare('SELECT shared_by FROM activities WHERE id = ?');
-    for (const a of copies) origOwner.set(a.id, q.get(a.id)?.shared_by);
+    for (const o of db.prepare('SELECT id, squad FROM activities WHERE id IN (SELECT value FROM json_each(?))').all(JSON.stringify([...new Set(copies.map((a) => a.shared_from))]))) origSquad.set(o.id, o.squad);
   }
   const names = new Map([...who].map(([id, n]) => [id, n]));
+  const meThere = new Map(); // partner id -> the name that partner uses for this user
+  const myNameAt = (by) => { if (!meThere.has(by)) meThere.set(by, (partners(by).get(userId) || '').toLowerCase()); return meThere.get(by); };
   // a copy still follows its original while that exists, is paired and tags the user
   const live = (a, by) => {
-    if (!by || !who.has(by)) return false;
-    const o = db.prepare('SELECT squad FROM activities WHERE id = ?').get(a.shared_from);
-    const me = (partners(by).get(userId) || '').toLowerCase();
-    return !!o && namesOf(o.squad).includes(me);
+    if (!by || !who.has(by) || !origSquad.has(a.shared_from)) return false;
+    return namesOf(origSquad.get(a.shared_from)).includes(myNameAt(by));
   };
-  const nameOf = (uid) => names.get(uid) || db.prepare('SELECT username FROM users WHERE id = ?').get(uid)?.username || '?';
+  const userQ = db.prepare('SELECT username FROM users WHERE id = ?');
+  const nameOf = (uid) => { if (!names.has(uid)) names.set(uid, userQ.get(uid)?.username || '?'); return names.get(uid); };
   const byKey = new Map();
   if (who.size) {
     const dates = [...new Set(days.filter((d) => d.date_precision === 'day').map((d) => d.date))];
@@ -273,7 +274,7 @@ function attachCompanions(userId, days) {
   for (const d of days) {
     for (const a of d.activities) {
       if (a.shared_from) {
-        const by = origOwner.get(a.id);
+        const by = a.shared_by;
         a.shared = { from: by ? nameOf(by) : '?', frozen: !live(a, by) };
       }
       const list = d.date_precision === 'day' ? byKey.get(`${d.date}|${a.sport}`) || [] : [];

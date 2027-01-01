@@ -44,6 +44,25 @@ app.use('/vendor', express.static(path.join(__dirname, '..', 'public', 'vendor')
 app.use('/brand', express.static(path.join(__dirname, '..', 'public', 'brand'), { maxAge: '7d' }));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/brand/favicon.svg'));
 
+// Bigger JSON answers go out gzipped (the day list: 2.6 MB -> ~120 KB): level 3,
+// compressed in libuv's thread pool, so the event loop stays free on a Pi.
+app.use('/api', (req, res, next) => {
+  if (!req.acceptsEncodings('gzip')) return next();
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    const text = JSON.stringify(body);
+    if (text === undefined || text.length < 16384) return json(body);
+    zlib.gzip(text, { level: 3 }, (err, gz) => {
+      if (res.headersSent) return;
+      if (err) { res.type('json').send(text); return; }
+      res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+      res.send(gz);
+    });
+    return res;
+  };
+  next();
+});
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/days', require('./routes/days'));

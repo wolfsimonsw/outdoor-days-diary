@@ -80,6 +80,7 @@ function apiMessage(path, status, data) {
   if (code === 'taken') return t('Diesen Benutzernamen gibt es schon.');
   if (code === 'self') return t('Du kannst dich nicht selbst löschen.');
   if (code === 'too_large') return t('Die Datei ist zu groß.');
+  if (code === 'no_space') return t('Auf dem Server ist nicht genug Platz frei für diese Datei.');
   if (code === 'empty') return t('Die Datei ist leer.');
   if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');
   if (code === 'immich_unreachable') return t('Immich ist nicht erreichbar – stimmt die Adresse, läuft der Server?');

@@ -29,11 +29,27 @@ const MAX_UPLOAD = 1024 ** 3; // 1 GB
 const tmpFile = (userId, token) => path.join(TMP_DIR, `strava-${userId}-${token}.zip`);
 const pause = () => new Promise((resolve) => setImmediate(resolve));
 
+// Keep this much free on the data disk (a Pi's SD card fills up fast: an
+// export ZIP plus the inner ZIPs unpacked next to it is about twice its size).
+const SPARE = 200 * 1024 ** 2;
+function freeBytes(dir) {
+  try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch { return Infinity; }
+}
+function noSpace() {
+  const err = new Error('Not enough free disk space for this upload');
+  err.httpStatus = 507; err.code = 'no_space';
+  return err;
+}
+
 /** Writes the request body to `file` (never all in memory); resolves to its size. */
 function saveUpload(req, file, max = MAX_UPLOAD) {
   return new Promise((resolve, reject) => {
     let size = 0;
     let failed = false;
+    const dir = path.dirname(file);
+    const announced = Number(req.get('content-length')) || 0;
+    if (announced && freeBytes(dir) < announced * 2 + SPARE) { req.resume(); reject(noSpace()); return; }
+    let checkedAt = 0;
     const out = fs.createWriteStream(file);
     const fail = (err) => {
       if (failed) return;
@@ -44,6 +60,11 @@ function saveUpload(req, file, max = MAX_UPLOAD) {
     };
     req.on('data', (chunk) => {
       size += chunk.length;
+      // unknown size (or the disk fills meanwhile): look again every 64 MB
+      if (size - checkedAt > 64 * 1024 ** 2) {
+        checkedAt = size;
+        if (freeBytes(dir) < SPARE) { req.resume(); fail(noSpace()); return; }
+      }
       if (size > max) {
         const err = new Error('File too large');
         err.type = 'entity.too.large';

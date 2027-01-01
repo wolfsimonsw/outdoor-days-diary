@@ -233,12 +233,27 @@ function previousRange(goal, [s]) {
  * profile: training_profile row or null; goals: rows; today: 'YYYY-MM-DD'.
  */
 function analyse({ days, streams = new Map(), profile = null, goals = [], today, south = false }) {
+  // streams: a Map trackId -> points, or { ids, load(id) } – then one track's
+  // points at a time are read and dropped again (a Pi has little memory)
   const todayN = dayNo(today);
   const allTracks = days.flatMap((d) => d.activities.flatMap((a) => a.tracks || []));
   const observed = allTracks.map((t) => t.max_hr).filter((v) => v >= 120 && v <= 230);
   const P = resolveProfile(profile, observed.length ? Math.max(...observed) : null, today);
   const hrStreams = new Map();
-  for (const [id, pts] of streams) hrStreams.set(id, hrStream(pts, P));
+  const vo2ByTrack = new Map(); // VO2max estimate per track of a run or hike
+  const vo2Kind = new Map();
+  for (const d of days) for (const a of d.activities) {
+    const kind = a.sport === 'running' ? 'run' : a.sport === 'hiking' && ['hike', 'walk', 'mountaineering'].includes(a.type) ? 'hike' : null;
+    if (kind) for (const t of a.tracks || []) vo2Kind.set(t.id, kind);
+  }
+  const lazy = !(streams instanceof Map);
+  for (const id of lazy ? streams.ids : streams.keys()) {
+    const pts = lazy ? streams.load(id) : streams.get(id);
+    if (!pts) continue;
+    hrStreams.set(id, hrStream(pts, P));
+    const kind = vo2Kind.get(id);
+    if (kind) { const v = vo2FromPoints(pts, P, { walking: kind === 'hike' }); if (v) vo2ByTrack.set(id, v); }
+  }
 
   // per activity
   const acts = [];
@@ -362,7 +377,7 @@ function analyse({ days, streams = new Map(), profile = null, goals = [], today,
       const run = a.sport === 'running';
       const hike = a.sport === 'hiking' && ['hike', 'walk', 'mountaineering'].includes(a.type);
       if (!run && !hike) continue;
-      const ests = (a.tracks || []).map((t) => streams.get(t.id)).filter(Boolean).map((pts) => vo2FromPoints(pts, P, { walking: hike })).filter(Boolean);
+      const ests = (a.tracks || []).map((t) => vo2ByTrack.get(t.id)).filter(Boolean);
       if (ests.length) vo2Acts.push({ date: d.date, value: median(ests), source: run ? 'run' : 'hike', activityId: a.id });
     }
   }

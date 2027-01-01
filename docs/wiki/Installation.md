@@ -48,6 +48,29 @@ The first visit asks you to **create the admin account**. Or pick
 | `BACKUP_KEEP_DAYS` | `14` | how long archives are kept |
 | `BACKUP_HOST_DIR` | volume | host folder for backups, e.g. a USB drive |
 | `GARMIN_SYNC_HOURS` | `4` | how often the Garmin sync runs |
+| `IMMICH_TIMEOUT_MS` | `4000` | how long to wait for Immich before showing it as offline |
+| `IMMICH_CACHE_ASSETS` | `20000` | photos remembered for when Immich is offline (~650 bytes each) |
+
+## On a Raspberry Pi
+
+It runs well on a Raspberry Pi 4 or 5, and on a Pi 3 or Zero 2 W with a small
+log. What matters:
+
+- **A 64-bit system** (Raspberry Pi OS 64-bit): the image is built for arm64;
+  there is no 32-bit (armv7) image – Node 26 doesn't ship one.
+- **Memory:** about 80–100 MB idle and up to ~180 MB with a big log (thousands of
+  activities, a thousand tracks). Training page and JSON export read one
+  track at a time, so they don't grow with the number of tracks.
+- **SSD over SD card** if you can: the data folder on a USB SSD lasts longer
+  and is faster. The app already writes little (SQLite in WAL mode with
+  `synchronous = NORMAL`; nightly backups are skipped when nothing changed).
+- **Backups on another drive:** point `BACKUP_HOST_DIR` at a USB drive, so a
+  dead SD card doesn't take the backups along.
+- **Big imports:** a Garmin or Strava export is unpacked next to itself on
+  the data disk; the app refuses an upload when there isn't about twice its
+  size free.
+- **Immich on a Pi too?** If its search is slow, raise `IMMICH_TIMEOUT_MS`
+  (e.g. `10000`); otherwise the app shows Immich as offline.
 
 ## On the phone's home screen
 

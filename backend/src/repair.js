@@ -152,10 +152,13 @@ function repairGpxTwins() {
  * JSON null, so each track is looked at once.
  */
 function repairLiftDistance() {
-  const rows = db.prepare("SELECT id, summary, points FROM tracks WHERE json_type(summary, '$.lift_m') IS NULL").all();
+  // ids first, then one track's points at a time (all at once is too much for a Pi)
+  const ids = db.prepare("SELECT id FROM tracks WHERE json_type(summary, '$.lift_m') IS NULL").pluck().all();
+  const one = db.prepare('SELECT id, summary, points FROM tracks WHERE id = ?');
   const upd = db.prepare('UPDATE tracks SET summary = ? WHERE id = ?');
   let done = 0;
-  for (const r of rows) {
+  for (const id of ids) {
+    const r = one.get(id);
     const sum = JSON.parse(r.summary);
     let pts = [];
     try { pts = JSON.parse(r.points || '[]'); } catch { /* keep empty */ }
@@ -167,7 +170,7 @@ function repairLiftDistance() {
     } else { sum.lift_m = null; sum.piste_m = null; }
     upd.run(JSON.stringify(sum), r.id);
   }
-  return { tracks: rows.length, withElevation: done };
+  return { tracks: ids.length, withElevation: done };
 }
 
 module.exports = { repairNullIsland: db.transaction(repairNullIsland), repairGpxTwins: db.transaction(repairGpxTwins), repairLiftDistance: db.transaction(repairLiftDistance) };
