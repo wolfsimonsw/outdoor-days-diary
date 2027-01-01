@@ -19,7 +19,7 @@
   ],
   "shortcuts": [
     { "name": "Training", "url": "/app/#/training", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Tage", "url": "/app/#/days", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Alle Aktivitäten", "short_name": "Aktivitäten", "url": "/app/#/days", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] },
     { "name": "Karte", "url": "/app/#/map", "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192" }] }
   ]
 }

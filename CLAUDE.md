@@ -868,3 +868,12 @@ once a season.
   hold text are `minmax(0, 1fr)`, never a bare `1fr`). Check German and
   English (longer words), light and dark. A sweep that visits every view and
   dialog this way caught all of 1.0.13's fixes.
+- **iPhone (Safari and the installed app, 1.2.16):** text fields are ≥ 16px on
+  touch screens (`pointer: coarse` block after the button/input reset) – smaller
+  ones make Safari zoom in on focus and stay zoomed. Full-height things take
+  `100vh` then `100dvh` (Safari's toolbar makes 100vh too tall). The app is
+  drawn edge to edge (`viewport-fit=cover`, black-translucent status bar): keep
+  `env(safe-area-inset-*)` on the topbar/drawer (top), bottom nav, drawer body and
+  main (bottom), body/nav/drawer (left/right: landscape notch); `html` carries the
+  page background so no white or black strip shows. Chromium can't emulate
+  Safari here – the user checks on an iPhone.
