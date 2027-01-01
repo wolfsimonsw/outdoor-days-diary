@@ -160,6 +160,7 @@ async function loadDays() {
   [App.days, App.crew, App.gear, App.passes, App.family] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => []), Api.get('/api/gear').catch(() => []), Api.get('/api/passes').catch(() => []), Api.get('/api/crew/family').catch(() => ({ crew: [], incoming: [] }))]);
   const asks = (App.family.incoming || []).filter((l) => l.status === 'pending');
   await loadFamilyStats();
+  if (App.user.family) await loadMilestones(); else App.milestones = { people: [] };
   if (App.user.family && asks.length && !App.askToastShown) { App.askToastShown = true; setTimeout(() => toast(t('{owner} möchte Aktivitäten mit dir teilen – Mehr → Familie', { owner: asks[0].owner })), 800); }
 }
 
@@ -254,13 +255,13 @@ function renderView(view) {
   if (view === 'skidays' && !App.user.skiTab) view = 'days';
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' ? 'ski' : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' || view === 'milestones' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' ? 'ski' : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), milestones: (m) => (App.user.family ? viewMilestones(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -1068,6 +1069,7 @@ async function openDay(id) {
     return `<section class="act-section" data-act-id="${a.id}" style="--c:${actColor(a)}">
       <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}${a.shared ? `<span class="badge neutral" title="${esc(a.shared.frozen ? t('Wird nicht mehr abgeglichen (Original gelöscht, nicht mehr eingetragen oder Verknüpfung gelöst) – bleibt so in deinem Logbuch.') : t('Nur {from} kann sie ändern', { from: a.shared.from }))}">${icon('users')}${esc(t('von {from} geteilt', { from: a.shared.from }))}${a.shared.frozen ? ` · ${esc(t('fest'))}` : ''}</span>` : ''}${day.activities.length > 1 && !a.shared ? `<button class="btn sm ghost act-edit" data-edit-act="${a.id}" title="${t('Diese Aktivität bearbeiten')}">${icon('edit')}<span>${t('Bearbeiten')}</span></button>` : ''}</div>
       ${ctx.length ? `<div class="act-meta">${ctx.join('')}</div>` : ''}
+      ${typeof milestoneBadgesHtml === 'function' ? milestoneBadgesHtml(a) : ''}
       ${App.user.family && (a.companions || []).length ? `<div class="act-companions">${icon('users')}<span>${t('Auch dabei:')} ${a.companions.map((c) => `<b>${esc(c.name)}</b> <span class="muted">${esc([actLabel(c), c.location, c.vertical_m ? `${fmtInt(c.vertical_m)}\u00a0${t('hm')}` : '', c.distance_m ? `${fmtKm(c.distance_m)}\u00a0km` : ''].filter(Boolean).join(' · '))}</span>`).join('; ')}</span></div>` : ''}
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
@@ -3724,7 +3726,7 @@ function viewSettings(main) {
       <section class="card" id="family-card">
         <div class="card-head"><div><h2>${t('Familie & eigene Konten')}</h2><div class="card-sub">${t('Verknüpf jemanden aus deiner Crew mit einem eigenen Konto: dort erscheinen dann alle Aktivitäten, bei denen du die Person als Crew eingetragen hast – auch die früheren. Tage, die ihr beide eingetragen habt, werden miteinander verlinkt.')}</div></div></div>
         <div id="family"></div>
-        <div class="fam-btns" style="margin-top:12px"><a class="btn" href="#/family">${icon('users')}${t('Familien-Dashboard')}</a></div>
+        <div class="fam-btns" style="margin-top:12px"><a class="btn" href="#/family">${icon('users')}${t('Familien-Dashboard')}</a><a class="btn" href="#/milestones">${icon('medal')}${t('Meilensteine')}</a></div>
       </section>
       <h2 class="settings-group">${t('Einstellungen')}</h2>
       <section class="card">
@@ -3734,7 +3736,7 @@ function viewSettings(main) {
         <label class="check" style="margin-top:12px"><input type="checkbox" id="south" ${App.user.south ? 'checked' : ''}>${t('Südhalbkugel')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Eine Skisaison ist dann ein Kalenderjahr (z. B. „Saison 2026“, Winter Mai–November) statt August bis Juli („2025/26“).')}</p>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="family-pref" ${App.user.family ? 'checked' : ''}>${t('Familie')}</label>
-        <p class="muted small" style="margin:6px 0 0">${t('Verknüpfen mit Konten der Familie, Familien-Dashboard und „Auch dabei“. Ausgeschaltet bleiben geteilte Aktivitäten trotzdem in deinem Logbuch.')}</p>
+        <p class="muted small" style="margin:6px 0 0">${t('Verknüpfen mit Konten der Familie, Familien-Dashboard, Meilensteine und „Auch dabei“. Ausgeschaltet bleiben geteilte Aktivitäten trotzdem in deinem Logbuch.')}</p>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="shared-pref" ${App.user.showShared ? 'checked' : ''}>${t('Geteilte Aktivitäten zeigen')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Aktivitäten, die dir jemand aus der Familie geteilt hat. Ausgeblendet bleiben sie gespeichert und kommen wieder, sobald du sie einschaltest.')}</p>
       </section>
@@ -3845,6 +3847,8 @@ function viewSettings(main) {
   main.querySelector('#crew-list').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-crew-del]');
     if (!b) return;
+    const ms = (App.milestones?.people || []).find((p) => p.id === `crew:${b.dataset.crewDel}`)?.items.filter((x) => x.editable).length;
+    if (ms && !(await confirmDialog(t('Aus der Crew entfernen?'), tn(ms, 'Sein {n} Meilenstein wird mit gelöscht.', 'Die {n} Meilensteine dieser Person werden mit gelöscht.'), t('Entfernen')))) return;
     try { App.crew = await Api.del(`/api/crew/${b.dataset.crewDel}`); drawCrew(); } catch (ex) { toast(ex.message, true); }
   });
   drawCrew();
@@ -3913,7 +3917,7 @@ function viewSettings(main) {
     famCall(Api.put(`/api/crew/${id}/link`, { username: f.username.value.trim() }), () => { linking = null; toast(t('Anfrage gestellt – das andere Konto muss sie annehmen')); });
   });
   // the crew list changes the family list too
-  const reloadFamily = () => Api.get('/api/crew/family').then((f) => { App.family = f; drawFamily(); }).catch(() => {});
+  const reloadFamily = () => Api.get('/api/crew/family').then((f) => { App.family = f; drawFamily(); }).catch(() => {}).then(() => (App.user.family ? loadMilestones() : null));
   main.querySelector('#crew-list').addEventListener('click', () => setTimeout(reloadFamily, 400));
   main.querySelector('#crew-form').addEventListener('submit', () => setTimeout(reloadFamily, 400));
   reloadFamily();

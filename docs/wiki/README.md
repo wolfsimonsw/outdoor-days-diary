@@ -24,7 +24,7 @@ feature list see the [main README](../../README.md).
 - [Overview and statistics](Overview-and-statistics.md): dashboard, Ski season tab, season pass costs, the Costs page, map
 - [Tour log](Tour-log.md): ski tours with summit, aspect, avalanche danger
 - [Gear tracker](Gear-tracker.md): skis, shoes, bikes, gliders, lifetime and service
-- [Family](Family.md): tag your kids, pair them with their own account later, family dashboard
+- [Family](Family.md): tag your kids, pair them with their own account later, family dashboard, milestones
 - [Training](Training.md): load, fitness, form, VO2max, goals
 - [Duplicates](Duplicates.md): find and merge what was logged twice
 - [Places and summits](Places-and-summits.md): suggestions while typing, places from tracks

@@ -67,6 +67,16 @@ function famPeople(kind, period) {
   return people;
 }
 
+/** A person card's milestone line: reached of all, the latest; opens the milestones page on that person. */
+function famMilestoneLine(p) {
+  if (typeof milestoneSummary !== 'function') return '';
+  const ms = milestoneSummary(p.self ? App.user.username : p.name);
+  if (!ms || !ms.reached) return '';
+  const crew = !p.self && (App.crew || []).find((c) => c.id != null && c.name.toLowerCase() === p.name.toLowerCase());
+  const person = p.self ? 'self' : crew ? `crew:${crew.id}` : '';
+  return `<a class="fam-ms" href="#/milestones"${person ? ` data-ms-person="${person}"` : ''}>${icon('medal')}<span><b>${t('{n} von {total} Meilensteinen', { n: fmtInt(ms.reached), total: fmtInt(ms.total) })}</b>${ms.latest ? ` · ${esc(t('zuletzt: {label}', { label: ms.latest.label }))}` : ''}</span></a>`;
+}
+
 function viewFamily(main) {
   const kind = famKind();
   const periodsAll = [...new Set([...myShortActs(), ...(App.familyStats || []).flatMap((m) => m.activities)].map((x) => famPeriodOf(x, kind)).filter((p) => p != null).map(String))].sort().reverse();
@@ -85,7 +95,7 @@ function viewFamily(main) {
     .slice(0, 12);
   const pairedCount = (App.familyStats || []).length;
   main.innerHTML = `
-    <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Familie')}</h1><div class="spacer"></div>
+    <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Familie')}</h1><div class="spacer"></div><a class="btn sm" href="#/milestones">${icon('medal')}${t('Meilensteine')}</a>
       <div class="seg" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-fk="season" class="${kind === 'season' ? 'active' : ''}">${t('Skisaison')}</button><button type="button" data-fk="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button></div></div>
     <div class="cost-stack">
     <div class="seasonbar" role="tablist">${['all', ...periodsAll].map((p) => `<button class="chip ${p === period ? 'active' : ''}" data-fp="${esc(p)}">${esc(label(p))}</button>`).join('')}</div>
@@ -100,7 +110,7 @@ function viewFamily(main) {
         ${tile('snow', t('Skitage'), fmtInt(p.n.ski), p.self ? '' : t('{n} zusammen', { n: fmtInt(p.n.togetherSki) }))}
         ${tile('up', t('Höhenmeter'), fmtInt(p.n.vert))}
         ${tile('route', t('Distanz'), `${fmtInt(p.n.dist / 1000)} km`)}
-      </div></section>`).join('')}</div>
+      </div>${famMilestoneLine(p)}</section>`).join('')}</div>
     <section class="card"><div class="card-head"><div><h2>${t('Zusammen unterwegs')}</h2><div class="card-sub">${t('Deine Aktivitäten mit der Familie – eingetragen als Crew, geteilt oder von beiden geloggt')}</div></div></div>
       <div class="daylist" id="fam-recent">${togetherRows.length ? '' : `<p class="muted small" style="margin:0">${t('In diesem Zeitraum noch nichts zusammen.')}</p>`}</div></section>
     ${pairedCount ? '' : `<p class="muted small">${t('Tipp: Verknüpf jemanden aus deiner Crew mit einem eigenen Konto (Mehr → Familie & eigene Konten) – dann stehen hier auch die eigenen Tage dieser Person.')}</p>`}`}

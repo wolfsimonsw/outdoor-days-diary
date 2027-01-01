@@ -149,6 +149,22 @@ const SCHEMA = `
     activity_id INTEGER NOT NULL,
     PRIMARY KEY (user_id, activity_id)
   );
+  -- Milestones (1.1.21, milestones.js): a child's (or anyone's) progress in
+  -- skiing / snowboarding – first chairlift, first black run … crew_id = the
+  -- user's crew member it is about, NULL = the user themself. key = one of
+  -- the catalogue in public/app/milestones-data.js, or 'custom' with a title.
+  CREATE TABLE IF NOT EXISTS milestones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    crew_id INTEGER REFERENCES crew_members(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    title TEXT,
+    date TEXT,
+    activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+    note TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS milestones_user ON milestones(user_id, crew_id);
 
   -- Training (see training.js): the user's heart-rate profile, all
   -- optional (missing values come from the tracks or the age) ...

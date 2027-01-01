@@ -53,7 +53,7 @@ router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
 // The account's own display settings: { skiTab?: bool, south?: bool, family?: bool } –
 // south = southern hemisphere, ski seasons are calendar years; family = the
-// family screens (pairing, dashboard; shared data stays either way);
+// family screens (pairing, dashboard, milestones; shared data stays either way);
 // showShared = the family's shared activities in this log (kept either way).
 router.put('/prefs', requireAuth, (req, res) => {
   const b = req.body || {};

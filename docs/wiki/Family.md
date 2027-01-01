@@ -59,11 +59,37 @@ declined.
 When an account with the permission unpairs, the app asks whether the shared
 activities should go too; by default they stay in both logs.
 
+## Milestones
+
+**More → Milestones** (*Meilensteine*, also from the family dashboard) tracks
+how a child learns to ski or snowboard: 44 milestones in groups – first steps
+(first day on snow, snowplough, first turns, first run without help), lifts
+(magic carpet, drag lift, chairlift, chairlift alone, gondola, top station), on
+the slopes (first blue, red and black run, valley run, full day, 1000 m of
+vertical), skills (parallel turns, carving, skiing backwards, jumps, park,
+moguls, powder, ski school, first race), snowboard (side-slip, falling leaf,
+linked turns, drag lift with the board, riding switch) and adventures (first
+ski tour, night skiing, glacier, abroad, hut, own season pass), plus 10, 25, 50
+and 100 ski days.
+
+Pick the person at the top (you or anyone in your crew), switch between Ski,
+Snowboard or both, and tap a milestone to record it: date, the day it happened
+(its activity) and a note. Some are found on their own from the log – first ski
+day, first snowboard day, first ski tour, the day counts and the first 1000 m
+day – and show as *found automatically* until you record them yourself. A
+milestone linked to an activity shows in that day view ("Leo: First
+chairlift"), and the dashboard cards show how many each person has reached.
+
+Paired accounts see each other's milestones read-only: Leo's account sees what
+you recorded about him, and you see what he records himself.
+
+![Milestones of a child](images/phone-milestones.webp)
+
 ## A kid account: view only
 
 An admin can give an account the role **Kid (view only)** (*Kind (nur
 ansehen)*) under **More → Admin** – when creating it or later. A kid account
-sees its log, statistics, map, but can't add, change or
+sees its log, statistics, map and milestones, but can't add, change or
 delete anything: the buttons aren't there, and the server refuses it too. It can
 still change its own password, language and view settings, and accept a family
 pairing (the one thing it has to do once).
@@ -79,7 +105,7 @@ on again.
 ## Switching it off
 
 **More → View → Family** (*Familie*) switches the family screens off for your
-account: pairing, the family dashboard, the family card and
+account: pairing, the family dashboard, milestones, the family card and
 "Also there" disappear. Shared activities stay in your log either way.
 
 ## Family dashboard

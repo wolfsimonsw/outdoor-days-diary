@@ -30,6 +30,8 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends); pairing endpoints (family.js)
 backend/src/family.js         family (1.1.18): crew member ↔ account pairing, read-only copies of
                               tagged activities, "also there" links, family dashboard data
+backend/src/milestones.js     milestones (1.1.21): records per person, paired accounts' records
+                              read-only; routes/milestones.js (GET/POST/PUT/DELETE /api/milestones)
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
                               default gear; routes/gear.js (GET/POST/PUT/DELETE /api/gear)
 backend/src/routes/passes.js  season passes (FTT …): price per season, family pass/members
@@ -82,6 +84,10 @@ backend/public/app/passes.js  season pass card of the ski view (passStats, passC
                               passOneHtml) and its drawer (openPassForm); loaded before app.js
 backend/public/app/family.js  the family dashboard (#/family, a page of Mehr) and the Skisaison
                               tab's family card; loaded before app.js
+backend/public/app/milestones-data.js  milestone catalogue (44, groups, sports, auto rules):
+                              one list for the browser and the server's validation
+backend/public/app/milestones.js  the #/milestones page, auto-detection, day view lines,
+                              milestoneSummary for the dashboard; loaded before app.js
 backend/public/app/costs.js   the Kosten page (#/costs, a page of Mehr): passes, day tickets,
                               gear prices per year/season; loaded before app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
@@ -256,7 +262,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   crew list (GET /api/crew adds `{ id: null, name, family: true }` for
   partners not saved; a paired crew member has `family: true`). `users.family`
   (default on, Mehr → Ansicht "Familie", `PUT /api/auth/prefs { family }`):
-  shows/hides the family screens (pairing card, dashboard, ski
+  shows/hides the family screens (pairing card, dashboard, milestones, ski
   card, "Auch dabei"); the sharing itself goes on either way. The copy's squad is
   the owner's name + the others, minus the user. Copies are read-only
   (`assertNotShared` in saveActivity, bulk edits, merges; the PUT of a day
@@ -282,10 +288,24 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   (`accept: true` only) – one place, so new routes are
   covered. The app sets `body.readonly` (`readOnly()` in app.js): write dialogs
   return early (openForm, bulkDialog, dayBulkDialog, openGearForm,
-  openPassForm, openGoalForm, openTrainingProfile, mountGarmin), #/import and #/duplicates fall back to Mehr, and the remaining
+  openPassForm, openGoalForm, openTrainingProfile, mountGarmin; milestones open
+  read-only), #/import and #/duplicates fall back to Mehr, and the remaining
   write controls are hidden by the `body.readonly` block in app.css – add a new
   write control's selector there. Admin → Benutzer: role per account (`PUT
   /api/users/:id/role`; the last admin stays one) and on creation.
+- Milestones (1.1.21, only with `users.family` on): `milestones` rows (user,
+  crew_id – NULL = the user –, key from milestones-data.js or 'custom' + title,
+  date, activity_id, note); one row per user + person + key (POST upserts),
+  custom ones any number. GET answers `people`: "self" (own rows + what paired
+  accounts recorded about this user, read-only) and each crew member (own rows +
+  the paired account's own rows and other parents' rows about it, read-only);
+  items carry `place` and `activity_from` (the original of a copy, so both
+  sides find their activity). Detected in the browser, never stored: first ski
+  day, first snowboard day, first ski tour, 10/25/50/100 ski days, first
+  ≥ 1000 hm day; a record wins. Per person Ski | Snowboard | Beides
+  (`localStorage.odd_ms_mode_<id>`) filters the catalogue, reached ones
+  always show. Deleting a crew member deletes its milestones (cascade; the app
+  asks first).
 - Calendar (Skisaison / overview, `periodCalendar` in charts.js): exact days
   in the grid; month-only days (older Excel logs: "Resort (Jan)") as a month
   strip under it, undated ones as chips below the legend (1.1.19 – before they

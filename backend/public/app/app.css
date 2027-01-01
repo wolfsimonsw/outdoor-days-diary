@@ -1037,6 +1037,75 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .crewchip.fam > svg { color: var(--good); }
 .userrow { flex-wrap: wrap; }
 .fam-perm { margin: 0; white-space: nowrap; }
+/* ---- milestones (1.1.21, milestones.js, #/milestones) ---- */
+.ms-people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ms-add {
+  border: 1px dashed var(--border); background: transparent; color: var(--text-2); border-radius: 999px;
+  padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 600; max-width: 100%; cursor: pointer;
+}
+.ms-hero .card-head { flex-wrap: wrap; }
+.ms-hero .card-sub svg { width: 13px; height: 13px; vertical-align: -2px; color: var(--good); }
+.ms-progress { display: grid; gap: 8px; }
+.ms-count { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ms-count b { font-size: 34px; font-weight: 750; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ms-count span { color: var(--text-2); font-weight: 600; }
+.ms-bar { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.ms-bar i { display: block; height: 100%; border-radius: 5px; background: var(--accent); min-width: 0; }
+.ms-latest { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); min-width: 0; }
+.ms-latest svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
+.ms-latest span { overflow-wrap: anywhere; }
+.ms-hint { margin: 12px 0 0; }
+.ms-group .card-head { align-items: center; margin-bottom: 10px; }
+.ms-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
+.ms-row { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.ms-row.reached { border-color: color-mix(in srgb, var(--good) 35%, var(--border)); background: color-mix(in srgb, var(--good) 6%, var(--surface)); }
+.ms-main {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 10px; min-height: 48px;
+  background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 12px;
+}
+.ms-main:hover, .ms-main:focus-visible { background: var(--surface-2); outline: none; }
+.ms-ico {
+  width: 32px; height: 32px; border-radius: 9px; flex: none; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2); color: var(--text-3);
+}
+.ms-ico svg { width: 18px; height: 18px; }
+.ms-row.reached .ms-ico { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.ms-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-label { font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.ms-row.open .ms-label { color: var(--text-2); font-weight: 550; }
+.ms-sub { font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.ms-auto { color: var(--accent); font-weight: 600; }
+.ms-by { font-style: italic; }
+.ms-state { flex: none; display: flex; color: var(--text-3); }
+.ms-state svg { width: 18px; height: 18px; }
+.ms-row.reached .ms-state { color: var(--good); }
+.ms-day {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 40px;
+  border-left: 1px solid var(--border); color: var(--text-2); border-radius: 0 12px 12px 0;
+}
+.ms-day:hover, .ms-day:focus-visible { background: var(--surface-2); color: var(--text); outline: none; }
+.ms-day svg { width: 17px; height: 17px; }
+.ms-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ms-form-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ms-form-who .ms-ico { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.ms-form-who b { overflow-wrap: anywhere; }
+.ms-readonly { padding: 14px; }
+.ms-others ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); }
+/* day view: "Leo: Erster Sessellift" */
+.ms-badges { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.ms-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); text-decoration: none; min-width: 0; }
+.ms-badge svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
+.ms-badge span { overflow-wrap: anywhere; }
+.ms-badge:hover span { text-decoration: underline; }
+@media (pointer: coarse) {
+  .ms-add { padding: 9px 12px; }
+  .ms-people .chip { padding: 9px 14px; }
+  .ms-day { width: 46px; }
+  .ms-badge { padding: 4px 0; }
+}
+.fam-ms { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); color: inherit; text-decoration: none; font-size: 13.5px; }
+.fam-ms > svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
 /* a kid account only looks (1.1.20, body.readonly from loadDays): controls that would change data.
    The write dialogs themselves are guarded in code (openForm, bulk dialogs, gear, passes, goals). */
 body.readonly #add-day, body.readonly [data-empty-add], body.readonly .empty-state a[href="#/import"],
@@ -1049,5 +1118,6 @@ body.readonly [data-fam-link], body.readonly [data-fam-form], body.readonly [dat
 body.readonly #gear-add, body.readonly #gear-add-empty, body.readonly #gear-edit, body.readonly #gear-serviced,
 body.readonly [data-pass-add], body.readonly button[data-pass-edit],
 body.readonly #tr-profile, body.readonly #tr-add-goal, body.readonly #tr-add-goal2, body.readonly .goal-preset,
+body.readonly #ms-custom { display: none !important; }
 body.readonly .ro-hide { display: none !important; }
 .role-pick { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); max-width: 100%; }

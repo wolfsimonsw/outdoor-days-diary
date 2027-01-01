@@ -204,7 +204,7 @@ const syncShared = db.transaction((userId) => {
     if (!tagged.has(c.shared_from)) continue;
     // still followed, and the user logged that one too: theirs wins, the pair is "also there" (comes back if theirs goes)
     if (!w) { drop(c); continue; }
-    // the original moved to another date: the copy moves along (keeps its id)
+    // the original moved to another date: the copy moves along (keeps its id – milestones point at it)
     if (w.a.date !== c.date || w.a.date_precision !== c.date_precision || (w.a.date_precision !== 'day' && (w.a.year !== c.year || w.a.season !== c.season))) moveCopy(c, w.a);
     have.set(c.shared_from, c);
   }

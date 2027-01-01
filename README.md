@@ -110,7 +110,9 @@
   to each other ("Also there"). A family dashboard (ski days, vertical, days
   together) under More, and a small family card on the Ski season tab.
   Shared activities are permanent – unpairing or removing them needs a
-  family permission an admin grants per account. Family can be switched off per account,
+  family permission an admin grants per account. **Milestones** for the kids'
+  skiing and snowboarding (first chairlift, first black run, first turns …,
+  44 in all, some found automatically). Family can be switched off per account,
   shared activities can be hidden per account, and a **kid role** makes an
   account view-only.
 - **Edit several activities at once** in the Days list: select activities
