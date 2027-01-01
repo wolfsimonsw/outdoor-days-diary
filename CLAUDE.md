@@ -204,8 +204,12 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   Gravity Card Apr – Nov of the summer after the season start, exact for
   2026) fill name and dates in the form (`presetDates`); dates changed by
   hand stay. Where: `passesFor(period, kind, sport)` – the ski view
-  (Skisaison tab and the overview's ski chip) shows every pass whose
-  validity overlaps the season and is where passes are added; hiking,
+  (Skisaison tab and the overview's ski chip) shows the passes saved for
+  that season only (1.1.15: an FTT, 1 Oct – 30 Sep, overlaps the next
+  season's Aug/Sep and showed up there too – one row, so deleting it there
+  removed it from its own season); overlap decides for calendar years and
+  for a pass saved in the other hemisphere's season format. The ski view is
+  where passes are added; hiking,
   paragliding and bike overviews show the passes used for that sport in
   the period; "Alle" = one table (sorted by validity). In the JSON export
   as `passes`.

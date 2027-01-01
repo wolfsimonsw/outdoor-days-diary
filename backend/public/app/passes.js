@@ -112,7 +112,16 @@ function passesFor(period, kind, sport) {
   const all = App.passes || [];
   if (period === 'all') return sport === 'ski' ? all : all.filter((p) => passUsedFor(p, sport));
   const [from, to] = periodRange(period, kind);
-  const valid = all.filter((p) => { const [a, b] = passRange(p); return a <= to && b >= from; });
+  // A season shows the passes of that season only: an FTT (1 Oct – 30 Sep)
+  // overlaps the next season's August and September, and showing it there
+  // hid that season's own "add a pass" card and made deleting it look like
+  // it vanished from both. Overlap decides only for calendar years, and for a
+  // pass saved under the other hemisphere's season format.
+  const sameFormat = (p) => /\//.test(p.season) === /\//.test(period);
+  const valid = all.filter((p) => {
+    if (kind === 'season' && sameFormat(p)) return p.season === period;
+    const [a, b] = passRange(p); return a <= to && b >= from;
+  });
   return sport === 'ski' ? valid : valid.filter((p) => passUsedFor(p, sport, from, to));
 }
 /** Pass names in a season's activities, while no price is entered: the card offers to add it. */
