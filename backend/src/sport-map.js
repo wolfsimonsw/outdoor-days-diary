@@ -13,6 +13,7 @@ const RULES = [
   [/paramotor|\bppg\b|motorschirm/, 'paragliding', 'paramotor'],
   [/hang ?glid|drachenflie/, 'paragliding', 'hanggliding'],
   [/sky ?div|wingsuit|fallschirm|fly canopy|jumpmaster/, 'paragliding', 'skydive'],
+  [/ski ?(tour(en)?)? ?(&|and|\+|n|und)? ?fly|skitour.{0,12}(fly|flieg|flug|gleitschirm|paraglid)|\bs&f\b/, 'paragliding', 'skifly'],
   [/hike ?(&|and|\+|n)? ?fly|\bh&f\b/, 'paragliding', 'hikefly'],
   [/paraglid|gleitschirm|fly paraglide|\bflying\b|\bglider\b/, 'paragliding', 'flight'],
 

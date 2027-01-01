@@ -1081,7 +1081,7 @@ async function openDay(id) {
           <button class="btn sm ghost" data-dl="${tr.id}" title="${t('Original herunterladen')}">${icon('download')}</button>
           ${a.shared ? '' : `<button class="btn sm ghost danger" data-rmtrack="${tr.id}" title="${t('Track entfernen')}">${icon('trash')}</button>`}</div>`).join('')}
         ${a.shared ? (App.user.familyManage ? `<button class="btn sm ghost" data-unshare="${a.id}">${icon('x')}<span>${t('Aus meinem Logbuch entfernen')}</span></button>` : '')
-        : `<label class="btn sm ghost">${icon('upload')}<span>${a.tracks.length ? t('Weiteren Track') : t('Track hinzufügen')}</span><input type="file" accept=".fit,.gpx,.igc,.tcx,.gz" hidden data-addtrack="${a.id}"></label>`}
+        : `<label class="btn sm ghost">${icon('upload')}<span>${a.tracks.length ? t('Weiteren Track') : typeDef(a.sport, a.type).legs ? t('Tracks hinzufügen (Aufstieg, Flug)') : t('Track hinzufügen')}</span><input type="file" accept=".fit,.gpx,.igc,.tcx,.gz" multiple hidden data-addtrack="${a.id}"></label>`}
       </div>
     </section>`;
   }).join('');
@@ -1154,15 +1154,21 @@ async function openDay(id) {
     } catch (e) { toast(e.message, true); }
   }));
   el.querySelectorAll('[data-addtrack]').forEach((input) => input.addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const up = await uploadTrack(file);
-      await Api.post(`/api/tracks/${up.track.id}/attach`, { activityId: Number(input.dataset.addtrack) });
-      await refreshDay(day.id);
-      toast(t('Track hinzugefügt'));
-      openDay(day.id);
-    } catch (ex) { toast(ex.message, true); }
+    // several files at once (Hike & Fly: the walk up and the flight), one after the other
+    const files = [...e.target.files];
+    if (!files.length) return;
+    let added = 0;
+    for (const file of files) {
+      try {
+        const up = await uploadTrack(file);
+        await Api.post(`/api/tracks/${up.track.id}/attach`, { activityId: Number(input.dataset.addtrack) });
+        added++;
+      } catch (ex) { toast(files.length > 1 ? `${file.name}: ${ex.message}` : ex.message, true); }
+    }
+    if (!added) return;
+    await refreshDay(day.id);
+    toast(added > 1 ? t('{n} Tracks hinzugefügt', { n: added }) : t('Track hinzugefügt'));
+    openDay(day.id);
   }));
 
   // map + profile (needs the full points)
@@ -2547,7 +2553,10 @@ function viewImport(main) {
     const suggested = { sport: tr.suggested_sport || 'ski', type: tr.suggested_type };
     // the best guess: an activity of the same sport and type without a track, else of the same sport
     const actsOf = matches.flatMap((m) => m.activities.map((a) => ({ ...a, day: m })));
-    const best = actsOf.find((a) => a.sport === suggested.sport && a.type === suggested.type && !a.tracks.length)
+    // Hike & Fly / Skitour & Fly (sports.js `legs`) take every track of their day: the walk up and the flight
+    const legs = (a) => !!typeDef(a.sport, a.type).legs;
+    const best = actsOf.find((a) => a.sport === suggested.sport && a.type === suggested.type && (!a.tracks.length || legs(a)))
+      || actsOf.find((a) => legs(a) && ['paragliding', 'hiking', 'ski'].includes(suggested.sport))
       || actsOf.find((a) => a.sport === suggested.sport && !a.tracks.length) || null;
     const opt = (value, html, checked) => `<label class="opt"><input type="radio" name="t${tr.id}" value="${value}" ${checked ? 'checked' : ''}><span>${html}</span></label>`;
     item.innerHTML = `${trackPreviewSvg(tr.preview, actColor(suggested))}

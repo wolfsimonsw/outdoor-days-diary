@@ -403,35 +403,77 @@ const ASSISTED_ASCENT = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.as
  * Fills an activity's empty vertical, distance and duration (and a flight's
  * airtime and max altitude) from its tracks. Values typed in are kept.
  */
-function fillActivityFromTracks(activityId) {
-  const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
-  if (!a) return;
-  const summaries = db.prepare('SELECT summary FROM tracks WHERE activity_id = ?').all(activityId).map((r) => JSON.parse(r.summary));
-  if (!summaries.length) return;
-  const sum = (k) => summaries.reduce((acc, s) => acc + (s[k] || 0), 0);
-  const patch = {};
-  if (a.vertical_m == null && sum('ascent_m') && !ASSISTED_ASCENT.has(`${a.sport}:${a.type}`)) patch.vertical_m = Math.round(sum('ascent_m'));
-  if (a.distance_m == null && sum('distance_m')) patch.distance_m = Math.round(sum('distance_m'));
-  if (a.duration_s == null && sum('duration_s')) patch.duration_s = Math.round(sum('duration_s'));
+// types recorded in legs (sports.js `legs`: Hike & Fly, Skitour & Fly): walk/skin-up tracks and flight tracks
+const LEG_TYPES = new Set(SPORTS.flatMap((s) => s.types.filter((t) => t.legs).map((t) => `${s.key}:${t.key}`)));
+// a flight track: an IGC file or the device said paragliding (not a combined "hike & fly" recording)
+const isFlightTrack = (s) => s.suggested_sport === 'paragliding' && !LEG_TYPES.has(`paragliding:${s.suggested_type}`);
+
+/**
+ * What an activity's tracks say about it: { cols: { vertical_m, distance_m,
+ * duration_s }, details: { … } } – only values the tracks give (null = none).
+ * Pure: the activity's own values are not looked at.
+ */
+function trackTotals(a, summaries) {
+  const sum = (k, list = summaries) => list.reduce((acc, s) => acc + (s[k] || 0), 0);
+  const round = (v) => (v ? Math.round(v) : null);
+  // Hike & Fly / Skitour & Fly with the ascent and the flight as separate tracks:
+  // vertical from the ascent only (thermals are no vertical), airtime and flights from the flights
+  const flights = summaries.filter(isFlightTrack);
+  const ground = summaries.filter((s) => !isFlightTrack(s));
+  const legs = LEG_TYPES.has(`${a.sport}:${a.type}`) && flights.length > 0 && ground.length > 0;
+  const cols = {
+    vertical_m: legs ? round(sum('ascent_m', ground)) : ASSISTED_ASCENT.has(`${a.sport}:${a.type}`) ? null : round(sum('ascent_m')),
+    distance_m: round(sum('distance_m')),
+    duration_s: round(sum('duration_s')),
+  };
+  const details = {};
   if (a.sport === 'paragliding') {
-    const details = JSON.parse(a.details || '{}');
-    const before = JSON.stringify(details);
-    if (details.airtime_min == null && a.type === 'flight' && sum('duration_s')) details.airtime_min = Math.min(1440, Math.round(sum('duration_s') / 60));
+    const air = a.type === 'flight' ? sum('duration_s') : legs ? sum('duration_s', flights) : 0;
+    if (air) details.airtime_min = Math.min(1440, Math.round(air / 60));
     const maxEle = Math.max(0, ...summaries.map((s) => s.max_ele || 0));
-    if (details.max_alt_m == null && maxEle) details.max_alt_m = Math.min(9000, Math.round(maxEle));
-    if (details.flights == null) details.flights = Math.min(50, summaries.length);
-    if (JSON.stringify(details) !== before) patch.details = JSON.stringify(details);
+    if (maxEle) details.max_alt_m = Math.min(9000, Math.round(maxEle));
+    details.flights = Math.min(50, legs ? flights.length : summaries.length);
   }
   if (a.sport === 'diving') {
     // a dive computer's track: deepest point, and its coldest reading is the water
-    const details = JSON.parse(a.details || '{}');
-    const before = JSON.stringify(details);
     const depth = Math.max(0, ...summaries.map((s) => s.max_depth_m || 0));
-    if (details.max_depth_m == null && depth && a.type !== 'snorkel') details.max_depth_m = Math.min(350, depth);
+    if (depth && a.type !== 'snorkel') details.max_depth_m = Math.min(350, depth);
     const temps = summaries.map((s) => s.min_temp).filter((v) => v != null);
-    if (details.water_temp_c == null && depth && temps.length) details.water_temp_c = Math.max(-2, Math.min(40, Math.min(...temps)));
-    if (JSON.stringify(details) !== before) patch.details = JSON.stringify(details);
+    if (depth && temps.length) details.water_temp_c = Math.max(-2, Math.min(40, Math.min(...temps)));
   }
+  return { cols, details };
+}
+
+const trackSummaries = (activityId) => db.prepare('SELECT summary FROM tracks WHERE activity_id = ?').all(activityId).map((r) => JSON.parse(r.summary));
+
+/** trackTotals of the tracks attached now (null without any) – taken before another track joins. */
+function currentTrackTotals(activityId) {
+  const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+  const summaries = a ? trackSummaries(activityId) : [];
+  return summaries.length ? trackTotals(a, summaries) : null;
+}
+
+/**
+ * Fills the activity's empty totals and detail fields from its tracks. `before`
+ * (currentTrackTotals from before a track was added): a value that still equals
+ * what the earlier tracks gave counts as empty too, so a second track (the
+ * flight of a Hike & Fly, the rest of a ride) updates it; typed-in values stay.
+ */
+function fillActivityFromTracks(activityId, { before = null } = {}) {
+  const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
+  if (!a) return;
+  const summaries = trackSummaries(activityId);
+  if (!summaries.length) return;
+  const now = trackTotals(a, summaries);
+  const free = (v, old) => v == null || (old != null && v === old);
+  const patch = {};
+  for (const [k, v] of Object.entries(now.cols)) if (v != null && v !== a[k] && free(a[k], before?.cols[k])) patch[k] = v;
+  const details = JSON.parse(a.details || '{}');
+  let changed = false;
+  for (const [k, v] of Object.entries(now.details)) {
+    if (v != null && v !== details[k] && free(details[k], before?.details[k])) { details[k] = v; changed = true; }
+  }
+  if (changed) patch.details = JSON.stringify(details);
   if (!Object.keys(patch).length) return;
   db.prepare(`UPDATE activities SET ${Object.keys(patch).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(patch), activityId);
 }
@@ -703,5 +745,5 @@ module.exports = {
   mergeDays, mergeActivities, bulkSetDetails, saveActivity, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
   InputError, assertNotShared, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
-  fillActivityFromTracks, trackNote, appendNote,
+  fillActivityFromTracks, currentTrackTotals, trackNote, appendNote,
 };

@@ -654,6 +654,8 @@ const EN = {
   'Nur angehakte Felder werden geändert – mit leerem Wert werden sie gelöscht. Alles andere bleibt, wie es ist.': 'Only ticked fields change – with an empty value they are cleared. Everything else stays as it is.',
   'Felder der Aktivität': 'Activity fields',
   'Übernehmen': 'Apply',
+  'Tracks hinzufügen (Aufstieg, Flug)': 'Add tracks (ascent, flight)',
+  '{n} Tracks hinzugefügt': '{n} tracks added',
   'Tauchcomputer / Logbuch': 'Dive computer / logbook',
   'Tauchgänge aus UDDF, Subsurface-XML oder der FIT-Datei des Tauchcomputers: Tiefe, Zeit, Tauchplatz, Buddys, Gas, Flasche, Temperatur und das Tiefenprofil': 'Dives from UDDF, Subsurface XML or the dive computer\'s FIT file: depth, time, dive site, buddies, gas, cylinder, temperature and the depth profile',
   '<b>Logbuch-Datei auswählen</b> oder hierher ziehen': '<b>Choose a logbook file</b> or drop it here',

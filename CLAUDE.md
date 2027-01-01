@@ -175,7 +175,18 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   `computeStats` and the charts. Empty
   totals are filled from the activity's tracks, except vertical for
   assisted types and any flight (`ASSISTED_ASCENT`, derived from the
-  `assisted` flags in sports.js). A type that moves to another sport needs a
+  `assisted` flags in sports.js). `trackTotals(a, summaries)` (days-store.js)
+  computes them; `linkTrack` passes the totals of the tracks already there
+  (`currentTrackTotals`) so a value still equal to them is recomputed with
+  the new track (1.2.6: a second track adds up; typed-in values stay). Types
+  flagged `legs` (1.2.6: paragliding hikefly, skifly – skifly has copies of
+  the ski tour's summit/aspect_up/avy/avy_problems/alarm fields, appended at
+  the end of sports.js): with flight tracks (`isFlightTrack`: IGC, or the
+  device said paragliding other than a legs type) AND ground tracks, vertical
+  = the ground tracks' ascent, airtime/flights = the flight tracks; one
+  combined recording keeps the rule above. The day view's "Track hinzufügen"
+  takes several files; the import card offers a legs activity for every track
+  of its day. A type that moves to another sport needs a
   line in `MOVED_TYPES` (db.js), which rewrites stored rows on start
   (activities, training goals, gear defaults), and in `MOVED_KEYS` (app.js:
   import choices remembered in localStorage). 1.2.1: water:surf →

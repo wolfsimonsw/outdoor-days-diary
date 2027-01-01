@@ -21,6 +21,14 @@ activity at a time:
   glider or grade. The *Lift pass* field (*Liftkarte / Pass*) has buttons
   below it for FTT, your season passes and what you entered most – tap one
   to fill it in, tap it again to clear it.
+- **Hike & fly and ski tour & fly** (*Hike & Fly*, *Skitour & Fly*, under
+  Paragliding): walk or skin up, fly down. Ski tour & fly also has the ski
+  tour's summit, ascent aspect, avalanche danger level, avalanche problems
+  and warning signs. If you recorded the ascent and the flight separately,
+  add both tracks – **Add tracks (ascent, flight)** in the day view takes
+  several files at once. The vertical then comes from the ascent only (a
+  thermal is no vertical), airtime and flights from the flight, the duration
+  from both.
 - **River trips** (kayak, canoe, whitewater & rafting): *Flow (m³/s)*
   (*Durchfluss*) and/or *Gauge (cm)* (*Pegel*), and the **put-in** and
   **take-out** (*Einstieg*, *Ausstieg*): *Set on map* opens the big map,

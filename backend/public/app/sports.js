@@ -19,7 +19,10 @@
    the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
    thermals), so it does not count as vertical; summit = the day's pin goes
-   on the track's highest point; places = which suggestions from
+   on the track's highest point; legs = usually recorded in several tracks
+   (walk or skin up, then the flight): the day view takes several files at
+   once, the import offers the activity for every track of the day, and the
+   totals keep the flight's thermals out of the vertical; places = which suggestions from
    OpenStreetMap the place field offers while typing ('resort' = ski areas
    and FTT resorts, 'peak' = peaks of the Alps) – types without it only get
    the user's own places (a pool, a gym or a road ride gains nothing from
@@ -36,9 +39,11 @@
   const RIVER = ['kayak', 'canoe', 'whitewater'];
   // surfing on the sea: swell, wind and tide matter; river waves have flow and gauge
   const SEA_SURF = ['surf', 'bodyboard', 'foil'];
+  // ski touring up to the launch, flying down (1.2.6): a paragliding type with the tour's safety fields
+  const SKI_FLY = ['skifly'];
   const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const ASPECT_LABELS = { N: { de: 'N', en: 'N' }, NE: { de: 'NO', en: 'NE' }, E: { de: 'O', en: 'E' }, SE: { de: 'SO', en: 'SE' }, S: { de: 'S', en: 'S' }, SW: { de: 'SW', en: 'SW' }, W: { de: 'W', en: 'W' }, NW: { de: 'NW', en: 'NW' } };
-  return [
+  const list = [
   {
     key: 'ski',
     label: { de: 'Ski & Snowboard', en: 'Skiing & snowboarding' },
@@ -85,7 +90,8 @@
     icon: 'glider',
     types: [
       { key: 'flight', label: { de: 'Flugtag', en: 'Flying day' }, short: { de: 'Flug', en: 'Flight' }, hint: { de: 'Mit Bahn oder Auto zum Start', en: 'Lift or car to launch' }, color: '--cat-violet', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
-      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak', summit: true, places: ['peak', 'resort'] },
+      { key: 'hikefly', label: { de: 'Hike & Fly', en: 'Hike & fly' }, short: { de: 'Hike & Fly', en: 'Hike & fly' }, hint: { de: 'Zu Fuß zum Startplatz', en: 'Walk up to launch' }, color: '--cat-aqua', icon: 'peak', summit: true, legs: true, places: ['peak', 'resort'] },
+      { key: 'skifly', label: { de: 'Skitour & Fly', en: 'Ski tour & fly' }, short: { de: 'Ski & Fly', en: 'Ski & fly' }, hint: { de: 'Mit Tourenski zum Startplatz', en: 'Ski touring up to launch' }, color: '--tour', icon: 'skier', summit: true, legs: true, places: ['peak', 'resort'] },
       { key: 'speedfly', label: { de: 'Speedflying', en: 'Speed flying' }, hint: { de: 'auch Speedriding', en: 'also speed riding' }, color: '--cat-magenta', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
       { key: 'hanggliding', label: { de: 'Drachenfliegen', en: 'Hang gliding' }, color: '--cat-yellow', icon: 'glider', assisted: true, places: ['peak', 'resort'] },
       { key: 'paramotor', label: { de: 'Motorschirm', en: 'Paramotor' }, color: '--cat-blue', icon: 'glider', assisted: true },
@@ -315,4 +321,12 @@
     fields: [],
   },
 ];
+  // Skitour & Fly gets the ski tour's summit, ascent aspect and avalanche
+  // fields (copied, so the long option lists live in one place)
+  const ski = list.find((s) => s.key === 'ski');
+  const fly = list.find((s) => s.key === 'paragliding');
+  for (const key of ['summit', 'aspect_up', 'avy', 'avy_problems', 'alarm']) {
+    fly.fields.push({ ...ski.fields.find((f) => f.key === key), types: SKI_FLY });
+  }
+  return list;
 }));

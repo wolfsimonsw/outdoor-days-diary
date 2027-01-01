@@ -105,9 +105,9 @@ function seconds(v) {
 function mapStravaType(type, name = '') {
   // Strava has no paragliding type: flights are recorded as "Workout",
   // "Hike" … and recognised by their name
-  if (/paraglid|gleitschirm|hike\s*(&|and|\+|n)\s*fly|\bh&f\b|\bpg\b|thermik|soaring|speedfly|speedrid|drachenflie|hang ?glid/i.test(name)) {
+  if (/paraglid|gleitschirm|hike\s*(&|and|\+|n)\s*fly|\bh&f\b|ski\s*(tour\s*)?(&|and|\+|n|und)\s*fly|\bs&f\b|\bpg\b|thermik|soaring|speedfly|speedrid|drachenflie|hang ?glid/i.test(name)) {
     const m = sportFromLabel(name);
-    return m && m.sport === 'paragliding' ? m : { sport: 'paragliding', type: /hike|h&f/i.test(name) ? 'hikefly' : 'flight' };
+    return m && m.sport === 'paragliding' ? m : { sport: 'paragliding', type: /ski|s&f/i.test(name) ? 'skifly' : /hike|h&f/i.test(name) ? 'hikefly' : 'flight' };
   }
   if (/via ferrata|klettersteig/i.test(name) && /hike|walk|climb|wander|kletter|workout/i.test(type || '')) return { sport: 'hiking', type: 'via_ferrata' };
   return sportFromLabel(type);

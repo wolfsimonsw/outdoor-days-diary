@@ -25,7 +25,7 @@ const ATL_DAYS = 7;
 const TYPE_DEFAULTS = {
   'ski:resort': [0.55, 4.5], 'ski:tour': [0.75, 4.5], 'ski:snowboard': [0.55, 4.5], 'ski:splitboard': [0.75, 4.5],
   'ski:nordic': [0.75, 1.5], 'ski:skate': [0.82, 1.5], 'ski:rollerski': [0.8, 1.5],
-  'paragliding:flight': [0.35, 3], 'paragliding:hikefly': [0.7, 4], 'paragliding:speedfly': [0.5, 2],
+  'paragliding:flight': [0.35, 3], 'paragliding:hikefly': [0.7, 4], 'paragliding:skifly': [0.75, 5], 'paragliding:speedfly': [0.5, 2],
   'paragliding:hanggliding': [0.35, 3], 'paragliding:paramotor': [0.25, 1.5], 'paragliding:skydive': [0.4, 2],
   'hiking:hike': [0.62, 4.5], 'hiking:walk': [0.45, 1], 'hiking:mountaineering': [0.7, 8],
   'hiking:via_ferrata': [0.65, 5], 'hiking:snowshoe': [0.68, 3.5],

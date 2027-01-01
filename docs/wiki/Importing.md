@@ -175,7 +175,11 @@ also gzipped, on the GPS tracks card. For each track you choose:
 
 The app works out ascent, descent, distance, time, highest point, speed,
 heart rate and airtime, and suggests the sport. A track can also be added in
-the day view (**Add track**).
+the day view (**Add track**; you can pick several files at once). A second
+track of an activity adds to its totals (vertical, distance, time) – values
+you typed in stay. On the GPS tracks card, a track of a day with a Hike & Fly
+or Ski tour & Fly is offered to that activity even when it already has one
+(the ascent, then the flight).
 
 ## Excel ski log
 

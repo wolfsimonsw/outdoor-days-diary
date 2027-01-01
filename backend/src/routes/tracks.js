@@ -65,8 +65,9 @@ function saveTrack(userId, filename, buf, { tz = 0, hint = '', fileTz = false } 
 /** Links a stored track to an activity, fills the activity's totals and the day's pin. */
 function linkTrack(trackId, activityId) {
   const a = db.prepare('SELECT id, day_id FROM activities WHERE id = ?').get(activityId);
+  const before = store.currentTrackTotals(a.id); // what the tracks there already gave: updated, not frozen
   db.prepare('UPDATE tracks SET activity_id = ?, day_id = ? WHERE id = ?').run(a.id, a.day_id, trackId);
-  store.fillActivityFromTracks(a.id);
+  store.fillActivityFromTracks(a.id, { before });
   store.pinDayToTrack(a.day_id);
   store.touchDay(a.day_id);
 }

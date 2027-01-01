@@ -40,13 +40,16 @@
   notes, its sport and type, conditions, vertical, distance and duration,
   the sport's own fields and its own GPS tracks. The dashboard, list and
   map count activities; the ski season tab counts ski days.
-- **Sports and types** – 11 sports, 77 types, covering what Garmin and
+- **Sports and types** – 11 sports, 78 types, covering what Garmin and
   Suunto watches (every FIT sport and sub-sport) and Strava (every sport
   type) record:
   - **Ski & snowboard:** resort, ski tour, snowboard, splitboard, nordic
     classic and skate, roller ski
-  - **Paragliding & flying:** flying day, hike & fly, speed flying, hang
-    gliding, paramotor, skydiving & wingsuit
+  - **Paragliding & flying:** flying day, hike & fly, ski tour & fly (with
+    the tour's avalanche fields), speed flying, hang gliding, paramotor,
+    skydiving & wingsuit. Hike & fly and ski tour & fly take the ascent and
+    the flight as separate tracks: vertical from the ascent, airtime from the
+    flight
   - **Hiking & mountaineering:** hike, walk, alpine tour, via ferrata,
     snowshoe
   - **Running:** trail, road, track
