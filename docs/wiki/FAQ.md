@@ -1,9 +1,9 @@
 # FAQ
 
-**Why does the Overview count activities and the Ski season tab days?**
+**Why does the Overview count activities and the Winter season tab days?**
 Two rides on one day are two activities. For skiing, though, the season is
 traditionally counted in ski days. The general views count activities; the
-Ski season tab counts days.
+Winter season tab counts days.
 
 **I rode twice today. Is that a duplicate?**
 No. The same sport twice on one day is a duplicate only when the recorded

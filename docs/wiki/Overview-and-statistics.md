@@ -17,22 +17,25 @@ and a **calendar year** (or the ski season for skiing). It counts
 
 Every chart has a tooltip and a **Table** toggle.
 
-## Ski season tab
+## Winter season tab
 
-The **Ski season** tab (*Skisaison*) is the overview just for skiing, by ski season
+The **Winter season** tab (*Wintersaison*) is the overview just for skiing, by ski season
 (Aug 1 – Jul 31, written "2025/26"). It counts **ski days**: resort days, ski tours and
 cross-country, tour vertical, powder and bluebird days.
 
 A bar at the top of the tab (on phones and computers alike) switches between its
-four pages, which all show the same chosen season:
+three pages, which all show the same chosen season:
 
 - **Overview** (*Übersicht*): the numbers and charts of the season.
+- **Tour log** (*Tourenbuch*): see [Tour log](Tour-log.md).
 - **Days** (*Tage*): the **Ski days** list (*Skitage*) – only skiing, counted in
   ski days, with its own search, type filter and
   [bulk edit](Days-list-and-bulk-edit.md#editing-several-at-once).
-- **Map** (*Karte*): the **ski map** – only skiing, by ski season (the Map tab
-  goes by calendar year and shows every sport).
-- **Tour log** (*Tourenbuch*): see [Tour log](Tour-log.md).
+
+For a map of a winter season: the **Map** tab (*Karte*) has **Year | Winter
+season** (*Jahr | Wintersaison*) above its period chips – pick the sport chip
+*Skiing* too for the ski days only. With the southern hemisphere switched on a
+winter season is a calendar year, so the switch isn't shown there.
  Each account can hide the tab under
 *More → Show the "Ski season" tab*.
 
@@ -48,11 +51,11 @@ km* fields instead (filled by the [Skiline import](Importing.md#skiline), or
 typed in); days with neither keep their distance as entered. Tracks imported before 1.1.9 got the split from
 their stored points when the app was updated.
 
-![The Ski season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)
+![The Winter season tab: ski days by type, tour vertical, powder and bluebird days](images/ski-season.webp)
 
 ### Season passes: what a day cost
 
-A **season pass card** of the Ski season tab shows what a day cost you with a
+A **season pass card** of the Winter season tab shows what a day cost you with a
 season pass such as the Freizeitticket Tirol (FTT), the Snow Card Tirol or the
 Gravity Card – one card per pass, as many as you have. Click **+ Season pass**
 (or **+** next to the last card) and enter:
@@ -89,7 +92,7 @@ pass – and the *FTT resort …* picker next to the place (which fills in `FTT`
 Each card shows its validity, **€ per day**, your price or share, what the pass
 **saved** compared with day tickets (or from which day it **pays off**), and a
 table per person with days, price and € per day, plus the family total. The
-Ski season tab shows the passes saved for the chosen season (an FTT, valid 1 Oct –
+Winter season tab shows the passes saved for the chosen season (an FTT, valid 1 Oct –
 30 Sep, is not shown again in the next season even though its validity reaches
 into that season's August and September); the Overview with
 the *Hiking*, *Paragliding* or *Bike* chip shows the passes used for that sport
@@ -108,7 +111,7 @@ calendar **year** or **ski season** (switch top right), or over everything
 - **Season passes**: what each pass cost – a family pass at its family
   price, otherwise your price plus the members' own – in the year its
   validity starts (season view: its season), each with its card as in the
-  Ski season tab (cost per day for you and every family member);
+  Winter season tab (cost per day for you and every family member);
 - **Day tickets**: the € amounts in the *Price* field of ski days and the
   *Lift / bike ticket* field of downhill rides ("39€ day ticket, 25€ bike
   ticket" counts 64 €), listed by date – click one to open the day;
@@ -133,7 +136,8 @@ dates shows up again only when you switch back.
 ## Map
 
 The **Map** tab shows a pin per place and all GPS tracks of the chosen sport and
-period. You can choose between topo, satellite and street maps, with an optional
+period – by calendar year or winter season (**Year | Winter season**, not in
+southern-hemisphere mode, where both are the same). You can choose between topo, satellite and street maps, with an optional
 OpenSnowMap piste overlay. Each day's view has its own topo map with an
 elevation profile.
 ![The map with places and GPS tracks of one year](images/map.webp)

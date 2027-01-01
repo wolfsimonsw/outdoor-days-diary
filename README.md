@@ -96,7 +96,7 @@
 - **Season pass costs** (Freizeitticket Tirol, Snow Card Tirol, Gravity
   Card or any other): enter what each pass cost and when it is valid –
   presets fill in the usual dates (FTT 1 Oct – 30 Sep, winter and summer),
-  changeable by hand – and the Ski season tab shows what a day with it
+  changeable by hand – and the Winter season tab shows what a day with it
   cost you, counted from the days in its validity whose lift pass field
   names it: skiing, and hikes, flights and bike park days (shown in those
   sports' overviews too). Downhill rides also have a field for the lift or
@@ -116,7 +116,7 @@
   tours have no separate place field), reached or turned back (and why, and
   at what height – filled in from the track's highest point), aspect of
   ascent and descent, avalanche danger level and problems, and warning
-  signs; summit list (each summit counted), search and season filter. Open it from the Ski season tab or under More.
+  signs; summit list (each summit counted), search and season filter. Open it from the Winter season tab or under More.
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
@@ -135,7 +135,7 @@
   to each other ("Also there"). A family dashboard (ski days, vertical, days
   together) under More – set up right there: add a person, with their user
   name if they have an account, and answer requests – and a small family
-  card on the Ski season tab.
+  card on the Winter season tab.
   Shared activities are permanent – unpairing or removing them needs a
   family permission an admin grants per account. **Milestones** for the kids'
   skiing and snowboarding (first chairlift, first black run, first turns …,
@@ -147,10 +147,10 @@
   (replace, or add a person), rating, conditions, notes or the sport/type
   (e.g. all trail runs → road runs) and any field of their type (lift pass,
   ticket price, lift rides, tour and flight fields …) on all of them – or
-  delete them. The Ski season tab has its own *Ski days* list by season.
-- **Ski season tab with four pages** (a bar at the top, phone and desktop):
-  overview, ski days, a ski map by season and the tour log – all on the
-  same chosen season.
+  delete them. The Winter season tab has its own *Ski days* list by season.
+- **Winter season tab** (the ski season's own pages, a bar at the top on
+  phone and desktop): overview, tour log and ski days – all on the same
+  chosen season. The map filters by calendar year or winter season.
 - **Lists show vertical and distance side by side**, road and track runs
   their pace (min/km) too – in the list and in the day view.
 - **Suggestions while typing** a place or summit: your own entries, the

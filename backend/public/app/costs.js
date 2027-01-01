@@ -67,9 +67,9 @@ function viewCosts(main) {
   const label = (p) => (p === 'all' ? t('Alle') : p);
   main.innerHTML = `
     <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Kosten')}</h1><div class="spacer"></div>
-      <div class="seg" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-ck="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button><button type="button" data-ck="season" class="${kind === 'season' ? 'active' : ''}">${t('Skisaison')}</button></div></div>
+      <div class="seg" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-ck="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button><button type="button" data-ck="season" class="${kind === 'season' ? 'active' : ''}">${t('Wintersaison')}</button></div></div>
     ${!hasAny ? `<div class="card empty-state">${icon('chart', 'big')}<h2>${t('Noch keine Kosten')}</h2>
-      <p>${t('Hier landet, was deine Tage draußen kosten: Saisonkarten (Skisaison-Tab), Tagestickets (Feld „Preis“ beim Skifahren, „Lift- / Bike-Ticket“ beim Downhill) und der Kaufpreis deiner Ausrüstung (Mehr → Ausrüstung).')}</p></div>` : `
+      <p>${t('Hier landet, was deine Tage draußen kosten: Saisonkarten (Wintersaison-Tab), Tagestickets (Feld „Preis“ beim Skifahren, „Lift- / Bike-Ticket“ beim Downhill) und der Kaufpreis deiner Ausrüstung (Mehr → Ausrüstung).')}</p></div>` : `
     <div class="cost-stack"><div class="seasonbar" role="tablist" aria-label="${kind === 'season' ? t('Saison') : t('Jahr')}">
       ${['all', ...list].map((p) => `<button class="chip ${p === period ? 'active' : ''}" data-cp="${esc(p)}">${esc(label(p))}</button>`).join('')}
     </div>

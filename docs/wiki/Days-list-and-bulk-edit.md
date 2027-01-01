@@ -18,7 +18,7 @@ On a phone, and a day opened from the list:
   show their pace too.
 - The counts in the list are activities.
 
-The Ski season tab has a list of its own: **Days** in its top bar (or **All
+The Winter season tab has a list of its own: **Days** in its top bar (or **All
 days** under *Recent*) opens **Ski days** (*Skitage*) – only skiing, filtered by ski season, counted in ski days. It
 has the same search, filters and *Edit several*.
 

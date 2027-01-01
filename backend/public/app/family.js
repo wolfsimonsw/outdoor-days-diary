@@ -109,7 +109,7 @@ function viewFamily(main) {
     </details>`;
   main.innerHTML = `
     <div class="page-head"><a class="btn sm ghost back" href="#/settings">${icon('back')}${t('Mehr')}</a><h1>${t('Familie')}</h1><div class="spacer"></div><a class="btn sm" href="#/milestones">${icon('medal')}${t('Meilensteine')}</a>
-      ${others.length ? `<div class="seg" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-fk="season" class="${kind === 'season' ? 'active' : ''}">${t('Skisaison')}</button><button type="button" data-fk="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button></div>` : ''}</div>
+      ${others.length ? `<div class="seg" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-fk="season" class="${kind === 'season' ? 'active' : ''}">${t('Wintersaison')}</button><button type="button" data-fk="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button></div>` : ''}</div>
     <div class="cost-stack">
     ${others.length ? `<div class="seasonbar" role="tablist">${['all', ...periodsAll].map((p) => `<button class="chip ${p === period ? 'active' : ''}" data-fp="${esc(p)}">${esc(label(p))}</button>`).join('')}</div>` : ''}
     ${setupCard}

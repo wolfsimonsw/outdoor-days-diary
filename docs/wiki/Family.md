@@ -129,5 +129,5 @@ Below, your activities with the family in that period.
 
 ![The family dashboard](images/family.webp)
 
-The **Ski season** tab has a small **Family** card (*Familie*) under the season
+The **Winter season** tab has a small **Family** card (*Familie*) under the season
 pass: each person's ski days of the season and how many of them with you.

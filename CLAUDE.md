@@ -663,7 +663,7 @@ once a season.
   `--tour`). In the "all sports" view the categories are sports, in a
   sport's view its types (`catsFor()` in lib.js); rows, badges and cards
   take the colour from `--c`.
-- Tabs: Übersicht, Skisaison, Tage, Training, Karte, Mehr (`navLinks()`).
+- Tabs: Übersicht, Wintersaison (= the Skisaison tab, `#/ski`; named so since 1.2.12), Tage, Training, Karte, Mehr (`navLinks()`).
   "+" opens `openForm()` for one new activity (date + one activity card,
   `#join-hint` names the day it joins); the day view has "Bearbeiten" (one
   activity) or a "Bearbeiten" per activity, and "Aktivität hinzufügen" (same
@@ -692,11 +692,14 @@ once a season.
   (`bulkDeleteActivities`: a day left empty goes too; then the track files).
   Both refuse everything if one id is not the user's. The Skisaison tab's
   pages share one tab bar (1.2.11, `skiSubnav`, the user's choice: the same bar on
-  phone and desktop, no fold-out): Übersicht `#/ski`, Tage `#/skidays`, Karte
-  `#/skimap` (= `viewMap(main, { ski: true })`: only skiing, ski-season chips, the
-  bar above the map – `main.full:has(.map-subnav)` is a flex column, `flex: none`)
-  and Tourenbuch `#/tourbook`; all on `activePeriod('season', 'ski')`; the bar
-  shows only while the tab is on (`skimap` falls back to `map` otherwise).
+  phone and desktop, no fold-out): Übersicht `#/ski`, Tourenbuch `#/tourbook`,
+  Tage `#/skidays` (1.2.12 order); all on `activePeriod('season', 'ski')`; the
+  bar shows only while the tab is on. The tab is named "Wintersaison" / "Winter
+  season" (1.2.12, the user's call; the code keeps `ski`). 1.2.11's own ski map
+  (#/skimap) was removed again (user) – old links open the Karte tab, which has
+  "Jahr | Wintersaison" (`mapKind`, `localStorage.odd_map_kind`, default the
+  sport's own kind; `periodBar({ kind })`) – hidden in southern mode, where a
+  winter season is a calendar year anyway.
   "Alle Tage" opens `#/skidays` = `viewDays(main, { ski: true })`: only
   skiing, the ski season chips (`activePeriod('season', 'ski')`), counted
   in days, own search/type filter (`App.skiFilters`), same bulk edit;

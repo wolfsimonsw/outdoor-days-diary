@@ -172,6 +172,8 @@ function sportsInUse() {
   const used = new Set(App.days.flatMap((d) => d.activities.map((a) => a.sport)));
   return SPORTS.filter((s) => used.has(s.key)).map((s) => s.key);
 }
+/** The Karte tab's period kind: the one picked there, else the sport's own (skiing: winter season). */
+const mapKind = (sport) => { const k = localStorage.getItem('odd_map_kind'); return k === 'year' || k === 'season' ? k : periodKind(sport); };
 function activeSport() {
   return App.sport !== 'all' && SPORT_BY_KEY.has(App.sport) ? App.sport : 'all';
 }
@@ -229,7 +231,7 @@ function startApp() {
     Import lives under Mehr. */
 function navLinks() {
   return `<a href="#/overview" data-nav="overview">${icon('chart')}<span>${t('Übersicht')}</span></a>
-    ${App.user.skiTab ? `<a href="#/ski" data-nav="ski">${icon('snow')}<span>${t('Skisaison')}</span></a>` : ''}
+    ${App.user.skiTab ? `<a href="#/ski" data-nav="ski">${icon('snow')}<span>${t('Wintersaison')}</span></a>` : ''}
     <a href="#/days" data-nav="days">${icon('list')}<span>${t('Tage')}</span></a>
     <a href="#/training" data-nav="training">${icon('pulse')}<span>${t('Training')}</span></a>
     <a href="#/map" data-nav="map">${icon('map')}<span>${t('Karte')}</span></a>
@@ -255,16 +257,16 @@ function renderView(view) {
   runCleanup();
   if (view === 'ski' && !App.user.skiTab) view = 'overview';
   if (view === 'skidays' && !App.user.skiTab) view = 'days';
-  if (view === 'skimap' && !App.user.skiTab) view = 'map';
+  if (view === 'skimap') view = 'map'; // the ski map of 1.2.11 (links to it): the Karte tab
   App.view = view;
   // pages of Mehr; the Tourenbuch belongs to the Skisaison tab while it is shown
-  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' || view === 'milestones' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' || view === 'skimap' ? 'ski' : view;
+  const tab = view === 'import' || view === 'duplicates' || view === 'admin' || view === 'gear' || view === 'costs' || view === 'family' || view === 'milestones' ? 'settings' : view === 'tourbook' ? (App.user.skiTab ? 'ski' : 'settings') : view === 'skidays' ? 'ski' : view;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === tab));
   const main = document.getElementById('main');
-  main.className = view === 'map' || view === 'skimap' ? 'full' : '';
+  main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, skimap: (m) => viewMap(m, { ski: true }), import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), milestones: (m) => (App.user.family ? viewMilestones(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), milestones: (m) => (App.user.family ? viewMilestones(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -279,8 +281,7 @@ function sportBar() {
   </div>`;
 }
 
-function periodBar({ includeAll = true, sport = activeSport(), current } = {}) {
-  const kind = periodKind(sport);
+function periodBar({ includeAll = true, sport = activeSport(), current, kind = periodKind(sport) } = {}) {
   if (current === undefined) current = activePeriod(kind, sport);
   const cur = currentPeriod(kind);
   return `<div class="seasonbar" role="tablist" aria-label="${kind === 'season' ? t('Saison') : t('Jahr')}">
@@ -300,8 +301,8 @@ function wireBars(el) {
  */
 function skiSubnav(active) {
   if (!App.user.skiTab) return '';
-  const items = [['ski', 'chart', t('Übersicht')], ['skidays', 'list', t('Tage')], ['skimap', 'map', t('Karte')], ['tourbook', 'peak', t('Tourenbuch')]];
-  return `<nav class="subnav" aria-label="${t('Skisaison')}">${items.map(([v, ic, label]) => `<a href="#/${v}"${v === active ? ' class="active" aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`;
+  const items = [['ski', 'chart', t('Übersicht')], ['tourbook', 'peak', t('Tourenbuch')], ['skidays', 'list', t('Tage')]];
+  return `<nav class="subnav" aria-label="${t('Wintersaison')}">${items.map(([v, ic, label]) => `<a href="#/${v}"${v === active ? ' class="active" aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`;
 }
 /** Page head: title, then sport chips and period chips (only seasons on the ski tab). */
 function pageHead(title, { ski = false, extra = '' } = {}) {
@@ -386,7 +387,7 @@ function viewOverview(main, { ski = false } = {}) {
   const st = computeStats(days, cats);
   const allPeriods = periods(kind, allDays).slice().reverse();
   const isAll = period === 'all';
-  const title = ski ? (isAll ? t('Alle Saisons') : t('Skisaison {season}', { season: esc(period) }))
+  const title = ski ? (isAll ? t('Alle Saisons') : t('Wintersaison {season}', { season: esc(period) }))
     : `${sport === 'all' ? t('Alle Sportarten') : esc(sportLabel(sport))} · ${isAll ? (kind === 'season' ? t('alle Saisons') : t('alle Jahre')) : esc(periodLabel(period, kind))}`;
 
   // delta vs the previous period (same point in time for a running one)
@@ -2000,27 +2001,31 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
 }
 
 /* ---------------- overview map ---------------- */
-function viewMap(main, { ski = false } = {}) {
-  // ski (#/skimap, a page of the Skisaison tab): only skiing, by ski season
-  const sport = ski ? 'ski' : activeSport();
-  const kind = ski ? 'season' : activeKind();
+function viewMap(main) {
+  const sport = activeSport();
+  // by calendar year or by winter season (Aug – Jul, 1.2.12), whatever the sport;
+  // southern hemisphere: a winter season is a calendar year – no switch
+  const kind = mapKind(sport);
   const period = activePeriod(kind, sport);
   const cats = catsFor(sport);
   const days0 = inPeriod(sportDays(sport), period, kind);
   const shownCats = cats.filter((c) => days0.some((d) => d.cats.includes(c.key)));
   const state = { cats: new Set(cats.map((c) => c.key)), tracks: true, pins: true };
-  main.innerHTML = `${ski ? `<div class="map-subnav">${skiSubnav('skimap')}</div>` : ''}<div class="mapwrap"><div id="bigmap"></div>
+  main.innerHTML = `<div class="mapwrap"><div id="bigmap"></div>
     <aside class="map-panel" id="mappanel">
-      <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">${ski ? `${t('Skikarte')}${period === 'all' ? '' : ` ${esc(period)}`}` : t('Karte')}</h2><button class="btn sm ghost map-toggle" id="mp-toggle" title="${t('Ein-/ausklappen')}" aria-label="${t('Ein-/ausklappen')}">${icon('layers')}</button></div>
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">${t('Karte')}${period === 'all' ? '' : ` ${esc(period)}`}</h2><button class="btn sm ghost map-toggle" id="mp-toggle" title="${t('Ein-/ausklappen')}" aria-label="${t('Ein-/ausklappen')}">${icon('layers')}</button></div>
       <div class="collapsible">
         <div class="muted small" id="mp-sum"></div>
-        ${ski ? periodBar({ sport: 'ski' }) : `${sportBar()}${periodBar()}`}
+        ${sportBar()}
+        ${isSouth() ? '' : `<div class="seg map-kind" role="group" aria-label="${t('Zeitraum')}"><button type="button" data-mk="year" class="${kind === 'year' ? 'active' : ''}">${t('Jahr')}</button><button type="button" data-mk="season" class="${kind === 'season' ? 'active' : ''}">${icon('snow')}${t('Wintersaison')}</button></div>`}
+        ${periodBar({ sport, kind })}
         ${shownCats.length > 1 ? shownCats.map((c) => `<div class="row"><label class="check"><input type="checkbox" data-c="${c.key}" checked><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</label></div>`).join('') : ''}
         <div class="row"><label class="check"><input type="checkbox" data-l="tracks" checked>${icon('route').replace('<svg', '<svg width="15" height="15"')}${t('GPS-Tracks')}</label><label class="check"><input type="checkbox" data-l="pins" checked>${icon('pin').replace('<svg', '<svg width="15" height="15"')}${t('Orte')}</label></div>
         <div class="list" id="mp-list"></div>
       </div>
     </aside></div>`;
   wireBars(main);
+  main.querySelectorAll('[data-mk]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem('odd_map_kind', b.dataset.mk); renderView('map'); }));
   main.querySelector('#mp-toggle').addEventListener('click', () => main.querySelector('#mappanel').classList.toggle('collapsed'));
   if (window.innerWidth <= 860) main.querySelector('#mappanel').classList.add('collapsed');
   const catColor = new Map(cats.map((c) => [c.key, c.color]));
@@ -3852,7 +3857,7 @@ function viewSettings(main) {
       <h2 class="settings-group">${t('Einstellungen')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Ansicht')}</h2><div class="card-sub">${t('Gilt für dein Konto, auf allen Geräten')}</div></div></div>
-        <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Skisaison“ zeigen')}</label>
+        <label class="check"><input type="checkbox" id="ski-tab" ${App.user.skiTab ? 'checked' : ''}>${t('Tab „Wintersaison“ zeigen')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="south" ${App.user.south ? 'checked' : ''}>${t('Südhalbkugel')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Eine Skisaison ist dann ein Kalenderjahr (z. B. „Saison 2026“, Winter Mai–November) statt August bis Juli („2025/26“).')}</p>
@@ -3901,7 +3906,7 @@ function viewSettings(main) {
       ({ user: App.user } = await Api.put('/api/auth/prefs', { skiTab: on }));
       document.getElementById('nav').innerHTML = navLinks();
       document.querySelector('[data-nav="settings"]').classList.add('active');
-      toast(on ? t('Tab „Skisaison“ ist da') : t('Tab „Skisaison“ ausgeblendet'));
+      toast(on ? t('Tab „Wintersaison“ ist da') : t('Tab „Wintersaison“ ausgeblendet'));
     } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
   });
   main.querySelector('#shared-pref').addEventListener('change', async (e) => {
