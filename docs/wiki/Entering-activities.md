@@ -29,12 +29,19 @@ activity at a time:
   several files at once. The vertical then comes from the ascent only (a
   thermal is no vertical), airtime and flights from the flight, the duration
   from both.
-- **River trips** (kayak, canoe, whitewater & rafting): *Flow (m³/s)*
+- **River trips** (kayak, canoe, whitewater & rafting, packrafting): *Flow (m³/s)*
   (*Durchfluss*) and/or *Gauge (cm)* (*Pegel*), and the **put-in** and
   **take-out** (*Einstieg*, *Ausstieg*): *Set on map* opens the big map,
   *Track start* / *Track end* takes them from an attached track. The day map
   shows both as labelled dots. Without a map pin of its own the activity sits
   at its put-in (also on the Map tab).
+- **Packrafting** (*Packrafting*, under Water sports) adds the whitewater
+  class (*Wildwasser*, I–VI), the approach (*Zustieg*: on foot, by bike, by
+  car) and its km, and the boat. Walk-in and paddle recorded separately? Add
+  both tracks to the activity – they add up.
+- **Bikepacking** (*Bikepacking*, under Cycling): one activity per day of
+  the trip, with *Route / trip* (e.g. the trail's name), *Stage / day no.*,
+  *Overnight* (tent, bivvy, hut, B&B / hotel, home) and *Luggage (kg)*.
 - **Surfing** (*Surfen*): spot / break, wave height, swell period, wind
   (glassy, offshore, cross, onshore), tide, waves ridden, board, water
   temperature and wetsuit. River waves (*Flusswelle*) have flow and gauge

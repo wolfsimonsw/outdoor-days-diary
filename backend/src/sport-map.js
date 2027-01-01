@@ -28,6 +28,7 @@ const RULES = [
   [/wave ?pool|surf ?park|wellenbecken|wellenbad/, 'surfing', 'wavepool'],
   [/\bfoil|e ?foil|pump ?foil/, 'surfing', 'foil'],
   [/\bsurf(s|ing|en)?\b|wellenreit/, 'surfing', 'surf'],
+  [/pack ?raft/, 'water', 'packraft'],
   [/raft|whitewater|wildwasser|canyoning/, 'water', 'whitewater'],
   [/kayak|kajak/, 'water', 'kayak'],
   [/canoe|\bkanu|paddling|\bpaddeln/, 'water', 'canoe'],
@@ -67,6 +68,7 @@ const RULES = [
 
   // cycling
   [/virtual ?ride|indoor ?cycl|cycling (indoor|virtual)|\bspin|e bike fitness|virtuelle radfahrt|\brolle\b|zwift|ergometer/, 'fitness', 'indoor_bike'],
+  [/bike ?packing|bikepack|bike ?touring|radreise/, 'bike', 'bikepacking'],
   [/e ?mountain ?bike|e ?mtb|e bike mountain|e bike enduro|e biking mountain|emtb/, 'bike', 'emtb'],
   [/\be ?bik|ebik|pedelec/, 'bike', 'ebike'],
   [/bike ?park|(cycl|bik|mtb|ride|rad)\w* (downhill|enduro)|(downhill|enduro) (cycl|bik|mtb|ride)/, 'bike', 'downhill'],

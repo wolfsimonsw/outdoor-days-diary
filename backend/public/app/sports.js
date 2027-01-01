@@ -36,7 +36,7 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const TOURS = ['tour', 'splitboard'];
   // paddling on rivers: flow, gauge, put-in and take-out
-  const RIVER = ['kayak', 'canoe', 'whitewater'];
+  const RIVER = ['kayak', 'canoe', 'whitewater', 'packraft'];
   // surfing on the sea: swell, wind and tide matter; river waves have flow and gauge
   const SEA_SURF = ['surf', 'bodyboard', 'foil'];
   // ski touring up to the launch, flying down (1.2.6): a paragliding type with the tour's safety fields
@@ -157,11 +157,18 @@
       { key: 'cyclocross', label: { de: 'Cyclocross', en: 'Cyclocross' }, color: '--resort', icon: 'bike' },
       { key: 'commute', label: { de: 'Alltag & Pendeln', en: 'Commute' }, short: { de: 'Pendeln', en: 'Commute' }, color: '--sport-other', icon: 'bike' },
       { key: 'handcycle', label: { de: 'Handbike', en: 'Handcycle' }, color: '--cat-aqua', icon: 'bike' },
+      { key: 'bikepacking', label: { de: 'Bikepacking', en: 'Bikepacking' }, hint: { de: 'Mehrtägig mit Gepäck am Rad', en: 'Multi-day, bags on the bike' }, color: '--tour', icon: 'bike', places: ['peak'] },
     ],
     fields: [
       { key: 'pass', kind: 'text', max: 200, types: ['downhill'], label: { de: 'Liftkarte / Pass', en: 'Lift pass' }, placeholder: { de: 'FTT, Bikepark-Karte …', en: 'FTT, bike park pass …' } },
       // what was paid on the day: a lift ticket at a bike park, or the bike
       // ticket an FTT resort charges for the bike on top of the pass
+      // bikepacking (1.2.7): one activity per day of the trip
+      { key: 'route', kind: 'text', max: 200, types: ['bikepacking'], label: { de: 'Route / Trip', en: 'Route / trip' }, placeholder: { de: 'z. B. Tuscany Trail', en: 'e.g. Tuscany Trail' } },
+      { key: 'stage', kind: 'int', min: 1, max: 365, types: ['bikepacking'], label: { de: 'Etappe / Tag Nr.', en: 'Stage / day no.' } },
+      { key: 'overnight', kind: 'select', options: ['tent', 'bivvy', 'hut', 'hotel', 'home'], types: ['bikepacking'], label: { de: 'Übernachtung', en: 'Overnight' },
+        optionLabels: { tent: { de: 'Zelt', en: 'Tent' }, bivvy: { de: 'Biwak', en: 'Bivvy' }, hut: { de: 'Hütte', en: 'Hut' }, hotel: { de: 'Pension / Hotel', en: 'B&B / hotel' }, home: { de: 'Zuhause / Ende', en: 'Home / end' } } },
+      { key: 'load_kg', kind: 'num', min: 0, max: 100, types: ['bikepacking'], label: { de: 'Gepäck (kg)', en: 'Luggage (kg)' } },
       { key: 'bike_ticket', kind: 'text', max: 100, types: ['downhill'], label: { de: 'Lift- / Bike-Ticket', en: 'Lift / bike ticket' }, placeholder: { de: 'z. B. 39€ Tageskarte, 25€ Bike-Ticket', en: 'e.g. 39€ day ticket, 25€ bike ticket' } },
     ],
   },
@@ -195,6 +202,7 @@
       { key: 'kayak', label: { de: 'Kajak', en: 'Kayak' }, color: '--cat-yellow', icon: 'wave' },
       { key: 'canoe', label: { de: 'Kanu', en: 'Canoe' }, color: '--tour', icon: 'wave' },
       { key: 'whitewater', label: { de: 'Wildwasser & Rafting', en: 'Whitewater & rafting' }, short: { de: 'Wildwasser', en: 'Whitewater' }, color: '--cat-magenta', icon: 'wave' },
+      { key: 'packraft', label: { de: 'Packrafting', en: 'Packrafting' }, hint: { de: 'Zu Fuß oder mit dem Rad zum Fluss, das Boot im Rucksack', en: 'Walk or ride in, the boat in the pack' }, color: '--cat-blue', icon: 'wave' },
       { key: 'rowing', label: { de: 'Rudern', en: 'Rowing' }, color: '--cat-violet', icon: 'wave' },
       { key: 'sail', label: { de: 'Segeln', en: 'Sailing' }, color: '--resort', icon: 'wave' },
       { key: 'windsurf', label: { de: 'Windsurfen', en: 'Windsurfing' }, color: '--cat-aqua', icon: 'wave' },
@@ -209,6 +217,12 @@
       { key: 'gauge_cm', kind: 'int', min: -1000, max: 5000, types: RIVER, label: { de: 'Pegel (cm)', en: 'Gauge (cm)' } },
       { key: 'put_in', kind: 'point', types: RIVER, label: { de: 'Einstieg', en: 'Put-in' } },
       { key: 'take_out', kind: 'point', types: RIVER, label: { de: 'Ausstieg', en: 'Take-out' } },
+      // packrafting (1.2.7): the river's difficulty and the way in
+      { key: 'ww_grade', kind: 'select', options: ['I', 'II', 'III', 'IV', 'V', 'VI'], types: ['packraft'], label: { de: 'Wildwasser (WW)', en: 'Whitewater class' } },
+      { key: 'approach', kind: 'select', options: ['foot', 'bike', 'car', 'none'], types: ['packraft'], label: { de: 'Zustieg', en: 'Approach' },
+        optionLabels: { foot: { de: 'Zu Fuß', en: 'On foot' }, bike: { de: 'Mit dem Rad', en: 'By bike' }, car: { de: 'Mit dem Auto', en: 'By car' }, none: { de: 'Keiner', en: 'None' } } },
+      { key: 'approach_km', kind: 'num', min: 0, max: 500, types: ['packraft'], label: { de: 'Zustieg (km)', en: 'Approach (km)' } },
+      { key: 'boat', kind: 'text', max: 100, types: ['packraft'], label: { de: 'Boot', en: 'Boat' }, placeholder: { de: 'z. B. Alpacka Gnarwhal', en: 'e.g. Alpacka Gnarwhal' } },
     ],
   },
   {
