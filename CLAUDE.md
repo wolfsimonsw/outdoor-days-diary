@@ -252,6 +252,10 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   `odd_fam_period_<kind>`; crew without an account from the user's own
   squads). Unpairing (either side) or deleting the crew member drops the
   copies.
+- Calendar (Skisaison / overview, `periodCalendar` in charts.js): exact days
+  in the grid; month-only days (older Excel logs: "Resort (Jan)") as a month
+  strip under it, undated ones as chips below the legend (1.1.19 – before they
+  were left out, so such seasons showed only their dated tours).
 - Downhill biking: `bike_ticket` ("Lift- / Bike-Ticket", always shown: a
   lift ticket at a bike park or the FTT resorts' bike ticket); the form's
   "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for

@@ -274,23 +274,46 @@ function segBar(container, parts, { unit = t('Tage') } = {}) {
   <div class="seg-legend">${shown.map((p) => `<span><i class="swatch" style="background:${p.color}"></i>${esc(p.label)} <b class="num" style="color:var(--text)">${p.value}</b></span>`).join('')}</div>`;
 }
 
+/** Path for a horizontal bar segment with rounded left (rl) / right (rr) ends. */
+function hRoundedRect(x, y, w, h, rl, rr) {
+  if (w <= 0) return '';
+  const a = Math.min(rl, h / 2, w / 2);
+  const b = Math.min(rr, h / 2, w / 2);
+  return `M${x + a},${y}H${x + w - b}${b ? `Q${x + w},${y} ${x + w},${y + b}` : ''}V${y + h - b}${b ? `Q${x + w},${y + h} ${x + w - b},${y + h}` : ''}H${x + a}${a ? `Q${x},${y + h} ${x},${y + h - a}` : ''}V${y + a}${a ? `Q${x},${y} ${x + a},${y}` : ''}Z`;
+}
+
 /**
  * Calendar of a period: weeks as columns (Mon–Sun rows); a ski season
  * Oct–May, a calendar year Jan–Dec. Each day is coloured by its category;
  * a day with two categories is split diagonally. days = projected days.
+ * Entries with only a month (older logs) fill a thin month band below the
+ * rows (one bar per month, split by category, weighted by day_count);
+ * undated ones are chips under the legend. One entry opens its day
+ * (onDay), several the list (onMany, default Tage / Skitage).
  */
-function periodCalendar(container, { period, kind, days, cats, onDay }) {
+function periodCalendar(container, { period, kind, days, cats, onDay, onMany }) {
   const catBy = new Map(cats.map((c) => [c.key, c]));
+  const color = (k) => catBy.get(k)?.color || 'var(--text-3)';
+  const catLabel = (k) => catBy.get(k)?.label || k;
+  const w8 = (d) => d.day_count || 1;
+  const openMany = onMany || (() => { location.hash = kind === 'season' ? '#/skidays' : '#/days'; });
+  const open = (list) => (list.length === 1 ? onDay(list) : openMany(list));
   const win = periodWindow(period, kind);
   const byDate = new Map();
+  const byMonth = new Map(); // 'YYYY-MM' -> month-only entries
+  const undated = [];
   for (const d of days) {
-    if (d.date_precision !== 'day') continue;
-    if (!byDate.has(d.date)) byDate.set(d.date, []);
-    byDate.get(d.date).push(d);
+    if (d.date_precision === 'day') {
+      if (!byDate.has(d.date)) byDate.set(d.date, []);
+      byDate.get(d.date).push(d);
+    } else if (d.date_precision === 'month' && /^\d{4}-\d{2}$/.test(d.date || '')) {
+      if (!byMonth.has(d.date)) byMonth.set(d.date, []);
+      byMonth.get(d.date).push(d);
+    } else undated.push(d);
   }
   let first = win.calFrom;
   let last = win.calTo;
-  const dated = [...byDate.keys()].sort();
+  const dated = [...byDate.keys(), ...[...byMonth.keys()].map((m) => `${m}-01`)].sort();
   if (dated.length) {
     const f = parseYMD(dated[0]); const l = parseYMD(dated[dated.length - 1]);
     if (f < first) first = new Date(f.getFullYear(), f.getMonth(), 1);
@@ -299,14 +322,15 @@ function periodCalendar(container, { period, kind, days, cats, onDay }) {
   const start = new Date(first);
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // back to Monday
   const cell = 13; const gap = 3; const left = 24; const topPad = 18;
+  const bandGap = 8; const bandH = 10;
   const weeks = Math.ceil(((last - start) / 86400000 + 1) / 7);
   const W = left + weeks * (cell + gap);
-  const H = topPad + 7 * (cell + gap);
+  const gridH = topPad + 7 * (cell + gap);
+  const H = gridH + (byMonth.size ? bandGap + bandH + 2 : 0);
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('Kalender: {period}', { period: periodLabel(period, kind) }))}">`;
   [WEEKDAYS[1], '', WEEKDAYS[3], '', WEEKDAYS[5], '', WEEKDAYS[0]].forEach((l, i) => { if (l) s += `<text x="0" y="${topPad + i * (cell + gap) + 10}" style="font-size:10px;fill:var(--text-3)">${l}</text>`; });
   const today = ymd(new Date());
   let lastMonth = -1;
-  const used = new Set();
   for (let wk = 0; wk < weeks; wk++) {
     for (let dow = 0; dow < 7; dow++) {
       const dt = new Date(start);
@@ -316,7 +340,7 @@ function periodCalendar(container, { period, kind, days, cats, onDay }) {
       const yy = topPad + dow * (cell + gap);
       if ((dt.getDate() <= 7 && dow === 0 && dt.getMonth() !== lastMonth) || (wk === 0 && dow === 0)) {
         lastMonth = dt.getMonth();
-        s += `<text x="${x}" y="11" style="font-size:10.5px">${MONTHS_SHORT[dt.getMonth()]}</text>`;
+        s += `<text x="${x}" y="11" style="font-size:10.5px;fill:var(--text-2)">${MONTHS_SHORT[dt.getMonth()]}</text>`;
       }
       const key = ymd(dt);
       const list = byDate.get(key);
@@ -326,8 +350,6 @@ function periodCalendar(container, { period, kind, days, cats, onDay }) {
         continue;
       }
       const keys = [...new Set(list.flatMap((d) => d.cats))];
-      keys.forEach((k) => used.add(k));
-      const color = (k) => catBy.get(k)?.color || 'var(--text-3)';
       const tip = `<b>${esc(label)}</b>${list.map((d) => `<div class="row"><i class="swatch" style="background:${color(d.cat)}"></i>${esc(d.location || d.acts.map(actLabel).join(' + '))}${d.vertical ? ` · ${fmtInt(d.vertical)} ${t('hm')}` : ''}</div>`).join('')}`;
       if (keys.length >= 2) {
         s += `<g data-date="${key}" style="cursor:pointer" data-tip="${esc(tip)}"><rect x="${x}" y="${yy}" width="${cell}" height="${cell}" rx="3" fill="${color(keys[0])}"/><path d="M${x + cell},${yy}V${yy + cell}H${x}Z" fill="${color(keys[1])}"/></g>`;
@@ -336,11 +358,51 @@ function periodCalendar(container, { period, kind, days, cats, onDay }) {
       }
     }
   }
+  // month band: entries known only by their month, under the weeks they cover
+  const segs = [];
+  if (byMonth.size) {
+    const xOf = (dt) => left + ((dt - start) / 86400000 / 7) * (cell + gap);
+    const by = gridH + bandGap;
+    s += `<line x1="${left}" x2="${W - gap}" y1="${gridH + bandGap / 2 - 0.5}" y2="${gridH + bandGap / 2 - 0.5}" stroke="var(--grid, var(--border))" stroke-width="1" shape-rendering="crispEdges"/>`;
+    for (const [mk, list] of [...byMonth].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const [yr, mo] = mk.split('-').map(Number);
+      const x0 = Math.max(left, xOf(new Date(yr, mo - 1, 1)));
+      const x1 = Math.min(W - gap, xOf(new Date(yr, mo, 1)) - gap);
+      const bw = x1 - x0;
+      if (bw <= 0) continue;
+      const total = list.reduce((a, d) => a + w8(d), 0);
+      const groups = cats.map((c) => c.key).concat([...new Set(list.map((d) => d.cat))].filter((k) => !catBy.has(k)))
+        .map((k) => ({ k, list: list.filter((d) => d.cat === k) })).filter((g) => g.list.length);
+      const month = `${MONTHS[mo - 1]} ${yr}`;
+      let acc = 0;
+      groups.forEach((g, gi) => {
+        const n = g.list.reduce((a, d) => a + w8(d), 0);
+        const sx = x0 + (acc / total) * bw + (gi ? 1 : 0);
+        const sw = (n / total) * bw - (gi ? 1 : 0) - (gi < groups.length - 1 ? 1 : 0); // 2px gap between segments
+        acc += n;
+        const tip = `<b>${esc(month)}</b><div class="muted">${t('nur Monat bekannt')}</div>${g.list.map((d) => `<div class="row"><i class="swatch" style="background:${color(d.cat)}"></i>${esc(d.location || d.acts.map(actLabel).join(' + '))} · ${esc(catLabel(d.cat))} · <b>${tn(w8(d), '{n} Tag', '{n} Tage')}</b></div>`).join('')}`;
+        segs.push(g.list);
+        s += `<path data-seg="${segs.length - 1}" style="cursor:pointer" d="${hRoundedRect(sx, by, Math.max(1, sw), bandH, gi === 0 ? 4 : 0, gi === groups.length - 1 ? 4 : 0)}" fill="${color(g.k)}" data-tip="${esc(tip)}"/>`;
+      });
+    }
+  }
   s += '</svg>';
-  const vague = days.filter((d) => d.date_precision !== 'day').reduce((a, d) => a + (d.day_count || 1), 0);
+  // legend from every entry of the period, drawn in the grid or not
+  const used = new Set(days.flatMap((d) => d.cats || [d.cat]));
+  const monthOnly = [...byMonth.values()].flat().reduce((a, d) => a + w8(d), 0);
+  const undatedGroups = cats.map((c) => c.key).concat([...new Set(undated.map((d) => d.cat))].filter((k) => !catBy.has(k)))
+    .map((k) => ({ k, list: undated.filter((d) => d.cat === k) })).filter((g) => g.list.length);
+  const chip = (g, i) => {
+    const n = g.list.reduce((a, d) => a + w8(d), 0);
+    const tip = `<b>${esc(catLabel(g.k))}</b><div class="muted">${t('ohne Datum')}</div>${g.list.map((d) => `<div class="row">${esc(d.location || d.acts.map(actLabel).join(' + '))} · <b>${tn(w8(d), '{n} Tag', '{n} Tage')}</b></div>`).join('')}`;
+    return `<button type="button" class="chip" data-undated="${i}" style="display:inline-flex;align-items:center;gap:6px" data-tip="${esc(tip)}"><i class="swatch" style="background:${color(g.k)}"></i>${n}× ${esc(catLabel(g.k))}</button>`;
+  };
   container.innerHTML = `<div class="cal">${s}</div>
-    <div class="legend" style="margin-top:8px">${cats.filter((c) => used.has(c.key)).map((c) => `<span><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</span>`).join('')}<span><i class="swatch" style="background:var(--surface-2)"></i>${t('kein Eintrag')}</span>${vague ? `<span class="muted">${tn(vague, '{n} Tag ohne genaues Datum nicht im Kalender', '{n} Tage ohne genaues Datum nicht im Kalender')}</span>` : ''}</div>`;
+    <div class="legend" style="margin-top:8px">${cats.filter((c) => used.has(c.key)).map((c) => `<span><i class="swatch" style="background:${c.color}"></i>${esc(c.label)}</span>`).join('')}<span><i class="swatch" style="background:var(--surface-2)"></i>${t('kein Eintrag')}</span>${monthOnly ? `<span class="muted">${tn(monthOnly, '{n} Tag nur mit Monat – im Monatsstreifen', '{n} Tage nur mit Monat – im Monatsstreifen')}</span>` : ''}</div>
+    ${undatedGroups.length ? `<div class="cal-undated" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:var(--text-2)"><span>${t('Ohne Datum:')}</span>${undatedGroups.map(chip).join('')}</div>` : ''}`;
   container.querySelectorAll('[data-date]').forEach((el) => el.addEventListener('click', () => onDay(byDate.get(el.dataset.date))));
+  container.querySelectorAll('[data-seg]').forEach((el) => el.addEventListener('click', () => open(segs[Number(el.dataset.seg)])));
+  container.querySelectorAll('[data-undated]').forEach((el) => el.addEventListener('click', () => open(undatedGroups[Number(el.dataset.undated)].list)));
   // start scrolled to today in a running period
   const cal = container.querySelector('.cal');
   if (period === currentPeriod(kind)) {
