@@ -1034,6 +1034,11 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .fam-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .fam-form { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .fam-form input { flex: 1 1 180px; min-width: 0; }
+/* the family page's setup (1.2.10): add a person, optionally with an account */
+.fam-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 10px; align-items: end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fam-add:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.fam-add .field { margin: 0; }
+@media (max-width: 600px) { .fam-add { grid-template-columns: minmax(0, 1fr); } .fam-add .btn { justify-self: start; } }
 .fam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
 .fam-card.me { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .fam-card .card-sub svg { width: 13px; height: 13px; vertical-align: -2px; color: var(--good); }
@@ -1131,7 +1136,7 @@ body.readonly [data-rmtrack], body.readonly .act-tracks label.btn, body.readonly
 body.readonly #ds-select, body.readonly #ds-bulk, body.readonly #tb-select, body.readonly #tb-bulk,
 body.readonly #garmin-card, body.readonly section.card:has(a[href="#/import"]), body.readonly section.card:has(a[href="#/duplicates"]),
 body.readonly #crew-form, body.readonly #crew-from-days, body.readonly [data-crew-del],
-body.readonly [data-fam-link], body.readonly [data-fam-form], body.readonly [data-fam-unlink], body.readonly .fam-row:not(.ask) [data-fam-answer],
+body.readonly [data-fam-link], body.readonly [data-fam-form], body.readonly [data-fam-add], body.readonly [data-fam-unlink], body.readonly .fam-row:not(.ask) [data-fam-answer],
 body.readonly #gear-add, body.readonly #gear-add-empty, body.readonly #gear-edit, body.readonly #gear-serviced,
 body.readonly [data-pass-add], body.readonly button[data-pass-edit],
 body.readonly #tr-profile, body.readonly #tr-add-goal, body.readonly #tr-add-goal2, body.readonly .goal-preset,

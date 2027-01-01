@@ -133,7 +133,9 @@
   their own, pair it and their log starts with every day you had them along –
   the early ones too, kept in step when you edit. Days you both logged link
   to each other ("Also there"). A family dashboard (ski days, vertical, days
-  together) under More, and a small family card on the Ski season tab.
+  together) under More – set up right there: add a person, with their user
+  name if they have an account, and answer requests – and a small family
+  card on the Ski season tab.
   Shared activities are permanent – unpairing or removing them needs a
   family permission an admin grants per account. **Milestones** for the kids'
   skiing and snowboarding (first chairlift, first black run, first turns …,

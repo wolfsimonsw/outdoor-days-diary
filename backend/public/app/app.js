@@ -3959,76 +3959,14 @@ function viewSettings(main) {
     try { App.crew = await Api.del(`/api/crew/${b.dataset.crewDel}`); drawCrew(); } catch (ex) { toast(ex.message, true); }
   });
   drawCrew();
-  // family: pair crew members with accounts, answer pairings others asked for
+  // family: pair crew members with accounts, answer pairings others asked for (family.js)
   const famEl = main.querySelector('#family');
   if (!App.user.family) main.querySelector('#family-card').remove();
-  let linking = null; // crew id whose user-name field is open
-  const drawFamily = () => {
-    const f = App.family || { crew: [], incoming: [] };
-    const inc = f.incoming.map((l) => `<div class="fam-row${l.status === 'pending' ? ' ask' : ''}">
-      <div class="fam-text">${l.status === 'pending'
-        ? t('<b>{owner}</b> möchte dich als „{name}“ verknüpfen – du siehst dann die Aktivitäten, bei denen {owner} dich eingetragen hat.', { owner: esc(l.owner), name: esc(l.name) })
-        : t('Verknüpft mit <b>{owner}</b> (dort als „{name}“)', { owner: esc(l.owner), name: esc(l.name) })}</div>
-      <div class="fam-btns">${l.status === 'pending'
-        ? `<button class="btn sm" data-fam-answer="${l.id}" data-accept="0">${t('Ablehnen')}</button><button class="btn sm primary" data-fam-answer="${l.id}" data-accept="1">${t('Annehmen')}</button>`
-        : App.user.familyManage ? `<button class="btn sm" data-fam-answer="${l.id}" data-accept="0">${t('Verknüpfung lösen')}</button>` : ''}</div></div>`).join('');
-    const crew = f.crew.map((c) => {
-      const l = c.link;
-      const state = !l ? `<span class="muted">${t('kein Konto verknüpft')}</span>`
-        : l.status === 'pending' ? `${t('wartet auf <b>{user}</b>', { user: esc(l.username) })}` : `${icon('check')} ${t('verknüpft mit <b>{user}</b>', { user: esc(l.username) })}`;
-      const btns = !l ? `<button class="btn sm" data-fam-link="${c.id}">${icon('users')}${t('Mit Konto verknüpfen')}</button>`
-        : l.status === 'pending' ? `<button class="btn sm" data-fam-unlink="${c.id}" data-pending>${t('Zurückziehen')}</button>`
-        : App.user.familyManage ? `<button class="btn sm" data-fam-unlink="${c.id}">${t('Verknüpfung lösen')}</button>` : '';
-      const form = linking === c.id ? `<form class="fam-form" data-fam-form="${c.id}"><input name="username" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="${t('Benutzername des Kontos')}" required>
-        <button class="btn sm primary" type="submit">${t('Anfragen')}</button><button class="btn sm ghost" type="button" data-fam-cancel>${t('Abbrechen')}</button></form>` : '';
-      return `<div class="fam-row"><div class="fam-text"><b>${esc(c.name)}</b> · ${state}</div><div class="fam-btns">${btns}</div>${form}</div>`;
-    }).join('');
-    famEl.innerHTML = `${inc}${crew || (inc ? '' : `<p class="muted small" style="margin:0">${t('Trag zuerst jemanden in deine Crew ein.')}</p>`)}
-      <p class="muted small" style="margin:10px 0 0">${t('Das andere Konto muss die Verknüpfung einmal annehmen (für ein Kind: einmal mit dessen Konto anmelden). Geteilte Aktivitäten kann nur ändern, wer sie eingetragen hat.')}
-      ${t('Geteilte Aktivitäten bleiben für immer – auch wenn das Original gelöscht wird.')} ${App.user.familyManage ? t('Du darfst Verknüpfungen lösen und geteilte Aktivitäten entfernen.') : t('Verknüpfungen lösen und geteilte Aktivitäten entfernen darf nur ein Konto mit Familien-Berechtigung (vergibt ein Admin).')}</p>`;
-    famEl.querySelector('[data-fam-form] input')?.focus();
-  };
-  const famCall = async (p, after) => {
-    try { App.family = await p; if (after) await after(); drawFamily(); } catch (ex) { toast(ex.message, true); }
-  };
-  famEl.addEventListener('click', async (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.dataset.famLink) { linking = Number(b.dataset.famLink); drawFamily(); return; }
-    if (b.hasAttribute('data-fam-cancel')) { linking = null; drawFamily(); return; }
-    // ending an accepted pairing: the shared activities stay unless asked (escape = keep)
-    const askCopies = () => confirmDialog(t('Geteilte Aktivitäten auch entfernen?'), t('Sonst bleiben sie in beiden Logbüchern, wie sie sind.'), t('Aus beiden entfernen'), t('Behalten'));
-    if (b.dataset.famUnlink) {
-      if (b.hasAttribute('data-pending')) { famCall(Api.del(`/api/crew/${b.dataset.famUnlink}/link`)); return; }
-      if (!(await confirmDialog(t('Verknüpfung lösen?'), t('Neue Aktivitäten werden dann nicht mehr geteilt.'), t('Lösen')))) return;
-      const remove = await askCopies();
-      famCall(Api.del(`/api/crew/${b.dataset.famUnlink}/link${remove ? '?copies=remove' : ''}`), () => loadDays());
-      return;
-    }
-    if (b.dataset.famAnswer) {
-      const accept = b.dataset.accept === '1';
-      const leaving = !accept && App.family.incoming.find((l) => l.id === Number(b.dataset.famAnswer))?.status === 'accepted';
-      if (leaving && !(await confirmDialog(t('Verknüpfung beenden?'), t('Neue Aktivitäten werden dann nicht mehr geteilt.'), t('Beenden')))) return;
-      const removeCopies = leaving ? await askCopies() : false;
-      famCall(Api.post(`/api/crew/links/${b.dataset.famAnswer}`, { accept, removeCopies }), async () => {
-        await loadDays();
-        toast(accept ? t('Verknüpft – die geteilten Aktivitäten sind jetzt in deinem Logbuch') : t('Verknüpfung beendet'));
-      });
-    }
-  });
-  famEl.addEventListener('submit', (e) => {
-    const f = e.target.closest('[data-fam-form]');
-    if (!f) return;
-    e.preventDefault();
-    const id = Number(f.dataset.famForm);
-    famCall(Api.put(`/api/crew/${id}/link`, { username: f.username.value.trim() }), () => { linking = null; toast(t('Anfrage gestellt – das andere Konto muss sie annehmen')); });
-  });
+  const fam = mountFamilySetup(famEl, { onChange: () => { drawCrew(); if (App.user.family) loadMilestones(); } });
+  if (App.user.family) loadMilestones(); // a crew member's milestones are named before removing it
   // the crew list changes the family list too
-  const reloadFamily = () => Api.get('/api/crew/family').then((f) => { App.family = f; drawFamily(); }).catch(() => {}).then(() => (App.user.family ? loadMilestones() : null));
-  main.querySelector('#crew-list').addEventListener('click', () => setTimeout(reloadFamily, 400));
-  main.querySelector('#crew-form').addEventListener('submit', () => setTimeout(reloadFamily, 400));
-  reloadFamily();
-  drawFamily();
+  main.querySelector('#crew-list').addEventListener('click', () => setTimeout(fam.reload, 400));
+  main.querySelector('#crew-form').addEventListener('submit', () => setTimeout(fam.reload, 400));
   main.querySelector('#exp-json').addEventListener('click', async () => {
     try {
       const res = await Api.req('GET', '/api/import/export', undefined, { raw: true });

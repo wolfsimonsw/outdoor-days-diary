@@ -5,15 +5,23 @@ a log of their own – today or years later.
 
 ## How it works
 
-1. Put the person in your crew: **More → My crew** (*Meine Crew*), e.g. "Leo".
+Everything is set up on one page: **More → Family dashboard** → **Set up
+family** (*Familie einrichten*; later *Manage family*, *Familie verwalten*).
+
+1. Enter the person's name, e.g. "Leo". If they already have an account in
+   this app (an admin creates it under **More → Admin**), put its user name in
+   **Own account here? (optional)** – then **Add** (*Hinzufügen*) also asks
+   that account to pair. Without an account they are simply in your crew.
 2. Enter them as crew on your activities, as usual (the crew chips in the form,
    or *Edit several* → crew → add a person).
-3. When they get an account of their own (an admin creates it under
-   **More → Admin**), pair the two: **More → Family & own accounts**
-   (*Familie & eigene Konten*) → **Pair with account** (*Mit Konto verknüpfen*)
-   next to "Leo" → their user name → **Ask** (*Anfragen*).
-4. Log in with their account once and tap **Accept** (*Annehmen*) – for a small
+3. An account made later: **Pair with account** (*Mit Konto verknüpfen*) next
+   to "Leo" on the same card → their user name → **Ask** (*Anfragen*).
+4. Log in with their account once, open **More → Family dashboard** (the
+   request waits at the top) and tap **Accept** (*Annehmen*) – for a small
    child you do that yourself.
+
+The same list is also under **More → Family & own accounts** (*Familie &
+eigene Konten*), next to **My crew** (*Meine Crew*).
 
 ![Pairing a crew member with an account](images/phone-family-pairing.webp)
 

@@ -96,7 +96,12 @@ backend/public/app/gear.js    the #/gear page (list, item, add/edit), the form's
 backend/public/app/passes.js  season pass card of the ski view (passStats, passCardHtml,
                               passOneHtml) and its drawer (openPassForm); loaded before app.js
 backend/public/app/family.js  the family dashboard (#/family, a page of Mehr) and the Skisaison
-                              tab's family card; loaded before app.js
+                              tab's family card; `mountFamilySetup` (1.2.10): requests to answer,
+                              crew members with their pairing, optional add form (name + user
+                              name → POST /api/crew, then PUT /api/crew/:id/link) – on the
+                              dashboard ("Familie einrichten/verwalten", a fold card open while
+                              nobody is set up or a request waits) and in Mehr's family card;
+                              loaded before app.js
 backend/public/app/milestones-data.js  milestone catalogue (44, groups, sports, auto rules):
                               one list for the browser and the server's validation
 backend/public/app/milestones.js  the #/milestones page, auto-detection, day view lines,
