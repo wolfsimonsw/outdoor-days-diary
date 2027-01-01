@@ -14,6 +14,7 @@ const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
+const family = require('../family');
 const { processTrack } = require('../parsers/track');
 const { fillDay } = require('../place-guess');
 
@@ -23,6 +24,13 @@ router.use(requireAuth);
 function ownTrack(req, res) {
   const t = db.prepare('SELECT * FROM tracks WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!t) res.status(404).json({ error: 'Not found' });
+  return t;
+}
+
+/** A track the user may read: their own, or the original's of a family copy (family.js). */
+function readableTrack(req, res) {
+  const t = db.prepare('SELECT * FROM tracks WHERE id = ?').get(req.params.id);
+  if (!family.canReadTrack(req.user.id, t)) { res.status(404).json({ error: 'Not found' }); return null; }
   return t;
 }
 
@@ -95,6 +103,7 @@ router.post('/:id/attach', express.json(), (req, res) => {
   if (b.activityId) {
     const a = store.getActivity(req.user.id, b.activityId);
     if (!a) return res.status(404).json({ error: 'Activity not found' });
+    if (a.shared_from) return res.status(400).json({ error: 'Shared activities can only be changed by the person who logged them' });
     activityId = a.id;
     store.appendNote(a.id, note);
     // An undated or month-only day gets the track's exact date.
@@ -126,17 +135,22 @@ router.get('/previews', (req, res) => {
     `SELECT t.id, t.day_id, t.activity_id, t.preview, a.sport, a.type, d.season, d.year, d.date, d.location
      FROM tracks t JOIN activities a ON a.id = t.activity_id JOIN days d ON d.id = t.day_id WHERE t.user_id = ?`,
   ).all(req.user.id);
-  res.json(rows.map((r) => ({ ...r, preview: JSON.parse(r.preview) })));
+  // family copies show their original's track, under the copy's day and activity
+  const shared = db.prepare(
+    `SELECT t.id, c.day_id, c.id AS activity_id, t.preview, c.sport, c.type, d.season, d.year, d.date, d.location
+     FROM activities c JOIN tracks t ON t.activity_id = c.shared_from JOIN days d ON d.id = c.day_id WHERE c.user_id = ?`,
+  ).all(req.user.id);
+  res.json([...rows, ...shared].map((r) => ({ ...r, preview: JSON.parse(r.preview) })));
 });
 
 router.get('/:id', (req, res) => {
-  const t = ownTrack(req, res);
+  const t = readableTrack(req, res);
   if (!t) return;
   res.json({ ...store.trackSummaryRow(t), points: JSON.parse(t.points) });
 });
 
 router.get('/:id/file', (req, res) => {
-  const t = ownTrack(req, res);
+  const t = readableTrack(req, res);
   if (!t) return;
   const file = store.trackFile(t);
   if (!fs.existsSync(file)) return res.status(404).json({ error: 'File missing' });

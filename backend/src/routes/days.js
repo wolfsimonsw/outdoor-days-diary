@@ -33,12 +33,17 @@ const express = require('express');
 const { db } = require('../db');
 const { requireAuth } = require('../auth');
 const store = require('../days-store');
+const family = require('../family');
 const placeGuess = require('../place-guess');
 
 const router = express.Router();
 router.use(requireAuth);
 
-router.get('/', (req, res) => res.json(store.listDays(req.user.id)));
+// the family copies are brought up to date first; "also there" is added per activity
+router.get('/', (req, res) => {
+  family.syncShared(req.user.id);
+  res.json(family.attachCompanions(req.user.id, store.listDays(req.user.id)));
+});
 
 router.get('/place-proposals', (req, res) => res.json(placeGuess.proposals(req.user.id)));
 
@@ -99,8 +104,10 @@ router.put('/:id', (req, res) => {
       const old = a.id != null ? byId.get(Number(a.id)) : null;
       if (a.id != null && !old) throw new store.InputError('Activity does not belong to this day');
       const row = { ...store.normalizeActivity(a, old), position: i };
+      if (old?.shared_from) { keep.add(old.id); return; } // a family copy stays as it is
       if (old) { store.updateActivity(old.id, row); keep.add(old.id); } else store.insertActivity(req.user.id, existing.id, row);
     });
+    family.hide(req.user.id, current.filter((a) => !keep.has(a.id)).map((a) => a.id));
     for (const a of current) {
       if (keep.has(a.id)) continue;
       removedTracks.push(...db.prepare('SELECT id, format FROM tracks WHERE activity_id = ?').all(a.id));
@@ -149,6 +156,8 @@ router.post('/bulk-edit', (req, res) => {
 });
 router.post('/bulk-delete', (req, res) => {
   try {
+    // a deleted family copy is not copied again
+    if (Array.isArray(req.body?.activities)) family.hide(req.user.id, req.body.activities.map(Number));
     const { deleted, daysDeleted, tracks } = store.bulkDeleteActivities(req.user.id, req.body?.activities);
     store.deleteTrackFiles(tracks);
     res.json({ deleted, daysDeleted });
@@ -187,6 +196,7 @@ router.delete('/:id', (req, res) => {
   const day = store.getDay(req.user.id, req.params.id);
   if (!day) return res.status(404).json({ error: 'Not found' });
   const tracks = db.prepare('SELECT id, format FROM tracks WHERE day_id = ?').all(day.id);
+  family.hide(req.user.id, db.prepare('SELECT id FROM activities WHERE day_id = ?').all(day.id).map((a) => a.id));
   db.prepare('DELETE FROM days WHERE id = ?').run(day.id);
   store.deleteTrackFiles(tracks);
   res.json({ ok: true });

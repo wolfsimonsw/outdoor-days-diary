@@ -104,6 +104,11 @@
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
+- **Family.** Tag the kids as crew on your days; when one gets an account of
+  their own, pair it and their log starts with every day you had them along –
+  the early ones too, kept in step when you edit. Days you both logged link
+  to each other ("Also there"). A family dashboard (ski days, vertical, days
+  together) under More, and a small family card on the Ski season tab.
 - **Edit several activities at once** in the Days list: select activities
   (or all shown after a search or filter) and set place, weather, crew
   (replace, or add a person), rating, conditions, notes or the sport/type

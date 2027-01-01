@@ -15,6 +15,10 @@ const DAY_TEXT = { location: 200, squad: 300, weather: 200, notes: 5000 };
 // where, with whom, how it was: per activity (1.0.17); the day's columns of
 // the same names are only a summary (syncDay)
 const ACT_TEXT = DAY_TEXT;
+/** A family copy (activities.shared_from, family.js) changes only with its original. */
+const SHARED_MSG = 'Shared activities can only be changed by the person who logged them';
+const assertNotShared = (a) => { if (a && a.shared_from) throw new InputError(SHARED_MSG); };
+
 const CONTEXT = ['location', 'squad', 'weather', 'rating', 'notes', 'lat', 'lon', 'coord_source'];
 
 function text(v, max) {
@@ -330,17 +334,24 @@ function assemble(days, activities, tracks, gearBy = new Map()) {
 
 const TRACK_COLS = 'id, activity_id, day_id, filename, format, summary, bbox, start_time';
 
+/** Adds the tracks of the originals of family copies (family.js) to `tracks`, as the copies' own. */
+function withSharedTracks(acts, tracks) {
+  const q = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE activity_id = ? ORDER BY start_time`);
+  for (const c of acts) if (c.shared_from) for (const t of q.all(c.shared_from)) tracks.push({ ...t, activity_id: c.id, day_id: c.day_id });
+  return tracks;
+}
+
 function dayWithActivities(day) {
   const acts = db.prepare('SELECT * FROM activities WHERE day_id = ? ORDER BY position, id').all(day.id);
   const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE day_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(day.id);
-  return assemble([day], acts, tracks, new Map(acts.map((a) => [a.id, gearStore.gearOfActivity(a.id)])))[0];
+  return assemble([day], acts, withSharedTracks(acts, tracks), new Map(acts.map((a) => [a.id, gearStore.gearOfActivity(a.id)])))[0];
 }
 
 function listDays(userId) {
   const days = db.prepare('SELECT * FROM days WHERE user_id = ?').all(userId);
   const acts = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY day_id, position, id').all(userId);
   const tracks = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE user_id = ? AND activity_id IS NOT NULL ORDER BY start_time`).all(userId);
-  return assemble(days, acts, tracks, gearStore.gearByActivity(userId));
+  return assemble(days, acts, withSharedTracks(acts, tracks), gearStore.gearByActivity(userId));
 }
 
 function trackFile(track) {
@@ -448,6 +459,7 @@ const mergeActivities = db.transaction((userId, keepId, dropId) => {
   const keep = getActivity(userId, keepId);
   const drop = getActivity(userId, dropId);
   if (!keep || !drop || keep.id === drop.id || keep.day_id !== drop.day_id) throw new InputError('Two different activities of the same day are needed');
+  assertNotShared(keep); assertNotShared(drop);
   db.prepare('UPDATE tracks SET activity_id = ? WHERE activity_id = ?').run(keep.id, drop.id);
   const out = { ...keep, details: { ...JSON.parse(drop.details || '{}'), ...JSON.parse(keep.details || '{}') } };
   for (const c of ['conditions', 'vertical_m', 'distance_m', 'duration_s', 'time_from', 'time_to', 'location', 'squad', 'weather', 'rating']) if (empty(out[c]) && !empty(drop[c])) out[c] = drop[c];
@@ -478,6 +490,7 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
   for (const id of unique) {
     const a = getActivity(userId, id);
     if (!a) throw new InputError(`Activity ${id} not found`);
+    assertNotShared(a);
     const fields = sportOf(a.sport).fields.filter((f) => !f.types || f.types.includes(a.type)).map((f) => f.key);
     const bad = Object.keys(set).find((k) => !fields.includes(k));
     if (bad) throw new InputError(`${bad} is no field of ${a.sport}/${a.type}`);
@@ -513,6 +526,7 @@ const bulkSetDetails = db.transaction((userId, ids, set) => {
 const saveActivity = db.transaction((userId, body, actId = null) => {
   const b = body || {};
   const existing = actId != null ? getActivity(userId, actId) : null;
+  assertNotShared(existing);
   if (actId != null && !existing) throw new InputError(`Activity ${actId} not found`);
   const when = normalizeDay({ date: b.date ?? null, ...(has(b, 'year') ? { year: b.year } : {}), ...(has(b, 'season') ? { season: b.season } : {}) });
   let target = null;
@@ -604,6 +618,7 @@ const bulkEditActivities = db.transaction((userId, body) => {
   for (const id of ids) {
     const a = getActivity(userId, id);
     if (!a) throw new InputError(`Activity ${id} not found`);
+    assertNotShared(a);
     const patch = { ...set };
     if (add) {
       const names = (a.squad || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -672,7 +687,7 @@ const bulkDeleteActivities = db.transaction((userId, activities) => {
 
 module.exports = {
   mergeDays, mergeActivities, bulkSetDetails, saveActivity, bulkEditActivities, bulkDeleteActivities, syncDay, inheritDayFields, CONTEXT,
-  InputError, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
+  InputError, assertNotShared, SPORTS, sportOf, isAssisted, normalizeDay, normalizeActivity, insertDay, updateDay, insertActivity, updateActivity, touchDay,
   createDay, getDay, getActivity, listDays, dayWithActivities, trackSummaryRow, trackFile, deleteTrackFiles, pinDayToTrack,
   fillActivityFromTracks, trackNote, appendNote,
 };

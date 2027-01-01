@@ -330,6 +330,7 @@ const ICON_PATHS = {
   lift: '<path d="M2 5l20-3"/><path d="M12 3.5V9"/><rect x="7" y="9" width="10" height="9" rx="2"/><path d="M7 13h10"/>',
   skier: '<circle cx="15" cy="4" r="2"/><path d="m4 20 16-4"/><path d="m8 18 2-5 3 1 2-4-4-2-3 2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
   crosshair: '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
   glider: '<path d="M2 9c3-4 7-6 10-6s7 2 10 6"/><path d="M2 9l9 9M22 9l-9 9M12 3v15"/><circle cx="12" cy="20" r="1.6"/>',
   boot: '<path d="M7 3h5l1 6 6 3a2 2 0 0 1 1 1.7V18H4V6a3 3 0 0 1 3-3z"/><path d="M4 18v2h16v-2M9 9h4M9 12h5"/>',

@@ -129,6 +129,27 @@ const SCHEMA = `
     UNIQUE (user_id, name)
   );
 
+  -- Family (1.1.18, family.js): a crew member paired with another account.
+  -- The owner asks (pending), that account accepts; then it gets a read-only
+  -- copy of every activity the owner tagged the crew member in (activities.
+  -- shared_from = the original's id), and both see each other's activities
+  -- of the same date and sport ("also there").
+  CREATE TABLE IF NOT EXISTS crew_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    crew_id INTEGER NOT NULL UNIQUE REFERENCES crew_members(id) ON DELETE CASCADE,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'accepted'
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (owner_id, user_id)
+  );
+  -- shared activities an account removed from its log: never copied again
+  CREATE TABLE IF NOT EXISTS shared_hidden (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    activity_id INTEGER NOT NULL,
+    PRIMARY KEY (user_id, activity_id)
+  );
+
   -- Training (see training.js): the user's heart-rate profile, all
   -- optional (missing values come from the tracks or the age) ...
   CREATE TABLE IF NOT EXISTS training_profile (
@@ -313,6 +334,9 @@ function migrate() {
   const passCols = db.prepare('PRAGMA table_info(season_passes)').all().map((c) => c.name);
   if (!passCols.includes('valid_from')) db.exec('ALTER TABLE season_passes ADD COLUMN valid_from TEXT; ALTER TABLE season_passes ADD COLUMN valid_to TEXT;');
   const actCols = db.prepare('PRAGMA table_info(activities)').all().map((c) => c.name);
+  // family sharing (1.1.18): a copy of another account's activity
+  if (!actCols.includes('shared_from')) db.exec('ALTER TABLE activities ADD COLUMN shared_from INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS activities_shared_from ON activities(shared_from)');
   // hand-entered start and end time of an activity (1.0.14)
   if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');
   // place, crew, weather, rating, notes and pin per activity (1.0.17): each

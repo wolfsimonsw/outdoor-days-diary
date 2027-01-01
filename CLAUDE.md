@@ -27,7 +27,9 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
                               routes/backups.js (admin, download tickets); "Backup
                               herunterladen" = streamArchive(), POST /api/backups/now/
                               download-ticket → GET /now/download, works without BACKUP_DIR
-backend/src/routes/crew.js    the user's saved crew (family/friends)
+backend/src/routes/crew.js    the user's saved crew (family/friends); pairing endpoints (family.js)
+backend/src/family.js         family (1.1.18): crew member ↔ account pairing, read-only copies of
+                              tagged activities, "also there" links, family dashboard data
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
                               default gear; routes/gear.js (GET/POST/PUT/DELETE /api/gear)
 backend/src/routes/passes.js  season passes (FTT …): price per season, family pass/members
@@ -78,6 +80,8 @@ backend/public/app/gear.js    the #/gear page (list, item, add/edit), the form's
                               helpers for day view, bulk edit and CSV; loaded before app.js
 backend/public/app/passes.js  season pass card of the ski view (passStats, passCardHtml,
                               passOneHtml) and its drawer (openPassForm); loaded before app.js
+backend/public/app/family.js  the family dashboard (#/family, a page of Mehr) and the Skisaison
+                              tab's family card; loaded before app.js
 backend/public/app/costs.js   the Kosten page (#/costs, a page of Mehr): passes, day tickets,
                               gear prices per year/season; loaded before app.js
 backend/public/app/ftt-resorts.js  FTT winter resorts: one list for the form (browser)
@@ -223,6 +227,31 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   text, a bare number too) on the activity's day; gear at `price` in the
   period of `bought` (none: only "Alle"), € per day = price ÷ usage days.
   Total ÷ days outdoors (all sports, day_count-weighted).
+- Family (1.1.18, `family.js`): `crew_links` pairs one of the owner's
+  `crew_members` with another account (`status` pending → accepted when that
+  account answers `POST /api/crew/links/:id { accept }`; unique per crew
+  member and per owner + account; `PUT/DELETE /api/crew/:id/link`, `GET
+  /api/crew/family`). The paired account gets **copies**: rows in its own
+  `activities` with `shared_from` = the original's id, for every owner
+  activity whose squad holds the crew name (any case) – old ones too.
+  `syncShared(userId)` reconciles them on every GET /api/days (no hooks in
+  the write or import paths): inserts missing ones (joining the user's day of
+  that date, else a new day with source 'shared'), updates changed ones,
+  drops stale ones (and a day left empty). No copy when the user has an own
+  activity of that date and sport (it is linked instead); a copy the user
+  deletes lands in `shared_hidden` and never comes back. The copy's squad is
+  the owner's name + the others, minus the user. Copies are read-only
+  (`assertNotShared` in saveActivity, bulk edits, merges; the PUT of a day
+  keeps them as they are) and show the original's tracks (`withSharedTracks`,
+  `canReadTrack`, /api/tracks/previews). `attachCompanions` adds
+  `companions` (paired accounts' own activities of the same date and sport)
+  and `shared: { from }` to each activity of the day answer. Stats count
+  copies like own activities (they are the user's days). Dashboard: `GET
+  /api/crew/family/stats` (paired accounts' activities in short); the
+  browser counts (family.js: per season/year `localStorage.odd_fam_kind` /
+  `odd_fam_period_<kind>`; crew without an account from the user's own
+  squads). Unpairing (either side) or deleting the crew member drops the
+  copies.
 - Downhill biking: `bike_ticket` ("Lift- / Bike-Ticket", always shown: a
   lift ticket at a bike park or the FTT resorts' bike ticket); the form's
   "FTT-Skigebiet …" picker and the FTT pre-fill of `pass` work for
@@ -519,7 +548,7 @@ once a season.
   dialog: "Ausrüstung" add/remove; CSV: column "Ausrüstung".
   Mehr (`viewSettings`) is grouped under small headings: Daten holen
   (Import, Garmin Connect, Duplikate), Logbuch (Ausrüstung, Kosten, Tourenbuch,
-  Crew), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
+  Crew, Familie & eigene Konten → Familien-Dashboard), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
   Info (Export, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
   the head is the summary) that always starts folded – the user's rule, never
   remember it open; its head shows the state via `mountGarmin(box,
