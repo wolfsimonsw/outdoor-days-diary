@@ -877,3 +877,7 @@ once a season.
   main (bottom), body/nav/drawer (left/right: landscape notch); `html` carries the
   page background so no white or black strip shows. Chromium can't emulate
   Safari here – the user checks on an iPhone.
+- **Long words (1.2.17):** browsers don't hyphenate capitalised words (all type
+  names), so `hyphens: auto` can't save a narrow card – `overflow-wrap:
+  break-word` then cut "Snowboardi|ng". Size the box so the longest word fits
+  (the form's `.typepick`: one card per row under ~470px, `minmax(180px, 1fr)`).

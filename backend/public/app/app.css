@@ -419,7 +419,7 @@ a.badge { text-decoration: none; }
   display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--border);
   background: var(--surface); cursor: pointer; text-align: left; font-weight: 650;
 }
-.typepick button > span { min-width: 0; overflow-wrap: break-word; hyphens: auto; } /* long type names wrap inside the card */
+.typepick button > span { min-width: 0; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; } /* long names wrap at word gaps/hyphens; break-word only as a last resort */
 .typepick button small { display: block; font-weight: 500; color: var(--text-2); font-size: 12px; }
 .typepick button svg { width: 26px; height: 26px; flex: none; }
 .typepick button.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -586,6 +586,7 @@ footer.app-foot { text-align: center; color: var(--text-3); font-size: 12px; pad
 @media (max-width: 520px) {
   .card-head { flex-wrap: wrap; } /* a control drops below a long title instead of squeezing it */
   .typepick button { padding: 10px; gap: 8px; }
+  .typepick { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } /* two columns only where a long name fits on one line ("Snowboarding", "Rückschlagsport"); narrower phones get one card per row – browsers don't hyphenate capitalised words (1.2.17) */
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dayrow { grid-template-columns: 48px minmax(0, 1fr); }
   .dayrow .right { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; }
