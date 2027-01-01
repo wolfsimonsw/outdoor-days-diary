@@ -104,6 +104,11 @@
   Filters (reached / turned back, danger level, aspect, incomplete), sort
   by date or vertical, tours by aspect and by danger level, CSV export, and
   **bulk edit**: select tours and set any tour field on all of them at once.
+- **Photos from Immich.** Connect your own Immich (per account, http is fine
+  on a LAN or tailnet): the day view shows the pictures and videos taken
+  during each activity and near it – by time and place, or for days without
+  times by place over the whole day – with a full-screen viewer. Keeps
+  working when Immich is offline.
 - **Family.** Tag the kids as crew on your days; when one gets an account of
   their own, pair it and their log starts with every day you had them along –
   the early ones too, kept in step when you edit. Days you both logged link

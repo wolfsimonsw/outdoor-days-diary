@@ -165,6 +165,17 @@ const SCHEMA = `
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS milestones_user ON milestones(user_id, crew_id);
+  -- Immich (1.2.0, immich.js): per user, the photo server whose pictures and
+  -- videos show on the activities they were taken at. The key is never sent
+  -- back to the browser (only its last 4 characters).
+  CREATE TABLE IF NOT EXISTS immich_settings (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    api_key TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    radius_km REAL NOT NULL DEFAULT 5,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 
   -- Training (see training.js): the user's heart-rate profile, all
   -- optional (missing values come from the tracks or the age) ...

@@ -30,6 +30,10 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends); pairing endpoints (family.js)
 backend/src/family.js         family (1.1.18): crew member ↔ account pairing, read-only copies of
                               tagged activities, "also there" links, family dashboard data
+backend/src/immich.js         Immich (1.2.0, per user: immich_settings url/key/enabled/radius_km; key
+                              never sent back, only its last 4): matching photos/videos to activities
+                              (pure functions); routes/immich.js (settings, /day/:id matches, media
+                              proxy with tickets); public/app/immich.js (Mehr card, strips, lightbox)
 backend/src/milestones.js     milestones (1.1.21): records per person, paired accounts' records
                               read-only; routes/milestones.js (GET/POST/PUT/DELETE /api/milestones)
 backend/src/gear.js           gear tracker: items, activity links, usage (counted, never stored),
@@ -285,7 +289,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
 - Roles (1.1.20): `users.role` admin | user | kid. A **kid** account only
   looks: `requireAuth` (auth.js, `kidMayWrite`) refuses every non-GET with 403
   `code: 'read_only'` except logout, password, prefs, accepting a pairing
-  (`accept: true` only) – one place, so new routes are
+  (`accept: true` only) and Immich media tickets – one place, so new routes are
   covered. The app sets `body.readonly` (`readOnly()` in app.js): write dialogs
   return early (openForm, bulkDialog, dayBulkDialog, openGearForm,
   openPassForm, openGoalForm, openTrainingProfile, mountGarmin; milestones open
@@ -293,6 +297,25 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   write controls are hidden by the `body.readonly` block in app.css – add a new
   write control's selector there. Admin → Benutzer: role per account (`PUT
   /api/users/:id/role`; the last admin stays one) and on creation.
+- Immich (1.2.0, per user, `immich_settings`; Mehr → Immich fold-out card,
+  day-view strips + lightbox in public/app/immich.js). Matching (pure functions
+  in immich.js): span = time_from/time_to (local), else the tracks (UTC); open
+  end = start + duration, else end of day; ±15 min. Pictures with a known zone
+  are compared by UTC instant, others by localDateTime (hand ↔ track via the
+  FIT utc_offset_min, else the browser's `tz`). Place: within radius_km of
+  the pin or the tracks' bbox grown by it; a closed span also takes pictures
+  without GPS; no span → the whole local day, GPS needed; month-only → none.
+  One metadata search per day. Plain http is fine (LAN / tailnet; no scheme →
+  http://). **Offline tolerant:** 4 s timeout per call (`IMMICH_TIMEOUT_MS`,
+  media 8 s), a per-user breaker (60 s, `IMMICH_BREAKER_MS`) after a network
+  error / timeout / 5xx, results fresh 5 min and served `stale: true` for up
+  to 14 days while Immich is down (LRU, bounded); nothing cached → 200 `{
+  unavailable: true }`, never 401 (Api.req would log out). Saving a URL/key
+  checks it first (ping, search = asset.read, thumbnail = asset.view);
+  unreachable → 502 `immich_unreachable`, then `test: false` saves it
+  unverified; a refused key is always refused. Media go through the server
+  with short-lived tickets (`POST /api/immich/ticket`). Tests: a stand-in
+  Immich on port 0 with made-up assets (test/immich.test.js).
 - Milestones (1.1.21, only with `users.family` on): `milestones` rows (user,
   crew_id – NULL = the user –, key from milestones-data.js or 'custom' + title,
   date, activity_id, note); one row per user + person + key (POST upserts),
@@ -605,7 +628,7 @@ once a season.
   type and date until a chip is tapped. Day view: links to the gear; bulk
   dialog: "Ausrüstung" add/remove; CSV: column "Ausrüstung".
   Mehr (`viewSettings`) is grouped under small headings: Daten holen
-  (Import, Garmin Connect, Duplikate), Logbuch (Ausrüstung, Kosten, Tourenbuch,
+  (Import, Garmin Connect, Immich, Duplikate), Logbuch (Ausrüstung, Kosten, Tourenbuch,
   Crew, Familie & eigene Konten → Familien-Dashboard), Einstellungen (Ansicht, Sprache, Konto, App installieren), Daten &
   Info (Export, Über). "Garmin Connect" is a fold-out card (`details.card.fold`,
   the head is the summary) that always starts folded – the user's rule, never

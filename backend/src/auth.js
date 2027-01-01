@@ -23,6 +23,7 @@ const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTa
 const KID_ALLOWED = [
   ['POST', /^\/api\/auth\/logout$/], ['PUT', /^\/api\/auth\/(password|prefs)$/],
   ['POST', /^\/api\/crew\/links\/\d+$/, (req) => req.body?.accept === true],
+  ['POST', /^\/api\/immich\/ticket$/],
 ];
 function kidMayWrite(req) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;

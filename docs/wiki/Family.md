@@ -89,7 +89,7 @@ you recorded about him, and you see what he records himself.
 
 An admin can give an account the role **Kid (view only)** (*Kind (nur
 ansehen)*) under **More → Admin** – when creating it or later. A kid account
-sees its log, statistics, map and milestones, but can't add, change or
+sees its log, statistics, map, milestones and photos, but can't add, change or
 delete anything: the buttons aren't there, and the server refuses it too. It can
 still change its own password, language and view settings, and accept a family
 pairing (the one thing it has to do once).

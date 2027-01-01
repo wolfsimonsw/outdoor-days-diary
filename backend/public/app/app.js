@@ -24,7 +24,7 @@ const root = document.getElementById('root');
 const APP_NAME = 'Outdoor Days Diary';
 
 /* ---------------- boot & auth ---------------- */
-window.addEventListener('odd:logout', () => { App.user = null; showLogin(); });
+window.addEventListener('odd:logout', () => { App.user = null; App.immich = null; showLogin(); });
 
 /* Installable web app: the service worker needs HTTPS (or localhost). */
 const Install = { prompt: null };
@@ -67,6 +67,7 @@ async function boot() {
       const { user } = await Api.get('/api/auth/me');
       App.user = user;
       await loadDays();
+      loadImmichSettings();
       startApp();
       return;
     } catch (e) {
@@ -108,6 +109,7 @@ async function showLogin() {
       Api.setToken(r.token);
       App.user = r.user;
       await loadDays();
+      loadImmichSettings();
       startApp();
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   });
@@ -1073,6 +1075,7 @@ async function openDay(id) {
       ${App.user.family && (a.companions || []).length ? `<div class="act-companions">${icon('users')}<span>${t('Auch dabei:')} ${a.companions.map((c) => `<b>${esc(c.name)}</b> <span class="muted">${esc([actLabel(c), c.location, c.vertical_m ? `${fmtInt(c.vertical_m)}\u00a0${t('hm')}` : '', c.distance_m ? `${fmtKm(c.distance_m)}\u00a0km` : ''].filter(Boolean).join(' · '))}</span>`).join('; ')}</span></div>` : ''}
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
+      <div class="act-photos" data-photos="${a.id}"></div>
       <div class="act-tracks">
         ${a.tracks.map((tr) => `<div class="trackitem">${icon('route')}<span class="grow" title="${esc(tr.filename)}">${esc(tr.filename)} <span class="muted">· ${tr.format.toUpperCase()}${tr.sport ? ` · ${esc(tr.sport)}` : ''}</span></span>
           <button class="btn sm ghost" data-dl="${tr.id}" title="${t('Original herunterladen')}">${icon('download')}</button>
@@ -1110,6 +1113,8 @@ async function openDay(id) {
   el.querySelector('[data-edit]')?.addEventListener('click', () => openForm(day, { act: day.activities[0] }));
   el.querySelectorAll('[data-edit-act]').forEach((b) => b.addEventListener('click', () => openForm(day, { act: day.activities.find((a) => a.id === Number(b.dataset.editAct)) })));
   el.querySelector('[data-add-act]').addEventListener('click', () => openForm(day));
+  // photos and videos from the user's Immich (immich.js), when set up
+  if (typeof mountDayPhotos === 'function' && App.immich?.configured !== false) mountDayPhotos(el, day).catch(() => {});
   // a shared activity leaves this log (and is not shared again); the original stays
   el.querySelectorAll('[data-unshare]').forEach((b) => b.addEventListener('click', async () => {
     const a = day.activities.find((x) => x.id === Number(b.dataset.unshare));
@@ -3700,6 +3705,7 @@ function viewSettings(main) {
         <summary class="card-head"><div><h2>Garmin Connect</h2><div class="card-sub" id="garmin-sub">${t('Neue Aktivitäten automatisch aus Garmin Connect holen')}</div></div><div class="spacer"></div><span class="fold-chev" aria-hidden="true"></span></summary>
         <div id="garmin"><p class="muted small" style="margin:0">${t('Lädt …')}</p></div>
       </details>
+      ${readOnly() ? '' : immichSettingsCardHtml()}
       <section class="card">
         <div class="card-head"><div><h2>${t('Duplikate')}</h2><div class="card-sub">${t('Doppelt Eingetragenes finden und zusammenführen – z. B. selbst eingetragen und von Strava importiert')}</div></div><div class="spacer"></div><a class="btn" href="#/duplicates">${icon('list')}${t('Duplikate suchen')}</a></div>
       </section>
@@ -3929,6 +3935,7 @@ function viewSettings(main) {
     } catch (e) { toast(e.message, true); }
   });
   mountGarmin(main.querySelector('#garmin'), (html) => { const el = main.querySelector('#garmin-sub'); if (el) el.innerHTML = html; });
+  if (!readOnly()) wireImmichCard(main);
 }
 
 /* ---------------- admin (a tab of Mehr, admins only) ---------------- */

@@ -55,6 +55,7 @@ app.use('/api/garmin', require('./routes/garmin'));
 app.use('/api/import', require('./routes/import'));
 app.use('/api/crew', require('./routes/crew').router);
 app.use('/api/milestones', require('./routes/milestones').router);
+app.use('/api/immich', require('./routes/immich'));
 app.use('/api/gear', require('./routes/gear'));
 app.use('/api/passes', require('./routes/passes'));
 app.use('/api/backups', require('./routes/backups'));

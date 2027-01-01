@@ -82,6 +82,11 @@ function apiMessage(path, status, data) {
   if (code === 'too_large') return t('Die Datei ist zu groß.');
   if (code === 'empty') return t('Die Datei ist leer.');
   if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');
+  if (code === 'immich_unreachable') return t('Immich ist nicht erreichbar – stimmt die Adresse, läuft der Server?');
+  if (code === 'immich_unauthorized') return t('Immich hat den API-Schlüssel nicht angenommen.');
+  if (code === 'immich_forbidden') return t('Dem API-Schlüssel fehlen Berechtigungen (asset.read und asset.view).');
+  if (code === 'immich_not_immich') return t('Unter dieser Adresse antwortet kein Immich-Server.');
+  if (code === 'immich_http') return t('Immich hat mit einem Fehler geantwortet – versuch es später nochmal.');
   if (code === 'read_only') return t('Dieses Konto kann nur ansehen.');
   if (code === 'last_admin') return t('Das letzte Admin-Konto muss Admin bleiben.');
   if (code === 'family_permission') return t('Das darf nur ein Konto mit Familien-Berechtigung (vergibt ein Admin unter Mehr → Admin).');
