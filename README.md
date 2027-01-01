@@ -59,9 +59,10 @@
   - **Climbing:** sport, alpine, trad, boulder, ice, gym
   - **Water sports:** open-water and pool swimming, SUP, kayak, canoe,
     whitewater, packrafting, rowing, sailing, windsurf, kitesurf, wing foil,
-    wakeboard & water ski – river trips with flow
-    (m³/s) or gauge (cm) and put-in / take-out on the map; packrafting also
-    whitewater class, approach (on foot / by bike, km) and boat
+    wakeboard & water ski – river trips (kayak, canoe, whitewater,
+    packrafting) with whitewater class (I–VI), flow (m³/s) or gauge (cm)
+    and put-in / take-out on the map; packrafting also approach (on foot /
+    by bike, km) and boat
   - **Surfing:** waves, bodyboard & bodysurf, foiling, river waves, surf
     parks – break, wave height, swell period, wind, tide, waves ridden,
     board, water temperature, wetsuit (river waves: flow and gauge)

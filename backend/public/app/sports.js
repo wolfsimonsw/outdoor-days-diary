@@ -217,8 +217,8 @@
       { key: 'gauge_cm', kind: 'int', min: -1000, max: 5000, types: RIVER, label: { de: 'Pegel (cm)', en: 'Gauge (cm)' } },
       { key: 'put_in', kind: 'point', types: RIVER, label: { de: 'Einstieg', en: 'Put-in' } },
       { key: 'take_out', kind: 'point', types: RIVER, label: { de: 'Ausstieg', en: 'Take-out' } },
-      // packrafting (1.2.7): the river's difficulty and the way in
-      { key: 'ww_grade', kind: 'select', options: ['I', 'II', 'III', 'IV', 'V', 'VI'], types: ['packraft'], label: { de: 'Wildwasser (WW)', en: 'Whitewater class' } },
+      // the river's difficulty (all river types since 1.2.8); packrafting (1.2.7) also the way in
+      { key: 'ww_grade', kind: 'select', options: ['I', 'II', 'III', 'IV', 'V', 'VI'], types: RIVER, label: { de: 'Wildwasser (WW)', en: 'Whitewater class' } },
       { key: 'approach', kind: 'select', options: ['foot', 'bike', 'car', 'none'], types: ['packraft'], label: { de: 'Zustieg', en: 'Approach' },
         optionLabels: { foot: { de: 'Zu Fuß', en: 'On foot' }, bike: { de: 'Mit dem Rad', en: 'By bike' }, car: { de: 'Mit dem Auto', en: 'By car' }, none: { de: 'Keiner', en: 'None' } } },
       { key: 'approach_km', kind: 'num', min: 0, max: 500, types: ['packraft'], label: { de: 'Zustieg (km)', en: 'Approach (km)' } },
