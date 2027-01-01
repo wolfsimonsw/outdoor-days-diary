@@ -402,6 +402,13 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   bike:downhill – "Trails") via `pisteOf(a)` (null unless every track has
   the split): day view stats, list rows (`rowNumbers({ piste })`), and a
   line under the hero bar of the ski view (the ski tiles stay six).
+- Map points (1.1.17): field kind `point` in sports.js (river types kayak/canoe/
+  whitewater: `put_in`, `take_out`, plus `flow_m3s` / `gauge_cm`), stored in
+  details as "lat,lon" (6 decimals, `pointOrNull` in days-store.js; 0/0 = none).
+  Form: `pointPickHtml` (hidden data-d input, big map via openBigPinMap,
+  track start/end from GET /api/tracks/:id); day map: labelled dots
+  (`.map-flag`, mountDayMap); not in bulk edit. An activity without a pin
+  (or only an approx one) gets its put-in as manual pin (normalizeActivity).
 - Long tracks: never `Math.min(...)`/`Math.max(...)` over raw points – it
   overflows the call stack at ~120k points (a 1 s recording over 33 h);
   parsers/track.js has `minOf`/`maxOf`.

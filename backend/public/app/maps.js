@@ -190,6 +190,20 @@ function mountDayMap(el, day, tracks) {
     }
     if (pins.length > 1) map.fitBounds(pins.map((p) => [p.lat, p.lon]), { padding: [36, 36], maxZoom: 13, animate: false }); // no zoom animation: the view may close before it ends
   }
+  // map points of the activities (put-in / take-out …): a labelled dot each
+  const spots = [];
+  for (const a of day.activities) {
+    for (const f of sportDef(a.sport).fields) {
+      if (f.kind !== 'point' || (f.types && !f.types.includes(a.type))) continue;
+      const p = parsePoint(a.details?.[f.key]);
+      if (p) spots.push({ p, a, label: L10N(f.label) });
+    }
+  }
+  for (const s of spots) {
+    L.marker(s.p, { icon: L.divIcon({ className: 'map-flag-icon', iconSize: null, html: `<span class="map-flag" style="--c:${resolveColor(actColor(s.a))}">${esc(s.label)}</span>` }), zIndexOffset: 500 })
+      .addTo(map).bindTooltip(`${esc(s.label)} · ${esc(actLabel(s.a))}`, { direction: 'top', offset: [0, -12] });
+  }
+  if (spots.length) map.fitBounds([...bounds, ...spots.map((s) => s.p), ...(bounds.length || day.lat == null ? [] : [[day.lat, day.lon]])], { padding: [36, 36], maxZoom: 14, animate: false });
   sizeSoon(map);
   return {
     map,

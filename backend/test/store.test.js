@@ -185,3 +185,18 @@ test('one activity at a time: joins the day of its date, moves with a new date, 
   for (const id of [a.dayId, u1.dayId, u2.dayId, m1.dayId]) db.prepare('DELETE FROM days WHERE id = ?').run(id);
   db.prepare("DELETE FROM days WHERE user_id = ? AND date = '2019-02'").run(user);
 });
+
+test('river trips: flow, gauge, put-in and take-out as map points', () => {
+  const k = store.normalizeActivity({ sport: 'water', type: 'kayak', details: { flow_m3s: '35,5', gauge_cm: 142, put_in: '47.2683, 11.3933', take_out: [47.25, 11.5] } });
+  assert.deepStrictEqual(k.details, { flow_m3s: 35.5, gauge_cm: 142, put_in: '47.268300,11.393300', take_out: '47.250000,11.500000' });
+  // without a pin of its own the activity sits at its put-in
+  assert.deepStrictEqual([k.lat, k.lon, k.coord_source], [47.2683, 11.3933, 'manual']);
+  // an own pin stays
+  const pinned = store.normalizeActivity({ sport: 'water', type: 'whitewater', lat: 46.9, lon: 10.9, details: { put_in: '47.1,11.1' } });
+  assert.deepStrictEqual([pinned.lat, pinned.lon], [46.9, 10.9]);
+  // only river types have them; bad points are refused, 0/0 is none
+  assert.deepStrictEqual(store.normalizeActivity({ sport: 'water', type: 'swim', details: { put_in: '47,11' } }).details, {});
+  assert.throws(() => store.normalizeActivity({ sport: 'water', type: 'canoe', details: { take_out: '95,11' } }), /take_out must be a position/);
+  assert.throws(() => store.normalizeActivity({ sport: 'water', type: 'canoe', details: { put_in: 'Brücke' } }), /put_in must be a position/);
+  assert.deepStrictEqual(store.normalizeActivity({ sport: 'water', type: 'canoe', details: { put_in: '0,0' } }).details, {});
+});

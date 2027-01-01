@@ -178,11 +178,26 @@ function normalizeActivity(body, existing = null) {
       const bad = picked.find((x) => !f.options.includes(x));
       if (bad) throw new InputError(`${f.key} must be from ${f.options.join(', ')}`);
       val = picked.length ? f.options.filter((o) => picked.includes(o)).join(',') : null;
-    } else val = text(v, f.max || 200);
+    } else if (f.kind === 'point') val = pointOrNull(v, f.key);
+    else val = text(v, f.max || 200);
     if (val !== null) details[f.key] = val;
   }
   out.details = details;
+  // no pin (or only a guess from the place name): a river trip sits at its put-in
+  if ((out.lat == null || out.coord_source === 'approx') && details.put_in) {
+    const [lat, lon] = details.put_in.split(',').map(Number);
+    Object.assign(out, { lat, lon, coord_source: 'manual' });
+  }
   return out;
+}
+
+/** A map point ("lat,lon", [lat, lon] or { lat, lon }) as "lat,lon" with 6 decimals; empty → null. */
+function pointOrNull(v, key) {
+  if (v == null || v === '') return null;
+  const [lat, lon] = (Array.isArray(v) ? v : typeof v === 'object' ? [v.lat, v.lon] : String(v).split(',')).map((x) => Number(String(x).trim()));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new InputError(`${key} must be a position "lat,lon"`);
+  if (lat === 0 && lon === 0) return null; // 0°/0° is no position (see hasFix)
+  return `${lat.toFixed(6)},${lon.toFixed(6)}`;
 }
 
 const DAY_COLUMNS = ['date', 'date_precision', 'year', 'season', 'location', 'squad', 'weather', 'day_count', 'notes',

@@ -998,3 +998,14 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .pass-members.family .pass-member { grid-template-columns: minmax(0, 1fr) auto; }
 .pass-members.family [name=m_price] { display: none; }
 @media (max-width: 600px) { .pass-card .pass-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* map points on the day map (put-in / take-out): a dot with its label */
+.map-flag-icon { background: none; border: 0; }
+.map-flag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transform: translate(-11px, -50%);
+  background: #fff; color: #1b2330; border: 2px solid var(--c); border-radius: 999px; padding: 2px 9px 2px 4px;
+  font: 650 12px/1.3 system-ui, sans-serif; box-shadow: 0 1px 5px rgba(0, 0, 0, .3); }
+.map-flag::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+/* a point field in the form */
+.point-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 40px; }
+.point-pick .point-val { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.point-pick .point-val svg { width: 15px; height: 15px; }
+.point-pick .point-btns { display: flex; flex-wrap: wrap; gap: 6px; }

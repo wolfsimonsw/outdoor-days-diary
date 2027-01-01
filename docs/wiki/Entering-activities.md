@@ -21,6 +21,12 @@ activity at a time:
   glider or grade. The *Lift pass* field (*Liftkarte / Pass*) has buttons
   below it for FTT, your season passes and what you entered most – tap one
   to fill it in, tap it again to clear it.
+- **River trips** (kayak, canoe, whitewater & rafting): *Flow (m³/s)*
+  (*Durchfluss*) and/or *Gauge (cm)* (*Pegel*), and the **put-in** and
+  **take-out** (*Einstieg*, *Ausstieg*): *Set on map* opens the big map,
+  *Track start* / *Track end* takes them from an attached track. The day map
+  shows both as labelled dots. Without a map pin of its own the activity sits
+  at its put-in (also on the Map tab).
 - **Place, weather, rating, crew, notes, map pin.** These belong to each
   activity, so the tour and the flight of one day can have different places
   and crews.

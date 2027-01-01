@@ -12,7 +12,9 @@
    its `details` JSON. A field with `types` only applies to those types.
    Field kinds: text (max length), int (min..max), num (min..max, one
    decimal), select (options), multi (several of options, stored as
-   "a,b" in options order). optionLabels: { option: { de, en } } for the
+   "a,b" in options order), point (a spot on the map, stored as "lat,lon"
+   with 6 decimals; picked on the big map or taken from the track, drawn on
+   the day map with its label). optionLabels: { option: { de, en } } for the
    shown text; showIf: { field: value } hides a field in the form unless
    the other field has that value. Labels are { de, en }.
    Type flags: assisted = its ascent is not climbed on your own (lifts,
@@ -30,6 +32,8 @@
   else root.SPORTS = SPORTS;
 }(typeof self !== 'undefined' ? self : this, () => {
   const TOURS = ['tour', 'splitboard'];
+  // paddling on rivers: flow, gauge, put-in and take-out
+  const RIVER = ['kayak', 'canoe', 'whitewater'];
   const ASPECTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const ASPECT_LABELS = { N: { de: 'N', en: 'N' }, NE: { de: 'NO', en: 'NE' }, E: { de: 'O', en: 'E' }, SE: { de: 'SO', en: 'SE' }, S: { de: 'S', en: 'S' }, SW: { de: 'SW', en: 'SW' }, W: { de: 'W', en: 'W' }, NW: { de: 'NW', en: 'NW' } };
   return [
@@ -194,6 +198,11 @@
     ],
     fields: [
       { key: 'spot', kind: 'text', max: 200, label: { de: 'Spot / Gewässer', en: 'Spot / water' } },
+      // river trips: how much water there was (either or both), and where in and out
+      { key: 'flow_m3s', kind: 'num', min: 0, max: 50000, types: RIVER, label: { de: 'Durchfluss (m³/s)', en: 'Flow (m³/s)' } },
+      { key: 'gauge_cm', kind: 'int', min: -1000, max: 5000, types: RIVER, label: { de: 'Pegel (cm)', en: 'Gauge (cm)' } },
+      { key: 'put_in', kind: 'point', types: RIVER, label: { de: 'Einstieg', en: 'Put-in' } },
+      { key: 'take_out', kind: 'point', types: RIVER, label: { de: 'Ausstieg', en: 'Take-out' } },
     ],
   },
   {

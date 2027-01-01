@@ -952,10 +952,31 @@ function detailText(a, f) {
   const v = a.details?.[f.key];
   if (v == null || v === '') return '';
   if (f.key === 'pass' && v === 'FTT') return 'Freizeitticket Tirol';
+  if (f.kind === 'point') { const p = parsePoint(v); return p ? `${fmtCoord(p[0])}, ${fmtCoord(p[1])}` : ''; }
   if (f.kind === 'num') return fmt1(v).replace(/[.,]0$/, '');
   if (f.kind === 'multi') return String(v).split(',').map((o) => optionLabel(f, o)).join(', ');
   if (f.kind === 'select') return optionLabel(f, String(v));
   return String(v);
+}
+/** A point field's value "lat,lon" as [lat, lon], or null. */
+function parsePoint(v) {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(String(v ?? ''));
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+const fmtCoord = (x) => x.toLocaleString(LOCALE, { minimumFractionDigits: 5, maximumFractionDigits: 5 });
+/** A point field in the form: hidden value, what is set, "Karte", "Vom Track", remove. */
+function pointPickHtml(f, v, hasTrack) {
+  return `<div class="point-pick" data-point="${f.key}" data-label="${esc(L10N(f.label))}"><input type="hidden" data-d="${f.key}" value="${esc(v)}">
+    <span class="point-val"></span>
+    <span class="point-btns"><button type="button" class="btn sm" data-point-map>${icon('map')}${t('Auf Karte setzen')}</button>
+    ${hasTrack ? `<button type="button" class="btn sm" data-point-track>${icon('route')}${f.key === 'take_out' ? t('Trackende') : t('Trackstart')}</button>` : ''}
+    <button type="button" class="btn sm ghost" data-point-clear aria-label="${t('Entfernen')}" title="${t('Entfernen')}">${icon('x')}</button></span></div>`;
+}
+/** Shows a point field's value (after render or a change). */
+function updatePointBox(box) {
+  const p = parsePoint(box.querySelector('input[data-d]').value);
+  box.querySelector('.point-val').innerHTML = p ? `${icon('pin')} ${fmtCoord(p[0])}, ${fmtCoord(p[1])}` : `<span class="muted">${t('nicht gesetzt')}</span>`;
+  box.querySelector('[data-point-clear]').hidden = !p;
 }
 /** The shown text of a select/multi option (sports.js optionLabels). */
 const optionLabel = (f, o) => (f.optionLabels?.[o] ? L10N(f.optionLabels[o]) : o);
@@ -1399,7 +1420,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
       const sameDay = sp && new Date(sp.start).toDateString() === new Date(sp.end).toDateString();
       return { trackFrom: tf, trackTo: sameDay ? tt : '', time_from: a.time_from || tf, time_to: a.time_to || (sameDay ? tt : '') };
     })(),
-    details: { ...(a.details || {}) }, trackCount: (a.tracks || []).length,
+    details: { ...(a.details || {}) }, trackCount: (a.tracks || []).length, trackIds: (a.tracks || []).map((x) => x.id),
     // where, with whom, how it was (per activity since 1.0.17)
     location: a.location ?? d.location ?? '', weather: a.weather ?? d.weather ?? '', squad: a.squad ?? d.squad ?? '',
     notes: a.notes ?? '', rating: a.rating ?? null,
@@ -1459,6 +1480,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
     if (f.kind === 'multi') return multiPick(f, v);
     if (f.kind === 'int' || f.kind === 'num') return `<input data-d="${f.key}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.kind === 'num' ? '0.1' : '1'}" value="${esc(v)}"${ph}>`;
     if (f.key === 'summit') return `<input data-d="summit" data-ac="summit" autocomplete="off" maxlength="${f.max || 200}" value="${esc(v)}"${ph}>`;
+    if (f.kind === 'point') return pointPickHtml(f, v, (a.trackIds || []).length > 0);
     if (f.key === 'pass') {
       // big tap targets instead of the datalist's tiny arrow (phones): FTT, your passes, the most used
       const picks = ['FTT', ...(App.passes || []).map((p) => p.name), ...topValues('pass', 12, { actKey: true })]
@@ -1489,7 +1511,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
         <div class="field act-times"><span>${t('Uhrzeit (optional)')}</span><div class="time-pair"><input data-k="time_from" type="time" step="60" value="${esc(a.time_from)}" aria-label="${t('Start')}" title="${t('Start')}"><span aria-hidden="true">–</span><input data-k="time_to" type="time" step="60" value="${esc(a.time_to)}" aria-label="${t('Ende')}" title="${t('Ende')}"></div>${a.trackFrom ? `<small class="muted">${t('Aus dem Track – du kannst sie ändern')}</small>` : a.trackCount ? `<small class="muted">${t('Leer lassen: kommt aus dem Track')}</small>` : ''}</div>
         ${fields.map((f) => {
           // a dropdown of checkboxes must not sit in a <label> (a click on the name would tick the first box)
-          const tag = f.kind === 'multi' ? 'div' : 'label';
+          const tag = f.kind === 'multi' || f.kind === 'point' ? 'div' : 'label'; // a point field holds buttons
           const [ifKey, ifVal] = Object.entries(f.showIf || {})[0] || [];
           const cond = ifKey ? ` data-showif="${ifKey}" data-showval="${esc(ifVal)}"${String(a.details[ifKey] ?? '') === ifVal ? '' : ' hidden'}` : '';
           return `<${tag} class="field"${cond}><span>${esc(L10N(f.label))}</span>${detailInput(a, f)}${f.key === 'pass' ? `<span class="hint">${t('„FTT“ = Freizeitticket Tirol')}</span>` : ''}</${tag}>`;
@@ -1551,6 +1573,7 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
   const drawActs = () => {
     pickers.forEach((p) => p.destroy());
     actsEl.innerHTML = acts.map(actCard).join('');
+    actsEl.querySelectorAll('[data-point]').forEach(updatePointBox);
     pickers = [...actsEl.querySelectorAll('.act-card')].map((card) => {
       const a = acts[Number(card.dataset.i)];
       const shown = a.pin || (a.src0 === 'approx' && !a.touched && a.lat0 != null ? { lat: a.lat0, lon: a.lon0 } : null);
@@ -1624,6 +1647,35 @@ function openForm(day = null, { act = null, preset = {} } = {}) {
   actsEl.addEventListener('input', (e) => {
     const card = e.target.closest('.act-card');
     if (card && (e.target.dataset.k === 'squad' || e.target.dataset.k === 'location')) syncCard(card);
+  });
+
+  // map points (put-in / take-out): big map, from the track (start / end), remove
+  actsEl.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-point-map], [data-point-track], [data-point-clear]');
+    if (!b) return;
+    e.preventDefault();
+    const box = b.closest('[data-point]');
+    const card = b.closest('.act-card');
+    const a = acts[Number(card.dataset.i)];
+    const inp = box.querySelector('input[data-d]');
+    const setPoint = (ll) => { inp.value = ll ? `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}` : ''; updatePointBox(box); };
+    if (b.hasAttribute('data-point-clear')) { setPoint(null); return; }
+    if (b.hasAttribute('data-point-track')) {
+      try {
+        const ids = a.trackIds || [];
+        const tr = await Api.get(`/api/tracks/${box.dataset.point === 'take_out' ? ids[ids.length - 1] : ids[0]}`);
+        const pts = (tr.points || []).filter((p) => p[0] || p[1]);
+        const p = box.dataset.point === 'take_out' ? pts[pts.length - 1] : pts[0];
+        if (p) setPoint(L.latLng(p[0], p[1])); else toast(t('Der Track hat keine Position.'), true);
+      } catch (err) { toast(err.message, true); }
+      return;
+    }
+    // the big map: starts at this point, else the activity's other point, its pin or the last view
+    collect();
+    const other = Object.values(a.details).map(parsePoint).find(Boolean);
+    const own = parsePoint(inp.value);
+    const center = own || other || (a.pin ? [a.pin.lat, a.pin.lng ?? a.pin.lon] : [47.2, 11.35]);
+    openBigPinMap({ pin: own ? L.latLng(own) : null, center, zoom: own || other || a.pin ? 13 : 9, color: () => actColor(a), onApply: (ll) => setPoint(ll) });
   });
 
   // the pass field's chips: tap to fill in, tap the chosen one again to clear
@@ -3010,7 +3062,7 @@ function dayBulkDialog(acts, done) {
   // the detail fields of the selected types, in sports.js order; n = activities that have it
   const dFields = new Map();
   for (const a of acts) {
-    for (const f of sportDef(a.sport).fields.filter((x) => !x.types || x.types.includes(a.type))) {
+    for (const f of sportDef(a.sport).fields.filter((x) => (!x.types || x.types.includes(a.type)) && x.kind !== 'point')) {
       if (!dFields.has(f.key)) dFields.set(f.key, { f, n: 0 });
       dFields.get(f.key).n++;
     }

@@ -55,7 +55,8 @@
   - **Climbing:** sport, alpine, trad, boulder, ice, gym
   - **Water sports:** open-water and pool swimming, SUP, kayak, canoe,
     whitewater, rowing, sailing, windsurf, kitesurf, wing foil, surf,
-    wakeboard & water ski, diving & snorkelling
+    wakeboard & water ski, diving & snorkelling – river trips with flow
+    (m³/s) or gauge (cm) and put-in / take-out on the map
   - **Fitness & indoor:** workout, strength, HIIT, cardio machines, indoor
     cycling, treadmill, indoor rowing, yoga & mobility, dance
   - **Other:** skating, ice skating, sledding, horse riding, golf, racket
