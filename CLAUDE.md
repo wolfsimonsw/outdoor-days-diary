@@ -337,7 +337,9 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   items carry `place` and `activity_from` (the original of a copy, so both
   sides find their activity). Detected in the browser, never stored: first ski
   day, first snowboard day, first ski tour, 10/25/50/100 ski days, first
-  ≥ 1000 hm day; a record wins. Per person Ski | Snowboard | Beides
+  ≥ 1000 hm day; a record wins. `users.ms_auto` (1.2.4, default on, the switch on
+  the page, `PUT /api/auth/prefs { msAuto }`): off = `msAuto()` finds nothing (page,
+  dashboard counts), only records count. Per person Ski | Snowboard | Beides
   (`localStorage.odd_ms_mode_<id>`) filters the catalogue, reached ones
   always show. Deleting a crew member deletes its milestones (cascade; the app
   asks first).

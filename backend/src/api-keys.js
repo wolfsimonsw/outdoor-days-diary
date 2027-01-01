@@ -124,7 +124,7 @@ function tokenOf(req) {
 /** The key row (joined with its user) of a token, or null: unknown, revoked, expired, user gone. */
 function lookup(token) {
   if (!TOKEN_RE.test(token || '')) return null;
-  const r = db.prepare(`SELECT k.*, u.username, u.role, u.ski_tab, u.south, u.family, u.family_manage, u.show_shared, u.created_at AS user_created_at
+  const r = db.prepare(`SELECT k.*, u.username, u.role, u.ski_tab, u.south, u.family, u.family_manage, u.show_shared, u.ms_auto, u.created_at AS user_created_at
     FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.hash = ?`).get(sha256(token));
   if (!r || r.revoked_at || (r.expires_at && r.expires_at <= nowIso())) return null;
   return r;

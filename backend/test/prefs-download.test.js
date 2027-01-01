@@ -48,6 +48,14 @@ test('the ski tab is on by default and can be switched off per account', async (
   assert.strictEqual((await call('PUT', '/api/auth/prefs', { skiTab: true }, null)).status, 401);
 });
 
+test('milestone auto-detection can be switched off per account (PUT /api/auth/prefs { msAuto })', async () => {
+  assert.strictEqual((await call('GET', '/api/auth/me')).body.user.msAuto, true); // default on
+  assert.strictEqual((await call('PUT', '/api/auth/prefs', { msAuto: 'off' })).status, 400);
+  assert.strictEqual((await call('PUT', '/api/auth/prefs', { msAuto: false })).body.user.msAuto, false);
+  assert.strictEqual((await call('GET', '/api/auth/me')).body.user.msAuto, false);
+  assert.strictEqual((await call('PUT', '/api/auth/prefs', { msAuto: true })).body.user.msAuto, true);
+});
+
 test('"Backup herunterladen" streams a restorable archive without BACKUP_DIR', async () => {
   fs.writeFileSync(path.join(TRACK_DIR, '7.gpx'), '<gpx>ride</gpx>');
   fs.mkdirSync(path.join(process.env.DATA_DIR, 'tmp'), { recursive: true });

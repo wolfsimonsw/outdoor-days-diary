@@ -1058,6 +1058,7 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .ms-latest svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
 .ms-latest span { overflow-wrap: anywhere; }
 .ms-hint { margin: 12px 0 0; }
+.ms-auto-pref { margin-top: 10px; }
 .ms-group .card-head { align-items: center; margin-bottom: 10px; }
 .ms-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; }
 .ms-row { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

@@ -76,7 +76,10 @@ Pick the person at the top (you or anyone in your crew), switch between Ski,
 Snowboard or both, and tap a milestone to record it: date, the day it happened
 (its activity) and a note. Some are found on their own from the log – first ski
 day, first snowboard day, first ski tour, the day counts and the first 1000 m
-day – and show as *found automatically* until you record them yourself. A
+day – and show as *found automatically* until you record them yourself (don't
+want that? Untick *Detect milestones automatically* (*Meilensteine automatisch
+erkennen*) on the page: then only recorded milestones count, for every person;
+it is saved per account). A
 milestone linked to an activity shows in that day view ("Leo: First
 chairlift"), and the dashboard cards show how many each person has reached.
 

@@ -72,6 +72,7 @@ function msActs(person) {
 /** Milestones the log shows by itself: Map key → { act } (the activity it happened on). */
 function msAuto(acts) {
   const found = new Map();
+  if (App.user?.msAuto === false) return found; // switched off on the page (users.ms_auto)
   const first = (key, test) => { const a = acts.find(test); if (a) found.set(key, { act: a }); };
   first('first_ski', (a) => !MS_BOARD_TYPES.includes(a.type));
   first('first_snowboard', (a) => MS_BOARD_TYPES.includes(a.type));
@@ -256,7 +257,8 @@ function viewMilestones(main) {
         <div class="ms-progress"><div class="ms-count"><b>${fmtInt(s.reached)}</b><span>${esc(t('von {n} erreicht', { n: fmtInt(s.total) }))}</span></div>
           <div class="ms-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${s.total}" aria-valuenow="${s.reached}" aria-label="${t('Fortschritt')}"><i style="width:${pct}%"></i></div>
           ${s.latest ? `<div class="ms-latest">${icon('medal')}<span>${esc(t('Zuletzt: {label}', { label: s.latest.label }))} · ${esc(msDateText({ date: s.latest.date }))}</span></div>` : ''}</div>
-        <p class="muted small ms-hint">${esc(autoFrom)}</p>
+        <p class="muted small ms-hint">${esc(App.user?.msAuto === false ? t('Automatische Erkennung ist aus – es zählen nur eingetragene Meilensteine.') : autoFrom)}</p>
+        <label class="check small ms-auto-pref"><input type="checkbox" id="ms-auto-pref" ${App.user?.msAuto === false ? '' : 'checked'}>${t('Meilensteine automatisch erkennen')}</label>
       </section>
       ${groups.map((g) => {
     const list = s.visible.filter((e) => e.m.group === g);
@@ -276,6 +278,14 @@ function viewMilestones(main) {
   main.querySelectorAll('[data-ms]').forEach((b) => b.addEventListener('click', () => openMilestoneForm(s, s.entries.find((e) => e.m.key === b.dataset.ms))));
   main.querySelectorAll('[data-ms-id]').forEach((b) => b.addEventListener('click', () => openMilestoneForm(s, null, s.custom.find((i) => i.id === Number(b.dataset.msId)))));
   main.querySelector('#ms-custom').addEventListener('click', () => openMilestoneForm(s, null, null));
+  main.querySelector('#ms-auto-pref').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    try {
+      ({ user: App.user } = await Api.put('/api/auth/prefs', { msAuto: on }));
+      toast(on ? t('Meilensteine werden automatisch erkannt') : t('Automatische Erkennung aus'));
+      redraw();
+    } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
+  });
 }
 
 /**

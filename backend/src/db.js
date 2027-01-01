@@ -388,6 +388,8 @@ function migrate() {
   if (!userCols.includes('family_manage')) db.exec('ALTER TABLE users ADD COLUMN family_manage INTEGER NOT NULL DEFAULT 0');
   // show the activities shared by the family in this log (1.1.20; they are kept either way)
   if (!userCols.includes('show_shared')) db.exec('ALTER TABLE users ADD COLUMN show_shared INTEGER NOT NULL DEFAULT 1');
+  // milestones found automatically in the log (1.2.4; off = only recorded ones count)
+  if (!userCols.includes('ms_auto')) db.exec('ALTER TABLE users ADD COLUMN ms_auto INTEGER NOT NULL DEFAULT 1');
   // gear: purchase price (1.1.7)
   const gearCols = db.prepare('PRAGMA table_info(gear)').all().map((c) => c.name);
   if (!gearCols.includes('price')) db.exec('ALTER TABLE gear ADD COLUMN price REAL');

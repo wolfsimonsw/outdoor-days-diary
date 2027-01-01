@@ -13,7 +13,7 @@ function createSession(userId) {
 }
 
 /** What the browser gets to know about an account (users row -> JSON). */
-const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTab: u.ski_tab !== 0, south: u.south === 1, family: u.family !== 0, familyManage: u.family_manage === 1, showShared: u.show_shared !== 0 });
+const publicUser = (u) => ({ id: u.id, username: u.username, role: u.role, skiTab: u.ski_tab !== 0, south: u.south === 1, family: u.family !== 0, familyManage: u.family_manage === 1, showShared: u.show_shared !== 0, msAuto: u.ms_auto !== 0 });
 
 /**
  * A 'kid' account (1.1.20) only looks: every write is refused here, in one
@@ -36,7 +36,7 @@ function requireAuth(req, res, next) {
   if (!m) return res.status(401).json({ error: 'Not logged in' });
   const row = db
     .prepare(
-      `SELECT u.id, u.username, u.role, u.ski_tab, u.south, u.family, u.family_manage, u.show_shared, s.expires_at FROM sessions s
+      `SELECT u.id, u.username, u.role, u.ski_tab, u.south, u.family, u.family_manage, u.show_shared, u.ms_auto, s.expires_at FROM sessions s
        JOIN users u ON u.id = s.user_id WHERE s.token = ?`,
     )
     .get(m[1]);

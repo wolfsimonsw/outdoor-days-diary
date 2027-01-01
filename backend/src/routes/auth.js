@@ -54,10 +54,11 @@ router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
 // The account's own display settings: { skiTab?: bool, south?: bool, family?: bool } –
 // south = southern hemisphere, ski seasons are calendar years; family = the
 // family screens (pairing, dashboard, milestones; shared data stays either way);
-// showShared = the family's shared activities in this log (kept either way).
+// showShared = the family's shared activities in this log (kept either way);
+// msAuto = milestones found automatically in the log (off: only recorded ones).
 router.put('/prefs', requireAuth, (req, res) => {
   const b = req.body || {};
-  const cols = { skiTab: 'ski_tab', south: 'south', family: 'family', showShared: 'show_shared' };
+  const cols = { skiTab: 'ski_tab', south: 'south', family: 'family', showShared: 'show_shared', msAuto: 'ms_auto' };
   const keys = Object.keys(cols).filter((k) => k in b);
   if (!keys.length) return res.status(400).json({ error: 'skiTab, south or family is required' });
   for (const k of keys) if (typeof b[k] !== 'boolean') return res.status(400).json({ error: `${k} must be true or false` });
