@@ -16,7 +16,7 @@ const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'user', -- 'admin' | 'user'
+    role TEXT NOT NULL DEFAULT 'user', -- 'admin' | 'user' | 'kid' (1.1.20: read-only, auth.js)
     ski_tab INTEGER NOT NULL DEFAULT 1, -- show the "Skisaison" tab
     south INTEGER NOT NULL DEFAULT 0,   -- southern hemisphere: a ski season is a calendar year
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -327,6 +327,12 @@ function migrate() {
   if (!userCols.includes('ski_tab')) db.exec('ALTER TABLE users ADD COLUMN ski_tab INTEGER NOT NULL DEFAULT 1');
   // southern hemisphere mode (1.1.4): ski seasons are calendar years
   if (!userCols.includes('south')) db.exec('ALTER TABLE users ADD COLUMN south INTEGER NOT NULL DEFAULT 0');
+  // family (1.1.20): the family screens on/off (Mehr → Ansicht), and the
+  // permission to unpair and to delete shared activities (granted by an admin)
+  if (!userCols.includes('family')) db.exec('ALTER TABLE users ADD COLUMN family INTEGER NOT NULL DEFAULT 1');
+  if (!userCols.includes('family_manage')) db.exec('ALTER TABLE users ADD COLUMN family_manage INTEGER NOT NULL DEFAULT 0');
+  // show the activities shared by the family in this log (1.1.20; they are kept either way)
+  if (!userCols.includes('show_shared')) db.exec('ALTER TABLE users ADD COLUMN show_shared INTEGER NOT NULL DEFAULT 1');
   // gear: purchase price (1.1.7)
   const gearCols = db.prepare('PRAGMA table_info(gear)').all().map((c) => c.name);
   if (!gearCols.includes('price')) db.exec('ALTER TABLE gear ADD COLUMN price REAL');
@@ -337,6 +343,11 @@ function migrate() {
   // family sharing (1.1.18): a copy of another account's activity
   if (!actCols.includes('shared_from')) db.exec('ALTER TABLE activities ADD COLUMN shared_from INTEGER');
   db.exec('CREATE INDEX IF NOT EXISTS activities_shared_from ON activities(shared_from)');
+  // who shared it (1.1.20): copies stay when the original goes (permanent)
+  if (!actCols.includes('shared_by')) {
+    db.exec('ALTER TABLE activities ADD COLUMN shared_by INTEGER');
+    db.exec('UPDATE activities SET shared_by = (SELECT o.user_id FROM activities o WHERE o.id = activities.shared_from) WHERE shared_from IS NOT NULL');
+  }
   // hand-entered start and end time of an activity (1.0.14)
   if (!actCols.includes('time_from')) db.exec('ALTER TABLE activities ADD COLUMN time_from TEXT; ALTER TABLE activities ADD COLUMN time_to TEXT;');
   // place, crew, weather, rating, notes and pin per activity (1.0.17): each

@@ -82,6 +82,9 @@ function apiMessage(path, status, data) {
   if (code === 'too_large') return t('Die Datei ist zu groß.');
   if (code === 'empty') return t('Die Datei ist leer.');
   if (code === 'not_fresh') return t('Es gibt schon ein Konto – ein Backup lässt sich nur beim ersten Start einspielen.');
+  if (code === 'read_only') return t('Dieses Konto kann nur ansehen.');
+  if (code === 'last_admin') return t('Das letzte Admin-Konto muss Admin bleiben.');
+  if (code === 'family_permission') return t('Das darf nur ein Konto mit Familien-Berechtigung (vergibt ein Admin unter Mehr → Admin).');
   if (code === 'busy') return t('Es läuft schon eine Wiederherstellung.');
   if (code === 'garmin_auth') return t('Garmin hat den Schlüssel nicht angenommen – prüf, ob du ihn vollständig kopiert hast und er noch gilt.');
   if (code === 'garmin_unreachable') return t('Garmin ist gerade nicht erreichbar – versuch es gleich nochmal.');

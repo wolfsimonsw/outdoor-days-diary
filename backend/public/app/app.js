@@ -152,11 +152,15 @@ function wireRestore() {
   });
 }
 
+/** A 'kid' account only looks (1.1.20): the server refuses writes, the app hides what would fail (body.readonly in app.css). */
+const readOnly = () => App.user?.role === 'kid';
+
 async function loadDays() {
+  document.body.classList.toggle('readonly', readOnly());
   [App.days, App.crew, App.gear, App.passes, App.family] = await Promise.all([Api.get('/api/days'), Api.get('/api/crew').catch(() => []), Api.get('/api/gear').catch(() => []), Api.get('/api/passes').catch(() => []), Api.get('/api/crew/family').catch(() => ({ crew: [], incoming: [] }))]);
   const asks = (App.family.incoming || []).filter((l) => l.status === 'pending');
   await loadFamilyStats();
-  if (asks.length && !App.askToastShown) { App.askToastShown = true; setTimeout(() => toast(t('{owner} möchte Aktivitäten mit dir teilen – Mehr → Familie', { owner: asks[0].owner })), 800); }
+  if (App.user.family && asks.length && !App.askToastShown) { App.askToastShown = true; setTimeout(() => toast(t('{owner} möchte Aktivitäten mit dir teilen – Mehr → Familie', { owner: asks[0].owner })), 800); }
 }
 
 /* ---------------- sport & period ---------------- */
@@ -256,7 +260,7 @@ function renderView(view) {
   main.className = view === 'map' ? 'full' : '';
   main.innerHTML = '';
   window.scrollTo(0, 0);
-  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: viewImport, duplicates: viewDuplicates, tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: viewFamily, settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
+  ({ overview: viewOverview, ski: (m) => viewOverview(m, { ski: true }), skidays: (m) => viewDays(m, { ski: true }), days: viewDays, training: viewTraining, map: viewMap, import: (m) => (readOnly() ? viewSettings(m) : viewImport(m)), duplicates: (m) => (readOnly() ? viewSettings(m) : viewDuplicates(m)), tourbook: viewTourbook, gear: viewGear, costs: viewCosts, family: (m) => (App.user.family ? viewFamily(m) : viewSettings(m)), settings: viewSettings, admin: viewAdmin }[view] || viewOverview)(main);
 }
 
 /** Chips: all sports, then each sport in the log (the picked one always shows). */
@@ -452,7 +456,7 @@ function viewOverview(main, { ski = false } = {}) {
     </section>
     <section class="tiles">${tiles.slice(0, 6).join('')}</section>
     ${PASS_SPORTS.includes(sport) ? `<div class="pass-cards">${passCardHtml(period, kind, sport)}</div>` : ''}
-    ${ski && period !== 'all' ? familySkiCardHtml(period) : ''}
+    ${ski && period !== 'all' && App.user.family ? familySkiCardHtml(period) : ''}
     <div class="grid cols-2" style="margin-bottom:16px">
       <section class="card"><div class="card-head"><div><h2>${esc(unitTitle)} ${perWord}</h2><div class="card-sub">${kind === 'season' ? t('Klick auf eine Saison, um sie anzusehen') : t('Klick auf ein Jahr, um es anzusehen')}${sport === 'all' ? ` · ${t('Farbe: Sportart')}` : ''}</div></div></div><div id="c-periods"></div></section>
       <section class="card"><div class="card-head"><div><h2>${t('Höhenmeter')} ${perWord}</h2><div class="card-sub">${t('Aus eigener Kraft – Lift und Thermik zählen nicht')}</div></div></div><div id="c-vert"></div></section>
@@ -1061,17 +1065,17 @@ async function openDay(id) {
       a.vertical_m && a.tracks.length && a.vertical_m !== a.tracks.reduce((s, x) => s + (x.ascent_m || 0), 0) ? field(t('Höhenmeter (eingetragen)'), `${fmtInt(a.vertical_m)} ${t('hm')}`) : '',
       a.tracks.some((x) => x.glider) && !a.details?.glider ? field(t('Schirm (aus IGC)'), a.tracks.find((x) => x.glider).glider) : '',
     ].join('');
-    return `<section class="act-section" style="--c:${actColor(a)}">
-      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}${a.shared ? `<span class="badge neutral" title="${esc(t('Nur {from} kann sie ändern', { from: a.shared.from }))}">${icon('users')}${esc(t('von {from} geteilt', { from: a.shared.from }))}</span>` : ''}${day.activities.length > 1 && !a.shared ? `<button class="btn sm ghost act-edit" data-edit-act="${a.id}" title="${t('Diese Aktivität bearbeiten')}">${icon('edit')}<span>${t('Bearbeiten')}</span></button>` : ''}</div>
+    return `<section class="act-section" data-act-id="${a.id}" style="--c:${actColor(a)}">
+      <div class="act-title">${icon(typeDef(a.sport, a.type).icon || sp.icon)}<h3>${esc(actLabel(a))}</h3>${sp.types.length > 1 ? `<span class="muted small">${esc(sportLabel(a.sport))}</span>` : ''}${(() => { const sp2 = actSpan(a); return sp2 ? `<span class="act-time" title="${esc(t('Start – Ende'))}">${icon('clock')}${spanText(sp2)}</span>` : ''; })()}${a.external_id?.startsWith('strava:') ? `<a class="badge neutral" href="https://www.strava.com/activities/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Strava ↗</a>` : ''}${a.external_id?.startsWith('garmin:') ? `<a class="badge neutral" href="https://connect.garmin.com/modern/activity/${esc(a.external_id.slice(7))}" target="_blank" rel="noopener">Garmin ↗</a>` : ''}${a.shared ? `<span class="badge neutral" title="${esc(a.shared.frozen ? t('Wird nicht mehr abgeglichen (Original gelöscht, nicht mehr eingetragen oder Verknüpfung gelöst) – bleibt so in deinem Logbuch.') : t('Nur {from} kann sie ändern', { from: a.shared.from }))}">${icon('users')}${esc(t('von {from} geteilt', { from: a.shared.from }))}${a.shared.frozen ? ` · ${esc(t('fest'))}` : ''}</span>` : ''}${day.activities.length > 1 && !a.shared ? `<button class="btn sm ghost act-edit" data-edit-act="${a.id}" title="${t('Diese Aktivität bearbeiten')}">${icon('edit')}<span>${t('Bearbeiten')}</span></button>` : ''}</div>
       ${ctx.length ? `<div class="act-meta">${ctx.join('')}</div>` : ''}
-      ${(a.companions || []).length ? `<div class="act-companions">${icon('users')}<span>${t('Auch dabei:')} ${a.companions.map((c) => `<b>${esc(c.name)}</b> <span class="muted">${esc([actLabel(c), c.location, c.vertical_m ? `${fmtInt(c.vertical_m)}\u00a0${t('hm')}` : '', c.distance_m ? `${fmtKm(c.distance_m)}\u00a0km` : ''].filter(Boolean).join(' · '))}</span>`).join('; ')}</span></div>` : ''}
+      ${App.user.family && (a.companions || []).length ? `<div class="act-companions">${icon('users')}<span>${t('Auch dabei:')} ${a.companions.map((c) => `<b>${esc(c.name)}</b> <span class="muted">${esc([actLabel(c), c.location, c.vertical_m ? `${fmtInt(c.vertical_m)}\u00a0${t('hm')}` : '', c.distance_m ? `${fmtKm(c.distance_m)}\u00a0km` : ''].filter(Boolean).join(' · '))}</span>`).join('; ')}</span></div>` : ''}
       ${stats.length ? `<div class="statgrid">${stats.join('')}</div>` : ''}
       ${fields ? `<dl class="fields">${fields}</dl>` : ''}
       <div class="act-tracks">
         ${a.tracks.map((tr) => `<div class="trackitem">${icon('route')}<span class="grow" title="${esc(tr.filename)}">${esc(tr.filename)} <span class="muted">· ${tr.format.toUpperCase()}${tr.sport ? ` · ${esc(tr.sport)}` : ''}</span></span>
           <button class="btn sm ghost" data-dl="${tr.id}" title="${t('Original herunterladen')}">${icon('download')}</button>
           ${a.shared ? '' : `<button class="btn sm ghost danger" data-rmtrack="${tr.id}" title="${t('Track entfernen')}">${icon('trash')}</button>`}</div>`).join('')}
-        ${a.shared ? `<button class="btn sm ghost" data-unshare="${a.id}">${icon('x')}<span>${t('Aus meinem Logbuch entfernen')}</span></button>`
+        ${a.shared ? (App.user.familyManage ? `<button class="btn sm ghost" data-unshare="${a.id}">${icon('x')}<span>${t('Aus meinem Logbuch entfernen')}</span></button>` : '')
         : `<label class="btn sm ghost">${icon('upload')}<span>${a.tracks.length ? t('Weiteren Track') : t('Track hinzufügen')}</span><input type="file" accept=".fit,.gpx,.igc,.tcx,.gz" hidden data-addtrack="${a.id}"></label>`}
       </div>
     </section>`;
@@ -1095,7 +1099,7 @@ async function openDay(id) {
       ${actHtml}
       ${dayFields ? `<dl class="fields card" style="margin:0">${dayFields}</dl>` : ''}
       <div class="day-actions">
-        <button class="btn danger" data-delete>${icon('trash')}${t('Tag löschen')}</button>
+        ${day.activities.some((a) => a.shared) && !App.user.familyManage ? '<span></span>' : `<button class="btn danger" data-delete>${icon('trash')}${t('Tag löschen')}</button>`}
         <div class="spacer"></div>
         <button class="btn" data-add-act>${icon('plus')}${t('Aktivität hinzufügen')}</button>
         <button class="btn" data-close>${t('Schließen')}</button>
@@ -1115,7 +1119,7 @@ async function openDay(id) {
       route();
     } catch (e) { toast(e.message, true); }
   }));
-  el.querySelector('[data-delete]').addEventListener('click', async () => {
+  el.querySelector('[data-delete]')?.addEventListener('click', async () => {
     if (!(await confirmDialog(t('Tag löschen?'), t(tracks.length ? '„{name}“ ({date}) mit allen Aktivitäten und Tracks wird gelöscht.' : '„{name}“ ({date}) mit allen Aktivitäten wird gelöscht.', { name: dayName(all), date: fmtDayDate(day, { long: false }) }), t('Löschen')))) return;
     try {
       await Api.del(`/api/days/${day.id}`);
@@ -1182,12 +1186,12 @@ async function refreshDay(id) {
   if (App.view !== 'map') renderView(App.view);
 }
 
-function confirmDialog(title, text, okLabel = t('OK')) {
+function confirmDialog(title, text, okLabel = t('OK'), noLabel = t('Abbrechen')) {
   return new Promise((resolve) => {
     const ov = document.createElement('div');
     ov.className = 'overlay center';
     ov.innerHTML = `<div class="dialog" role="alertdialog"><h2>${esc(title)}</h2><p class="muted" style="margin:0">${esc(text)}</p>
-      <div class="actions"><button class="btn" data-no>${t('Abbrechen')}</button><button class="btn primary" data-yes>${esc(okLabel)}</button></div></div>`;
+      <div class="actions"><button class="btn" data-no>${esc(noLabel)}</button><button class="btn primary" data-yes>${esc(okLabel)}</button></div></div>`;
     document.body.appendChild(ov);
     const done = (v) => { ov.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') done(false); };
@@ -1420,6 +1424,7 @@ function pinState(x) {
  * day of that date if there is one (POST/PUT /api/days/activities).
  */
 function openForm(day = null, { act = null, preset = {} } = {}) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const existing = act;
   const d = day ? { ...day } : { date: ymd(new Date()), date_precision: 'day', season: null, year: null, day_count: 1, ...preset };
   // a new activity on a day starts with the place, weather and crew of the day's last one
@@ -2590,6 +2595,7 @@ const GARMIN_ERRORS = {
 /** The "Garmin Connect" card under Mehr: set up, status, sync now. */
 /** The Garmin card's body; `onStatus(html)` gets a one-line state for the folded card's head. */
 function mountGarmin(box, onStatus = () => {}) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   let poll = null;
   let wasRunning = false;
   const monthAgo = () => ymd(new Date(Date.now() - 30 * 86400000));
@@ -2989,6 +2995,7 @@ function viewTourbook(main) {
 
 /** "Werte setzen": the tour fields for the chosen tours; only ticked fields change. */
 function bulkDialog(ids, done) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const fields = TOUR_FIELDS.map(skiField);
   const editor = (f) => {
     if (f.kind === 'multi') return multiPick(f, '');
@@ -3063,6 +3070,7 @@ function bulkDialog(ids, done) {
     price, lift rides …; one that only some have shows "(n/m)" and is set on
     those only (the server skips the others). */
 function dayBulkDialog(acts, done) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const ids = acts.map((a) => a.id);
   // types among the selected activities, most frequent first ("von")
   const present = new Map();
@@ -3681,7 +3689,7 @@ function viewSettings(main) {
   main.innerHTML = `
     ${settingsHead('settings')}
     <div class="settings grid">
-      <h2 class="settings-group">${t('Daten holen')}</h2>
+      <h2 class="settings-group ro-hide">${t('Daten holen')}</h2>
       <section class="card">
         <div class="card-head"><div><h2>${t('Import')}</h2><div class="card-sub">${t('GPS-Tracks von Uhr oder Vario, Strava-, Garmin- und Suunto-Export und die Excel-Tabelle')}</div></div><div class="spacer"></div><a class="btn primary" href="#/import">${icon('upload')}${t('Importieren')}</a></div>
       </section>
@@ -3716,7 +3724,7 @@ function viewSettings(main) {
       <section class="card" id="family-card">
         <div class="card-head"><div><h2>${t('Familie & eigene Konten')}</h2><div class="card-sub">${t('Verknüpf jemanden aus deiner Crew mit einem eigenen Konto: dort erscheinen dann alle Aktivitäten, bei denen du die Person als Crew eingetragen hast – auch die früheren. Tage, die ihr beide eingetragen habt, werden miteinander verlinkt.')}</div></div></div>
         <div id="family"></div>
-        <div style="margin-top:12px"><a class="btn" href="#/family">${icon('users')}${t('Familien-Dashboard')}</a></div>
+        <div class="fam-btns" style="margin-top:12px"><a class="btn" href="#/family">${icon('users')}${t('Familien-Dashboard')}</a></div>
       </section>
       <h2 class="settings-group">${t('Einstellungen')}</h2>
       <section class="card">
@@ -3725,6 +3733,10 @@ function viewSettings(main) {
         <p class="muted small" style="margin:6px 0 0">${t('Die Saisonübersicht nur fürs Skifahren.')}</p>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="south" ${App.user.south ? 'checked' : ''}>${t('Südhalbkugel')}</label>
         <p class="muted small" style="margin:6px 0 0">${t('Eine Skisaison ist dann ein Kalenderjahr (z. B. „Saison 2026“, Winter Mai–November) statt August bis Juli („2025/26“).')}</p>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="family-pref" ${App.user.family ? 'checked' : ''}>${t('Familie')}</label>
+        <p class="muted small" style="margin:6px 0 0">${t('Verknüpfen mit Konten der Familie, Familien-Dashboard und „Auch dabei“. Ausgeschaltet bleiben geteilte Aktivitäten trotzdem in deinem Logbuch.')}</p>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="shared-pref" ${App.user.showShared ? 'checked' : ''}>${t('Geteilte Aktivitäten zeigen')}</label>
+        <p class="muted small" style="margin:6px 0 0">${t('Aktivitäten, die dir jemand aus der Familie geteilt hat. Ausgeblendet bleiben sie gespeichert und kommen wieder, sobald du sie einschaltest.')}</p>
       </section>
       <section class="card">
         <div class="card-head"><div><h2>Sprache / Language</h2><div class="card-sub">${t('Gilt für diesen Browser')}</div></div></div>
@@ -3768,6 +3780,23 @@ function viewSettings(main) {
       toast(on ? t('Tab „Skisaison“ ist da') : t('Tab „Skisaison“ ausgeblendet'));
     } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
   });
+  main.querySelector('#shared-pref').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    try {
+      ({ user: App.user } = await Api.put('/api/auth/prefs', { showShared: on }));
+      await loadDays();
+      toast(on ? t('Geteilte Aktivitäten werden gezeigt') : t('Geteilte Aktivitäten ausgeblendet'));
+    } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
+  });
+  main.querySelector('#family-pref').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    try {
+      ({ user: App.user } = await Api.put('/api/auth/prefs', { family: on }));
+      await loadDays();
+      renderView('settings');
+      toast(on ? t('Familie eingeschaltet') : t('Familie ausgeschaltet'));
+    } catch (ex) { e.target.checked = !on; toast(ex.message, true); }
+  });
   main.querySelector('#south').addEventListener('change', async (e) => {
     const on = e.target.checked;
     try {
@@ -3793,7 +3822,7 @@ function viewSettings(main) {
   const drawCrew = () => {
     const crew = App.crew || [];
     main.querySelector('#crew-list').innerHTML = crew.length
-      ? crew.map((c) => `<span class="crewchip">${icon('users')}${esc(c.name)}<button type="button" data-crew-del="${c.id}" aria-label="${esc(t('{name} entfernen', { name: c.name }))}" title="${t('Entfernen')}">${icon('x')}</button></span>`).join('')
+      ? crew.map((c) => `<span class="crewchip${c.family ? ' fam' : ''}"${c.family ? ` title="${esc(t('Familie – mit eigenem Konto verknüpft'))}"` : ''}>${icon(c.family ? 'check' : 'users')}${esc(c.name)}${c.id == null || (c.family && !App.user.familyManage) ? '' : `<button type="button" data-crew-del="${c.id}" aria-label="${esc(t('{name} entfernen', { name: c.name }))}" title="${t('Entfernen')}">${icon('x')}</button>`}</span>`).join('')
       : `<p class="muted small" style="margin:0">${t('Noch niemand gespeichert.')}</p>`;
     const have = new Set(crew.map((c) => c.name.toLowerCase()));
     const fromDays = computeStats(sportDays('all'), catsFor('all')).crew.map((c) => c.name).filter((n) => !have.has(n.toLowerCase()) && !/[,&/+]/.test(n)).slice(0, 12);
@@ -3821,6 +3850,7 @@ function viewSettings(main) {
   drawCrew();
   // family: pair crew members with accounts, answer pairings others asked for
   const famEl = main.querySelector('#family');
+  if (!App.user.family) main.querySelector('#family-card').remove();
   let linking = null; // crew id whose user-name field is open
   const drawFamily = () => {
     const f = App.family || { crew: [], incoming: [] };
@@ -3830,19 +3860,21 @@ function viewSettings(main) {
         : t('Verknüpft mit <b>{owner}</b> (dort als „{name}“)', { owner: esc(l.owner), name: esc(l.name) })}</div>
       <div class="fam-btns">${l.status === 'pending'
         ? `<button class="btn sm" data-fam-answer="${l.id}" data-accept="0">${t('Ablehnen')}</button><button class="btn sm primary" data-fam-answer="${l.id}" data-accept="1">${t('Annehmen')}</button>`
-        : `<button class="btn sm" data-fam-answer="${l.id}" data-accept="0">${t('Verknüpfung lösen')}</button>`}</div></div>`).join('');
+        : App.user.familyManage ? `<button class="btn sm" data-fam-answer="${l.id}" data-accept="0">${t('Verknüpfung lösen')}</button>` : ''}</div></div>`).join('');
     const crew = f.crew.map((c) => {
       const l = c.link;
       const state = !l ? `<span class="muted">${t('kein Konto verknüpft')}</span>`
         : l.status === 'pending' ? `${t('wartet auf <b>{user}</b>', { user: esc(l.username) })}` : `${icon('check')} ${t('verknüpft mit <b>{user}</b>', { user: esc(l.username) })}`;
       const btns = !l ? `<button class="btn sm" data-fam-link="${c.id}">${icon('users')}${t('Mit Konto verknüpfen')}</button>`
-        : `<button class="btn sm" data-fam-unlink="${c.id}">${l.status === 'pending' ? t('Zurückziehen') : t('Verknüpfung lösen')}</button>`;
+        : l.status === 'pending' ? `<button class="btn sm" data-fam-unlink="${c.id}" data-pending>${t('Zurückziehen')}</button>`
+        : App.user.familyManage ? `<button class="btn sm" data-fam-unlink="${c.id}">${t('Verknüpfung lösen')}</button>` : '';
       const form = linking === c.id ? `<form class="fam-form" data-fam-form="${c.id}"><input name="username" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="${t('Benutzername des Kontos')}" required>
         <button class="btn sm primary" type="submit">${t('Anfragen')}</button><button class="btn sm ghost" type="button" data-fam-cancel>${t('Abbrechen')}</button></form>` : '';
       return `<div class="fam-row"><div class="fam-text"><b>${esc(c.name)}</b> · ${state}</div><div class="fam-btns">${btns}</div>${form}</div>`;
     }).join('');
     famEl.innerHTML = `${inc}${crew || (inc ? '' : `<p class="muted small" style="margin:0">${t('Trag zuerst jemanden in deine Crew ein.')}</p>`)}
-      <p class="muted small" style="margin:10px 0 0">${t('Das andere Konto muss die Verknüpfung einmal annehmen (für ein Kind: einmal mit dessen Konto anmelden). Geteilte Aktivitäten kann nur ändern, wer sie eingetragen hat.')}</p>`;
+      <p class="muted small" style="margin:10px 0 0">${t('Das andere Konto muss die Verknüpfung einmal annehmen (für ein Kind: einmal mit dessen Konto anmelden). Geteilte Aktivitäten kann nur ändern, wer sie eingetragen hat.')}
+      ${t('Geteilte Aktivitäten bleiben für immer – auch wenn das Original gelöscht wird.')} ${App.user.familyManage ? t('Du darfst Verknüpfungen lösen und geteilte Aktivitäten entfernen.') : t('Verknüpfungen lösen und geteilte Aktivitäten entfernen darf nur ein Konto mit Familien-Berechtigung (vergibt ein Admin).')}</p>`;
     famEl.querySelector('[data-fam-form] input')?.focus();
   };
   const famCall = async (p, after) => {
@@ -3853,15 +3885,21 @@ function viewSettings(main) {
     if (!b) return;
     if (b.dataset.famLink) { linking = Number(b.dataset.famLink); drawFamily(); return; }
     if (b.hasAttribute('data-fam-cancel')) { linking = null; drawFamily(); return; }
+    // ending an accepted pairing: the shared activities stay unless asked (escape = keep)
+    const askCopies = () => confirmDialog(t('Geteilte Aktivitäten auch entfernen?'), t('Sonst bleiben sie in beiden Logbüchern, wie sie sind.'), t('Aus beiden entfernen'), t('Behalten'));
     if (b.dataset.famUnlink) {
-      if (!(await confirmDialog(t('Verknüpfung lösen?'), t('Das andere Konto sieht deine Aktivitäten mit dieser Person dann nicht mehr. Deine Einträge bleiben.'), t('Lösen')))) return;
-      famCall(Api.del(`/api/crew/${b.dataset.famUnlink}/link`));
+      if (b.hasAttribute('data-pending')) { famCall(Api.del(`/api/crew/${b.dataset.famUnlink}/link`)); return; }
+      if (!(await confirmDialog(t('Verknüpfung lösen?'), t('Neue Aktivitäten werden dann nicht mehr geteilt.'), t('Lösen')))) return;
+      const remove = await askCopies();
+      famCall(Api.del(`/api/crew/${b.dataset.famUnlink}/link${remove ? '?copies=remove' : ''}`), () => loadDays());
       return;
     }
     if (b.dataset.famAnswer) {
       const accept = b.dataset.accept === '1';
-      if (!accept && !(await confirmDialog(t('Verknüpfung beenden?'), t('Die geteilten Aktivitäten verschwinden aus deinem Logbuch. Was du selbst eingetragen hast, bleibt.'), t('Beenden')))) return;
-      famCall(Api.post(`/api/crew/links/${b.dataset.famAnswer}`, { accept }), async () => {
+      const leaving = !accept && App.family.incoming.find((l) => l.id === Number(b.dataset.famAnswer))?.status === 'accepted';
+      if (leaving && !(await confirmDialog(t('Verknüpfung beenden?'), t('Neue Aktivitäten werden dann nicht mehr geteilt.'), t('Beenden')))) return;
+      const removeCopies = leaving ? await askCopies() : false;
+      famCall(Api.post(`/api/crew/links/${b.dataset.famAnswer}`, { accept, removeCopies }), async () => {
         await loadDays();
         toast(accept ? t('Verknüpft – die geteilten Aktivitäten sind jetzt in deinem Logbuch') : t('Verknüpfung beendet'));
       });
@@ -3926,7 +3964,7 @@ function viewAdmin(main) {
         <form id="user-form" class="form" style="margin-top:14px">
           <label class="field"><span>${t('Benutzername')}</span><input name="username" required></label>
           <label class="field"><span>${t('Passwort')}</span><input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
-          <label class="check"><input type="checkbox" name="admin">${t('Admin')}</label>
+          <label class="field"><span>${t('Rolle')}</span><select name="role"><option value="user">${t('Benutzer')}</option><option value="kid">${t('Kind (nur ansehen)')}</option><option value="admin">${t('Admin')}</option></select></label>
           <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn" type="submit">${icon('plus')}${t('Konto anlegen')}</button><span class="error-text" id="user-error" hidden></span></div>
         </form>
       </section>
@@ -3952,12 +3990,35 @@ function viewAdmin(main) {
   });
   const drawUsers = async () => {
     const users = await Api.get('/api/users');
-    main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${u.role === 'admin' ? `${t('Admin')} · ` : ''}${tn(u.days, '{n} Tag', '{n} Tage')}</span></span>
+    main.querySelector('#users').innerHTML = users.map((u) => `<div class="userrow"><span class="grow"><b>${esc(u.username)}</b> <span class="muted small">${tn(u.days, '{n} Tag', '{n} Tage')}</span></span>
+      <select class="role-pick" data-role="${u.id}" aria-label="${esc(t('Rolle'))}">${[['user', t('Benutzer')], ['kid', t('Kind (nur ansehen)')], ['admin', t('Admin')]].map(([v, l]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="check small fam-perm" title="${esc(t('Aktivitäten, die die Familie teilt, in diesem Logbuch zeigen'))}"><input type="checkbox" data-showshared="${u.id}" ${u.showShared ? 'checked' : ''}>${t('Geteilte zeigen')}</label>
+      <label class="check small fam-perm" title="${esc(t('Darf Familien-Verknüpfungen lösen und geteilte Aktivitäten entfernen'))}"><input type="checkbox" data-famperm="${u.id}" ${u.familyManage ? 'checked' : ''}>${t('Familie lösen')}</label>
       <button class="btn sm" data-reset="${u.id}" data-name="${esc(u.username)}">${t('Passwort setzen')}</button>
       ${u.id === App.user.id ? '' : `<button class="btn sm danger" data-del="${u.id}" data-name="${esc(u.username)}">${icon('trash')}</button>`}</div>`).join('');
     main.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
       if (!(await confirmDialog(t('Konto löschen?'), t('{name} und alle Tage und Tracks dieses Kontos werden gelöscht.', { name: b.dataset.name }), t('Löschen')))) return;
       try { await Api.del(`/api/users/${b.dataset.del}`); drawUsers(); } catch (e) { toast(e.message, true); }
+    }));
+    main.querySelectorAll('[data-role]').forEach((sel) => {
+      const was = sel.value;
+      sel.addEventListener('change', async () => {
+        try { await Api.put(`/api/users/${sel.dataset.role}/role`, { role: sel.value }); toast(t('Rolle geändert')); if (Number(sel.dataset.role) === App.user.id) location.reload(); } catch (e) { sel.value = was; toast(e.message, true); }
+      });
+    });
+    main.querySelectorAll('[data-showshared]').forEach((c) => c.addEventListener('change', async () => {
+      try {
+        await Api.put(`/api/users/${c.dataset.showshared}/show-shared`, { show: c.checked });
+        if (Number(c.dataset.showshared) === App.user.id) { ({ user: App.user } = await Api.get('/api/auth/me')); await loadDays(); }
+        toast(c.checked ? t('Geteilte Aktivitäten werden gezeigt') : t('Geteilte Aktivitäten ausgeblendet'));
+      } catch (e) { c.checked = !c.checked; toast(e.message, true); }
+    }));
+    main.querySelectorAll('[data-famperm]').forEach((c) => c.addEventListener('change', async () => {
+      try {
+        await Api.put(`/api/users/${c.dataset.famperm}/family-permission`, { allowed: c.checked });
+        if (Number(c.dataset.famperm) === App.user.id) ({ user: App.user } = await Api.get('/api/auth/me'));
+        toast(c.checked ? t('Familien-Berechtigung erteilt') : t('Familien-Berechtigung entzogen'));
+      } catch (e) { c.checked = !c.checked; toast(e.message, true); }
     }));
     main.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
       const pw = prompt(t('Neues Passwort für {name} (mind. 8 Zeichen):', { name: b.dataset.name }));
@@ -3971,7 +4032,7 @@ function viewAdmin(main) {
     const f = e.target; const err = main.querySelector('#user-error');
     err.hidden = true;
     try {
-      await Api.post('/api/users', { username: f.username.value, password: f.password.value, role: f.admin.checked ? 'admin' : 'user' });
+      await Api.post('/api/users', { username: f.username.value, password: f.password.value, role: f.role.value });
       f.reset();
       drawUsers();
       toast(t('Konto angelegt'));

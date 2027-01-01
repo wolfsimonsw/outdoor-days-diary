@@ -19,8 +19,11 @@ a log of their own – today or years later.
 
 From then on their log holds **every activity you entered them on, the earlier
 ones too** – the first ski day at two shows up in the account they get at ten.
-New ones arrive on their own, and when you change or delete yours, or take
-them off the crew, their copy follows.
+New ones arrive on their own, and when you change yours, their copy follows.
+
+It works both ways: paired accounts show up in each other's crew list by
+themselves (Leo's account has you under your user name), and what Leo logs
+with you as crew comes to your log the same way.
 
 ## Shared activities
 
@@ -29,8 +32,10 @@ An activity that came from someone else shows **shared by …** (*von … geteil
 - only whoever logged it can change it; tracks and map come along;
 - the crew reads from the other side: your "Anna, Leo" is "demo, Anna" in
   Leo's log;
-- **Remove from my log** (*Aus meinem Logbuch entfernen*) hides it for good –
-  the original stays;
+- **shared activities are permanent**: when you delete the original or take
+  Leo off its crew, or the pairing ends, his copy stays as it is (marked
+  *kept* / *fest*), tracks included; if the original moves to another date,
+  the copy moves along;
 - bulk edit leaves shared activities alone.
 
 When both of you logged the same day (same date and sport), nothing is copied:
@@ -41,8 +46,41 @@ link stays.
 
 ![A day logged by both: "Also there"](images/phone-family-also-there.webp)
 
-**Unpair** (*Verknüpfung lösen*) on either side ends it: the copies leave the
-other log, everything each of you logged yourself stays.
+## The family permission
+
+Unpairing (*Verknüpfung lösen*), removing a shared activity from a log (*Aus
+meinem Logbuch entfernen*), deleting a day that holds one, and deleting a paired
+crew member are only possible for an account with the **family permission**.
+An admin grants it per account under **More → Admin** (*Familie lösen*). Without
+it the buttons aren't there, so nothing a child – or you by mistake – does can
+empty their log. A request that was not answered yet can always be withdrawn or
+declined.
+
+When an account with the permission unpairs, the app asks whether the shared
+activities should go too; by default they stay in both logs.
+
+## A kid account: view only
+
+An admin can give an account the role **Kid (view only)** (*Kind (nur
+ansehen)*) under **More → Admin** – when creating it or later. A kid account
+sees its log, statistics, map, but can't add, change or
+delete anything: the buttons aren't there, and the server refuses it too. It can
+still change its own password, language and view settings, and accept a family
+pairing (the one thing it has to do once).
+
+## Showing or hiding shared activities
+
+**More → View → Show shared activities** (*Geteilte Aktivitäten zeigen*) – or
+per account under **More → Admin** (*Geteilte zeigen*) – hides the activities
+the family shared with that account from its log, lists and statistics. They
+stay stored (and keep following their originals) and come back when switched
+on again.
+
+## Switching it off
+
+**More → View → Family** (*Familie*) switches the family screens off for your
+account: pairing, the family dashboard, the family card and
+"Also there" disappear. Shared activities stay in your log either way.
 
 ## Family dashboard
 

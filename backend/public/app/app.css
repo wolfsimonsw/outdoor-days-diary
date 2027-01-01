@@ -1032,3 +1032,22 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .act-companions { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; padding: 8px 10px; margin: 4px 0 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .act-companions > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--accent); }
 .act-title .badge svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; }
+/* family 1.1.20: paired accounts in the crew list, the admin's permission box */
+.crewchip.fam { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.crewchip.fam > svg { color: var(--good); }
+.userrow { flex-wrap: wrap; }
+.fam-perm { margin: 0; white-space: nowrap; }
+/* a kid account only looks (1.1.20, body.readonly from loadDays): controls that would change data.
+   The write dialogs themselves are guarded in code (openForm, bulk dialogs, gear, passes, goals). */
+body.readonly #add-day, body.readonly [data-empty-add], body.readonly .empty-state a[href="#/import"],
+body.readonly [data-edit], body.readonly [data-edit-act], body.readonly [data-add-act], body.readonly [data-delete],
+body.readonly [data-rmtrack], body.readonly .act-tracks label.btn, body.readonly [data-unshare], body.readonly .approx-note,
+body.readonly #ds-select, body.readonly #ds-bulk, body.readonly #tb-select, body.readonly #tb-bulk,
+body.readonly #garmin-card, body.readonly section.card:has(a[href="#/import"]), body.readonly section.card:has(a[href="#/duplicates"]),
+body.readonly #crew-form, body.readonly #crew-from-days, body.readonly [data-crew-del],
+body.readonly [data-fam-link], body.readonly [data-fam-form], body.readonly [data-fam-unlink], body.readonly .fam-row:not(.ask) [data-fam-answer],
+body.readonly #gear-add, body.readonly #gear-add-empty, body.readonly #gear-edit, body.readonly #gear-serviced,
+body.readonly [data-pass-add], body.readonly button[data-pass-edit],
+body.readonly #tr-profile, body.readonly #tr-add-goal, body.readonly #tr-add-goal2, body.readonly .goal-preset,
+body.readonly .ro-hide { display: none !important; }
+.role-pick { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); max-width: 100%; }

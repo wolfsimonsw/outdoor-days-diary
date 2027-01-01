@@ -337,7 +337,8 @@ const TRACK_COLS = 'id, activity_id, day_id, filename, format, summary, bbox, st
 /** Adds the tracks of the originals of family copies (family.js) to `tracks`, as the copies' own. */
 function withSharedTracks(acts, tracks) {
   const q = db.prepare(`SELECT ${TRACK_COLS} FROM tracks WHERE activity_id = ? ORDER BY start_time`);
-  for (const c of acts) if (c.shared_from) for (const t of q.all(c.shared_from)) tracks.push({ ...t, activity_id: c.id, day_id: c.day_id });
+  const own = new Set(tracks.map((t) => t.activity_id));
+  for (const c of acts) if (c.shared_from && !own.has(c.id)) for (const t of q.all(c.shared_from)) tracks.push({ ...t, activity_id: c.id, day_id: c.day_id });
   return tracks;
 }
 
@@ -438,6 +439,7 @@ const mergeDays = db.transaction((userId, keepId, fromId) => {
   const keep = getDay(userId, keepId);
   const from = getDay(userId, fromId);
   if (!keep || !from || keep.id === from.id) throw new InputError('Two different days of yours are needed');
+  if (db.prepare('SELECT 1 FROM activities WHERE day_id = ? AND shared_from IS NOT NULL').get(from.id)) throw new InputError(SHARED_MSG);
   let pos = db.prepare('SELECT COALESCE(MAX(position), -1) AS p FROM activities WHERE day_id = ?').get(keep.id).p;
   for (const a of db.prepare('SELECT id FROM activities WHERE day_id = ? ORDER BY position, id').all(from.id)) {
     db.prepare('UPDATE activities SET day_id = ?, position = ? WHERE id = ?').run(keep.id, ++pos, a.id);

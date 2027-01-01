@@ -51,13 +51,15 @@ router.post('/logout', requireAuth, (req, res) => {
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
-// The account's own display settings: { skiTab?: bool, south?: bool } –
-// south = southern hemisphere, ski seasons are calendar years.
+// The account's own display settings: { skiTab?: bool, south?: bool, family?: bool } –
+// south = southern hemisphere, ski seasons are calendar years; family = the
+// family screens (pairing, dashboard; shared data stays either way);
+// showShared = the family's shared activities in this log (kept either way).
 router.put('/prefs', requireAuth, (req, res) => {
   const b = req.body || {};
-  const cols = { skiTab: 'ski_tab', south: 'south' };
+  const cols = { skiTab: 'ski_tab', south: 'south', family: 'family', showShared: 'show_shared' };
   const keys = Object.keys(cols).filter((k) => k in b);
-  if (!keys.length) return res.status(400).json({ error: 'skiTab or south is required' });
+  if (!keys.length) return res.status(400).json({ error: 'skiTab, south or family is required' });
   for (const k of keys) if (typeof b[k] !== 'boolean') return res.status(400).json({ error: `${k} must be true or false` });
   for (const k of keys) db.prepare(`UPDATE users SET ${cols[k]} = ? WHERE id = ?`).run(b[k] ? 1 : 0, req.user.id);
   res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)) });

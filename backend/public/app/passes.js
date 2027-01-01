@@ -143,7 +143,7 @@ function passCardHtml(period, kind = 'season', sport = 'ski') {
         <td>${fmtEuro(s.total)}</td><td>${fmtInt(s.days)}</td><td><b>${fmtEuro(s.perDay, true)}</b></td></tr>`).join('')}</tbody></table></div></section>`;
   }
   const list = passesFor(period, kind, sport);
-  if (!list.length && sport !== 'ski') return '';
+  if (!list.length && (sport !== 'ski' || readOnly())) return '';
   if (!list.length) {
     const used = passNamesUsed(period);
     const known = used.find((n) => /^ftt$|^freizeitticket/i.test(n)) || used[0];
@@ -186,6 +186,7 @@ function wirePassCards(root) {
 
 /** Add or edit a season pass (drawer). */
 function openPassForm(pass, season = currentSeason()) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const cur = pass || { season, name: 'FTT', price: null, family: false, members: [], day_price: null, valid_from: null, valid_to: null };
   if (!pass) [cur.valid_from, cur.valid_to] = presetDates(PASS_PRESETS[0], season);
   const seasons = [...new Set([...periods('season', sportDays('ski')), currentSeason(), seasonLabel(seasonStart(currentSeason()) + 1), cur.season])].sort().reverse();

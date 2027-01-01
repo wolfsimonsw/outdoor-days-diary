@@ -360,6 +360,7 @@ async function reloadTraining() {
 }
 
 function openGoalForm(goal) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const g = goal || { metric: 'activities', period: 'week', target: 3 };
   const { el } = openDrawer(`
     <div class="drawer-head">
@@ -411,6 +412,7 @@ function openGoalForm(goal) {
 }
 
 function openTrainingProfile(D) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const p = D.profile.saved || {};
   const derived = D.profile;
   const { el } = openDrawer(`

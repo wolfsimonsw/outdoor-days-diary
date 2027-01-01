@@ -63,6 +63,7 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use((err, req, res, next) => {
   if (err instanceof InputError) return res.status(400).json({ error: err.message, code: 'invalid' });
+  if (err.httpStatus) return res.status(err.httpStatus).json({ error: err.message, code: err.code });
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File too large', code: 'too_large' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
   console.error(err);

@@ -198,6 +198,7 @@ function viewGearItem(main, g) {
 
 /* ---------------- add / edit ---------------- */
 function openGearForm(g = null) {
+  if (readOnly()) return; // a kid account only looks (1.1.20)
   const kinds = GEAR_KINDS;
   const cur = g || { name: '', kind: 'ski', brand: '', notes: '', bought: '', retired: '', start_km: null, start_days: null, start_hours: null, life_value: null, life_unit: null, service_value: null, service_unit: null, serviced_at: '', defaults: [] };
   const unitSel = (name, val) => `<select name="${name}"><option value="">–</option>${Object.keys(GEAR_UNITS).map((k) => `<option value="${k}" ${k === val ? 'selected' : ''}>${esc(GEAR_UNITS[k].label())}</option>`).join('')}</select>`;

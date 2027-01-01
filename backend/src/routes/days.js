@@ -42,7 +42,10 @@ router.use(requireAuth);
 // the family copies are brought up to date first; "also there" is added per activity
 router.get('/', (req, res) => {
   family.syncShared(req.user.id);
-  res.json(family.attachCompanions(req.user.id, store.listDays(req.user.id)));
+  let days = family.attachCompanions(req.user.id, store.listDays(req.user.id));
+  // shared activities switched off for this account: left out (they stay stored)
+  if (!req.user.showShared) days = days.map((d) => ({ ...d, activities: d.activities.filter((a) => !a.shared_from) })).filter((d) => d.activities.length);
+  res.json(days);
 });
 
 router.get('/place-proposals', (req, res) => res.json(placeGuess.proposals(req.user.id)));
@@ -126,6 +129,7 @@ router.post('/bulk-details', (req, res) => {
   try {
     res.json({ updated: store.bulkSetDetails(req.user.id, req.body?.activities, req.body?.details) });
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
@@ -138,6 +142,7 @@ const saveOne = (req, res, actId = null) => {
     if (req.body?.applyPinToSameLocation) applyPin(req.user.id, dayId);
     res.status(actId == null ? 201 : 200).json(store.dayWithActivities(store.getDay(req.user.id, dayId)));
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
@@ -150,18 +155,23 @@ router.post('/bulk-edit', (req, res) => {
   try {
     res.json({ updated: store.bulkEditActivities(req.user.id, req.body) });
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
 });
 router.post('/bulk-delete', (req, res) => {
   try {
+    // removing a family copy needs the permission (throws); it is not copied again
     // a deleted family copy is not copied again
-    if (Array.isArray(req.body?.activities)) family.hide(req.user.id, req.body.activities.map(Number));
-    const { deleted, daysDeleted, tracks } = store.bulkDeleteActivities(req.user.id, req.body?.activities);
+    const { deleted, daysDeleted, tracks } = db.transaction(() => {
+      if (Array.isArray(req.body?.activities)) family.hide(req.user.id, req.body.activities.map(Number));
+      return store.bulkDeleteActivities(req.user.id, req.body?.activities);
+    })();
     store.deleteTrackFiles(tracks);
     res.json({ deleted, daysDeleted });
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
@@ -173,6 +183,7 @@ router.post('/:id/merge', (req, res) => {
     const id = store.mergeDays(req.user.id, Number(req.params.id), Number(req.body?.from));
     res.json(store.dayWithActivities(store.getDay(req.user.id, id)));
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
@@ -187,6 +198,7 @@ router.post('/:id/merge-activities', (req, res) => {
     store.mergeActivities(req.user.id, keep.id, Number(req.body?.drop));
     res.json(store.dayWithActivities(day));
   } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
     if (e instanceof store.InputError) return res.status(400).json({ error: e.message });
     throw e;
   }
@@ -196,7 +208,12 @@ router.delete('/:id', (req, res) => {
   const day = store.getDay(req.user.id, req.params.id);
   if (!day) return res.status(404).json({ error: 'Not found' });
   const tracks = db.prepare('SELECT id, format FROM tracks WHERE day_id = ?').all(day.id);
-  family.hide(req.user.id, db.prepare('SELECT id FROM activities WHERE day_id = ?').all(day.id).map((a) => a.id));
+  try {
+    family.hide(req.user.id, db.prepare('SELECT id FROM activities WHERE day_id = ?').all(day.id).map((a) => a.id));
+  } catch (e) {
+    if (e instanceof family.FamilyPermissionError) return res.status(403).json({ error: e.message, code: 'family_permission' });
+    throw e;
+  }
   db.prepare('DELETE FROM days WHERE id = ?').run(day.id);
   store.deleteTrackFiles(tracks);
   res.json({ ok: true });

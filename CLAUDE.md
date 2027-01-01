@@ -232,14 +232,32 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   account answers `POST /api/crew/links/:id { accept }`; unique per crew
   member and per owner + account; `PUT/DELETE /api/crew/:id/link`, `GET
   /api/crew/family`). The paired account gets **copies**: rows in its own
-  `activities` with `shared_from` = the original's id, for every owner
-  activity whose squad holds the crew name (any case) – old ones too.
+  `activities` with `shared_from` = the original's id and `shared_by` = the
+  owner, for every owner activity whose squad holds the crew name (any case) –
+  old ones too. Both ways (1.1.20): each side's activities tagged with the name
+  the other side uses for it (`partners(other).get(me)`: the crew name, or
+  the owner's user name) are copied.
   `syncShared(userId)` reconciles them on every GET /api/days (no hooks in
   the write or import paths): inserts missing ones (joining the user's day of
-  that date, else a new day with source 'shared'), updates changed ones,
-  drops stale ones (and a day left empty). No copy when the user has an own
-  activity of that date and sport (it is linked instead); a copy the user
-  deletes lands in `shared_hidden` and never comes back. The copy's squad is
+  that date, else a new day with source 'shared'), updates changed ones, moves
+  ones whose original changed date. **Copies are permanent** (1.1.20, the
+  user's rule): an original deleted or untagged, or the pairing ended, leaves
+  the copy as it is ("frozen", `shared.frozen` in the answer, badge "fest");
+  before the owner deletes originals, `hide()` syncs the partners so a copy
+  exists. Only a copy covered by an own activity of the same date and sport
+  goes (no copy is made then either: "also there"). Unpairing an accepted
+  pairing (either side), removing copies (bulk delete, day delete, PUT of a
+  day) and deleting a paired crew member need `users.family_manage` – the
+  family permission an admin grants per account (`PUT /api/users/:id/
+  family-permission { allowed }`, Admin → "Familie lösen"); else 403 `code:
+  'family_permission'`. Unpairing takes the copies along only when asked
+  (`?copies=remove` / `removeCopies`, both sides); a removed copy lands in
+  `shared_hidden` and never comes back. Paired accounts are always in the
+  crew list (GET /api/crew adds `{ id: null, name, family: true }` for
+  partners not saved; a paired crew member has `family: true`). `users.family`
+  (default on, Mehr → Ansicht "Familie", `PUT /api/auth/prefs { family }`):
+  shows/hides the family screens (pairing card, dashboard, ski
+  card, "Auch dabei"); the sharing itself goes on either way. The copy's squad is
   the owner's name + the others, minus the user. Copies are read-only
   (`assertNotShared` in saveActivity, bulk edits, merges; the PUT of a day
   keeps them as they are) and show the original's tracks (`withSharedTracks`,
@@ -250,8 +268,24 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   /api/crew/family/stats` (paired accounts' activities in short); the
   browser counts (family.js: per season/year `localStorage.odd_fam_kind` /
   `odd_fam_period_<kind>`; crew without an account from the user's own
-  squads). Unpairing (either side) or deleting the crew member drops the
-  copies.
+  squads). A copy whose original still tags the user follows it (a new date
+  moves the copy, same id); when originals are deleted, their copies first get
+  their own copy of the tracks (`keepTracks`: rows + files). Merging a day that
+  holds copies is refused. Permission errors carry `httpStatus` 403 (index.js
+  error handler). `users.show_shared` (default on; Mehr → Ansicht "Geteilte
+  Aktivitäten zeigen", `PUT /api/auth/prefs { showShared }`, and per account
+  under Admin "Geteilte zeigen", `PUT /api/users/:id/show-shared`): off leaves
+  the copies out of GET /api/days (they stay stored and synced).
+- Roles (1.1.20): `users.role` admin | user | kid. A **kid** account only
+  looks: `requireAuth` (auth.js, `kidMayWrite`) refuses every non-GET with 403
+  `code: 'read_only'` except logout, password, prefs, accepting a pairing
+  (`accept: true` only) – one place, so new routes are
+  covered. The app sets `body.readonly` (`readOnly()` in app.js): write dialogs
+  return early (openForm, bulkDialog, dayBulkDialog, openGearForm,
+  openPassForm, openGoalForm, openTrainingProfile, mountGarmin), #/import and #/duplicates fall back to Mehr, and the remaining
+  write controls are hidden by the `body.readonly` block in app.css – add a new
+  write control's selector there. Admin → Benutzer: role per account (`PUT
+  /api/users/:id/role`; the last admin stays one) and on creation.
 - Calendar (Skisaison / overview, `periodCalendar` in charts.js): exact days
   in the grid; month-only days (older Excel logs: "Resort (Jan)") as a month
   strip under it, undated ones as chips below the legend (1.1.19 – before they
