@@ -65,13 +65,21 @@ few percent of one core for a 1080p video, 15–20 % for a 100 Mbit/s 4K
 original. So stutter almost always comes from the **video file itself**:
 
 - **Immich plays the original when it made no copy of its own.** With Immich's
-  default transcode policy ("required") a 4K or high-bitrate H.264 video from
-  a phone or action cam is *not* converted – the browser gets the full
-  50–100 Mbit/s file. In Immich: *Administration → Settings → Video
-  Transcoding Settings → Transcode policy* **"Optimal"** (converts everything
-  above the target resolution, default 720p – 1080p is a good middle), then
-  run *Administration → Jobs → Transcode videos → Missing*. After that every
-  video plays from Immich's smaller copy – in Immich's own app too.
+  default transcode policy (*Only videos not in an accepted format*) a 4K or
+  high-bitrate H.264 video from a phone or action cam is *not* converted – the
+  browser gets the full 50–100 Mbit/s file. In Immich: *Administration →
+  Settings → Video Transcoding Settings*:
+  1. **Transcode policy:** *Videos higher than target resolution or not in an
+     accepted format* (called `optimal` in Immich's config file).
+  2. **Target resolution:** 1080p is a good middle (default 720p).
+  3. Save, then run *Administration → Jobs → Transcode videos → Missing*.
+
+  The other choices: *Don't transcode any videos*, *Videos higher than max
+  bitrate or not in an accepted format* (also fine if you set a max bitrate),
+  *All videos*.
+
+  After that every video plays from Immich's smaller copy – in Immich's own
+  app too. The exact wording can differ a little between Immich versions.
 - **Immich on a Raspberry Pi** converts slowly (no hardware encoder Immich can
   use) – the job takes long, but it runs once per video.
 - **The device playing it:** a browser on a Raspberry Pi can't decode 4K

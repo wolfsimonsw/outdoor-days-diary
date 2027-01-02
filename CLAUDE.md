@@ -366,7 +366,7 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   Content-Range passed through, same-host redirects only (the key goes along);
   sw.js leaves /api/immich/* alone (static routing `addRoutes` where
   supported). Video stutter is nearly always Immich serving the original
-  (transcode policy "required" keeps 4K H.264) – documented in the wiki page.
+  (Immich's default transcode policy "Only videos not in an accepted format", config value `required`, keeps 4K H.264; the fix is "Videos higher than target resolution or not in an accepted format" = `optimal` – name the UI labels in docs, not the config values) – documented in the wiki page.
 - Dive logs (1.2.5, `dive-import.js`, `parsers/dive-log.js`; Import card "Tauchcomputer / Logbuch",
   `POST /api/dives/import?mode=preview|import`, stateless like Skiline). Formats: UDDF (SI units:
   depth m, temperature **Kelvin**, pressure **Pascal**, volume **m³** – values that clearly are °C /
