@@ -888,7 +888,11 @@ once a season.
   `env(safe-area-inset-*)` on the topbar/drawer (top), bottom nav, drawer body and
   main (bottom), body/nav/drawer (left/right: landscape notch); `html` carries the
   page background so no white or black strip shows. Chromium can't emulate
-  Safari here – the user checks on an iPhone.
+  Safari here – the user checks on an iPhone. Full-screen dialogs on phones (Immich
+  lightbox, duplicate compare, big map, API key dialog; 1.2.19) take `height: 100%` of
+  the overlay (fixed, inset 0 = the real screen), never `100dvh` – in the home-screen app
+  the two differ and the centred box slid under the status bar – and pad by the top and
+  bottom safe-area insets; the black lightbox adds a `box-shadow` spread so no strip shows.
 - **Long words (1.2.17):** browsers don't hyphenate capitalised words (all type
   names), so `hyphens: auto` can't save a narrow card – `overflow-wrap:
   break-word` then cut "Snowboardi|ng". Size the box so the longest word fits
