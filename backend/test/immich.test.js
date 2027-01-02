@@ -20,7 +20,9 @@ const immich = require('../src/immich');
 const KEY = 'made-up-immich-key-AbCd';
 const KEY_NO_VIEW = 'made-up-search-only-key-WxYz';
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc000000301010018dd8db40000000049454e44ae426082', 'hex');
-const VIDEO = Buffer.alloc(1000, 7);
+// 3 MB, no two neighbouring bytes alike: big enough to stream in many chunks
+const VIDEO = Buffer.alloc(3 * 1024 * 1024);
+for (let i = 0; i < VIDEO.length; i++) VIDEO[i] = i % 251;
 
 const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // the made-up place: around 47.0 N / 11.0 E; "far" = 150 km away
@@ -48,6 +50,7 @@ const ASSETS = [
 
 const searches = [];
 let mock; let mockServer; let mockUrl; let app; let server; let base;
+let extDomain = ''; // Immich's "External domain" setting of the stand-in
 let hang = false; // the stand-in takes calls but never answers (a machine gone half-way)
 let userId; let token; let otherId; let otherToken;
 const ids = {};
@@ -58,6 +61,7 @@ test.before(async () => {
   mock.use(express.json());
   mock.get('/api/server/ping', (req, res) => res.json({ res: 'pong' }));
   mock.get('/api/server/version', (req, res) => res.json({ major: 4, minor: 0, patch: 1 }));
+  mock.get('/api/server/config', (req, res) => res.json({ externalDomain: extDomain, isInitialized: true }));
   const auth = (req, res, next) => {
     const k = req.get('x-api-key');
     if (k !== KEY && k !== KEY_NO_VIEW) return res.status(401).json({ message: 'Invalid API key' });
@@ -181,7 +185,7 @@ test('activityWindow: hand times, track, open end, no date', () => {
 
 test('settings: validation, key check, key never sent back', async () => {
   let r = await req('GET', '/api/immich/settings');
-  assert.deepStrictEqual(r.data, { configured: false, url: '', enabled: false, radius_km: 5, key_last4: null });
+  assert.deepStrictEqual(r.data, { configured: false, url: '', web_url: '', link_base: '', link_source: null, link_warn: false, enabled: false, radius_km: 5, key_last4: null });
   r = await req('PUT', '/api/immich/settings', { url: 'javascript:alert(1)', api_key: KEY });
   assert.strictEqual(r.status, 400);
   r = await req('PUT', '/api/immich/settings', { url: mockUrl });
@@ -200,7 +204,8 @@ test('settings: validation, key check, key never sent back', async () => {
   r = await req('PUT', '/api/immich/settings', { url: `${mockUrl}/api/`, api_key: KEY, radius_km: 3 });
   assert.strictEqual(r.status, 200, JSON.stringify(r.data));
   const { status, ...rest } = r.data;
-  assert.deepStrictEqual(rest, { configured: true, url: mockUrl, enabled: true, radius_km: 3, key_last4: 'AbCd', server_version: '4.0.1' });
+  // 127.0.0.1: a browser on another machine can't open that – link_warn
+  assert.deepStrictEqual(rest, { configured: true, url: mockUrl, web_url: '', link_base: mockUrl, link_source: 'url', link_warn: true, enabled: true, radius_km: 3, key_last4: 'AbCd', server_version: '4.0.1' });
   assert.strictEqual(status.online, true);
   r = await req('GET', '/api/immich/settings');
   assert.ok(!JSON.stringify(r.data).includes(KEY));
@@ -286,6 +291,21 @@ test('tickets: thumbnail and video without the bearer header, Range passed throu
   assert.strictEqual(r.status, 206);
   assert.strictEqual(r.headers.get('content-range'), `bytes 10-19/${VIDEO.length}`);
   assert.strictEqual((await r.arrayBuffer()).byteLength, 10);
+  // a browser's first request (open end) and a seek: 206 with Immich's Content-Range, exact bytes
+  r = await fetch(`${base}/api/immich/assets/${uuid(3)}/video?t=${data.ticket}`, { headers: { Range: 'bytes=0-' } });
+  assert.strictEqual(r.status, 206);
+  assert.strictEqual(r.headers.get('content-range'), `bytes 0-${VIDEO.length - 1}/${VIDEO.length}`);
+  assert.strictEqual(r.headers.get('content-length'), String(VIDEO.length));
+  assert.strictEqual(r.headers.get('accept-ranges'), 'bytes');
+  assert.strictEqual(r.headers.get('content-encoding'), null); // never compressed here
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(VIDEO));
+  r = await fetch(`${base}/api/immich/assets/${uuid(3)}/video?t=${data.ticket}`, { headers: { Range: 'bytes=2000000-' } });
+  assert.strictEqual(r.status, 206);
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(VIDEO.subarray(2000000)));
+  // without Range: the whole file, 200
+  r = await fetch(`${base}/api/immich/assets/${uuid(3)}/video?t=${data.ticket}`);
+  assert.strictEqual(r.status, 200);
+  assert.ok(Buffer.from(await r.arrayBuffer()).equals(VIDEO));
   r = await fetch(`${base}/api/immich/assets/not-an-id/thumbnail?t=${data.ticket}`);
   assert.strictEqual(r.status, 404);
   r = await fetch(`${base}/api/immich/assets/${uuid(999)}/thumbnail?t=${data.ticket}`);
@@ -314,6 +334,44 @@ test('plain http and URLs without a scheme (LAN, Tailscale)', () => {
   assert.strictEqual(immich.normalizeUrl('ftp://example.org'), null);
 });
 
+test('links for the browser: web_url › Immich\'s external domain › url, port kept', async () => {
+  assert.strictEqual(immich.serverOnlyUrl('http://immich-server:2283'), true); // Docker service name
+  assert.strictEqual(immich.serverOnlyUrl('http://localhost:2283'), true);
+  assert.strictEqual(immich.serverOnlyUrl('http://127.0.0.1:2283'), true);
+  assert.strictEqual(immich.serverOnlyUrl('http://[::1]:2283'), true);
+  assert.strictEqual(immich.serverOnlyUrl('http://192.168.1.20:2283'), false);
+  assert.strictEqual(immich.serverOnlyUrl('https://photos.example.org'), false);
+  assert.strictEqual(immich.serverOnlyUrl('http://[fd7a:115c::5]:2283'), false);
+  const linkOf = async () => (await req('GET', `/api/immich/activities/${ids.span}`)).data.assets.find((a) => a.id === uuid(1)).web_url;
+  // nothing set: the API address, with its port
+  assert.strictEqual(await linkOf(), `${mockUrl}/photos/${uuid(1)}`);
+  // Immich has an external domain: used after the next check
+  extDomain = 'https://photos.example.org/';
+  let r = await req('PUT', '/api/immich/settings', { test: true });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+  assert.strictEqual(r.data.link_base, 'https://photos.example.org');
+  assert.strictEqual(r.data.link_source, 'immich');
+  assert.strictEqual(r.data.link_warn, false);
+  assert.strictEqual(await linkOf(), `https://photos.example.org/photos/${uuid(1)}`);
+  // typed in: wins, port kept, no check from the server (only the browser reaches it)
+  r = await req('PUT', '/api/immich/settings', { web_url: 'nas.example.lan:2283/' });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+  assert.strictEqual(r.data.web_url, 'http://nas.example.lan:2283');
+  assert.strictEqual(r.data.link_source, 'web_url');
+  assert.strictEqual(r.data.url, mockUrl); // the API address stays
+  assert.strictEqual(await linkOf(), `http://nas.example.lan:2283/photos/${uuid(1)}`);
+  r = await req('PUT', '/api/immich/settings', { web_url: 'ftp://nas.example.lan' });
+  assert.strictEqual(r.status, 400);
+  r = await req('GET', '/api/immich/settings');
+  assert.strictEqual(r.data.web_url, 'http://nas.example.lan:2283');
+  // emptied: back to automatic
+  extDomain = '';
+  r = await req('PUT', '/api/immich/settings', { web_url: '', test: true });
+  assert.strictEqual(r.data.web_url, '');
+  assert.strictEqual(r.data.link_base, mockUrl);
+  assert.strictEqual(await linkOf(), `${mockUrl}/photos/${uuid(1)}`);
+});
+
 test('switched off → off', async () => {
   let r = await req('PUT', '/api/immich/settings', { enabled: false });
   assert.strictEqual(r.data.enabled, false);
@@ -330,6 +388,7 @@ test('Immich offline: stale answers, breaker, unavailable, fast media', async ()
   assert.ok(!r.data.stale);
   // the machine stops answering: the last good answer, marked stale, within the timeout
   hang = true;
+  await new Promise((r) => setTimeout(r, 5)); // past IMMICH_FRESH_MS (1 ms): the next call asks Immich
   let t0 = Date.now();
   r = await req('GET', `/api/immich/day/${ids.day14}`);
   assert.ok(Date.now() - t0 < 5000, 'answers fast');

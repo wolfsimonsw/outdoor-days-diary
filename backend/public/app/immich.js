@@ -1,7 +1,9 @@
 /* Immich (1.2.0): photos and videos from the user's own Immich server, shown
    on the activities they were taken at (server: immich.js, routes/immich.js).
    - Mehr: immichSettingsCardHtml() + wireImmichCard(main) – URL, API key,
-     radius, on/off; per account, the key stays on the server.
+     radius, on/off; per account, the key stays on the server. 1.2.18: an
+     optional second address for the "In Immich öffnen" links (web_url), for
+     when the first one only works for this server (Docker name, localhost).
    - Day view: mountDayPhotos(el, day) fills each activity's
      `.act-photos[data-photos="<id>"]` with a strip of thumbnails; a tap opens
      the lightbox (picture or video, prev/next, swipe, Escape).
@@ -36,7 +38,7 @@ function immichMessage(e) {
     immich_http: () => t('Immich hat mit einem Fehler geantwortet – versuch es später nochmal.'),
   }[e?.code];
   if (m) return m();
-  if (/^Invalid Immich URL/.test(e?.message || '')) return t('Bitte eine Adresse mit http:// oder https:// eintragen.');
+  if (/^Invalid Immich (URL|link address)/.test(e?.message || '')) return t('Bitte eine Adresse mit http:// oder https:// eintragen.');
   if (/^Radius must be/.test(e?.message || '')) return t('Der Umkreis muss zwischen 0,1 und 100 km liegen.');
   return e?.message || String(e);
 }
@@ -81,6 +83,8 @@ function wireImmichCard(main) {
     head(st);
     box.innerHTML = `<form class="form imm-form" autocomplete="off">
         <label class="field full"><span>${t('Immich-Adresse')}</span><input name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.20:2283" value="${esc(st.url || '')}" required></label>
+        <label class="field full"><span>${t('Adresse für Links im Browser (optional)')}</span><input name="web_url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${esc(st.configured && st.link_base && st.link_source !== 'web_url' ? t('leer = {addr}', { addr: st.link_base }) : 'https://photos.example.org')}" value="${esc(st.web_url || '')}"></label>
+        ${st.link_warn ? `<p class="full small imm-linkwarn">${esc(t('„In Immich öffnen“ führt gerade zu {addr}. Das ist oft eine Adresse nur für diesen Server (Docker-Name, localhost) – klappt der Link nicht, trag oben die Adresse ein, unter der du Immich im Browser öffnest (mit Port, z. B. http://192.168.1.20:2283).', { addr: st.link_base }))}</p>` : ''}
         <label class="field"><span>${t('API-Schlüssel')}</span><input name="key" type="password" autocomplete="new-password" spellcheck="false" placeholder="${st.configured ? esc(`…${st.key_last4} · ${t('leer = behalten')}`) : ''}" ${st.configured ? '' : 'required'}></label>
         <label class="field"><span>${t('Umkreis (km)')}</span><input name="radius" type="number" min="0.1" max="100" step="0.1" inputmode="decimal" value="${esc(String(st.radius_km ?? 5))}" required></label>
         ${st.configured ? `<label class="check full"><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}>${t('Fotos und Videos bei den Aktivitäten zeigen')}</label>` : ''}
@@ -92,6 +96,7 @@ function wireImmichCard(main) {
         </div>
       </form>
       <p class="muted small imm-help">${t('Den Schlüssel legst du in Immich an: Kontoeinstellungen → API-Schlüssel → Neuer API-Schlüssel. Er braucht die Berechtigungen <b>asset.read</b> (suchen) und <b>asset.view</b> (Vorschaubilder, Videos) – oder „all“.')}</p>
+      <p class="muted small imm-help">${t('Die Links „In Immich öffnen“ gehen an die Adresse für Links im Browser – leer: an Immichs „Externe Domain“ (Administration → Einstellungen → Server), sonst an die Immich-Adresse. Nötig, wenn die Immich-Adresse nur für diesen Server gilt (z. B. http://immich-server:2283 im Docker-Netz oder localhost).')}</p>
       <p class="muted small imm-help">${t('http:// ist im eigenen Netz oder im Tailnet in Ordnung (z. B. http://192.168.1.20:2283 oder http://immich:2283) – dieser Server holt die Bilder selbst von Immich.')}</p>
       <p class="muted small imm-help">${t('Gilt nur für dein Konto. Der Schlüssel liegt auf diesem Server (auch in den Backups) und wird nie wieder angezeigt; Bilder laufen über diesen Server, Immich muss für ihn erreichbar sein.')}</p>
       <p class="muted small imm-help">${t('Gezeigt wird, was während einer Aktivität (±15 Min.) im Umkreis aufgenommen wurde – ohne GPS (z. B. Actioncam) nur nach der Zeit. Aktivitäten ohne Uhrzeit und Track: der ganze Tag, nur mit GPS am Ort.')}</p>`;
@@ -123,7 +128,7 @@ function wireImmichCard(main) {
     f.addEventListener('submit', (e) => {
       e.preventDefault();
       const radius = Number(String(f.radius.value).replace(',', '.'));
-      const body = { url: f.url.value.trim(), radius_km: radius };
+      const body = { url: f.url.value.trim(), web_url: f.web_url.value.trim(), radius_km: radius };
       if (f.key.value.trim()) body.api_key = f.key.value.trim();
       if (f.enabled) body.enabled = f.enabled.checked;
       put(body, st.configured ? t('Gespeichert') : t('Mit Immich verbunden'));

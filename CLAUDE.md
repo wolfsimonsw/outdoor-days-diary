@@ -30,7 +30,7 @@ backend/src/backup.js         built-in backups (tar of SQLite snapshot + tracks/
 backend/src/routes/crew.js    the user's saved crew (family/friends); pairing endpoints (family.js)
 backend/src/family.js         family (1.1.18): crew member ↔ account pairing, read-only copies of
                               tagged activities, "also there" links, family dashboard data
-backend/src/immich.js         Immich (1.2.0, per user: immich_settings url/key/enabled/radius_km; key
+backend/src/immich.js         Immich (1.2.0, per user: immich_settings url/web_url/key/enabled/radius_km; key
                               never sent back, only its last 4): matching photos/videos to activities
                               (pure functions); routes/immich.js (settings, /day/:id matches, media
                               proxy with tickets); public/app/immich.js (Mehr card, strips, lightbox)
@@ -355,6 +355,18 @@ backend/test/                 node:test; builds synthetic FIT/GPX files
   unverified; a refused key is always refused. Media go through the server
   with short-lived tickets (`POST /api/immich/ticket`). Tests: a stand-in
   Immich on port 0 with made-up assets (test/immich.test.js).
+  1.2.18: **two addresses** – `url` is where this server reaches Immich,
+  the lightbox's "In Immich öffnen" (`<base>/photos/<id>`, Immich's web route
+  in v4) uses `linkBase`: `web_url` (optional, typed in, never checked from
+  the server) › Immich's external domain (`GET /api/server/config`, no key,
+  asked at most hourly, also on save/test/ping) › `url`; `link_warn` when
+  that is localhost/loopback/a one-word (Docker) host. The media proxy uses
+  node:http with keep-alive agents (no fetch + Readable.fromWeb: ~30 % less
+  JS CPU per byte, 256 KB highWaterMark), pipeline backpressure, 206 +
+  Content-Range passed through, same-host redirects only (the key goes along);
+  sw.js leaves /api/immich/* alone (static routing `addRoutes` where
+  supported). Video stutter is nearly always Immich serving the original
+  (transcode policy "required" keeps 4K H.264) – documented in the wiki page.
 - Dive logs (1.2.5, `dive-import.js`, `parsers/dive-log.js`; Import card "Tauchcomputer / Logbuch",
   `POST /api/dives/import?mode=preview|import`, stateless like Skiline). Formats: UDDF (SI units:
   depth m, temperature **Kelvin**, pressure **Pascal**, volume **m³** – values that clearly are °C /

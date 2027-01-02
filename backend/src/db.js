@@ -171,10 +171,14 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS milestones_user ON milestones(user_id, crew_id);
   -- Immich (1.2.0, immich.js): per user, the photo server whose pictures and
   -- videos show on the activities they were taken at. The key is never sent
-  -- back to the browser (only its last 4 characters).
+  -- back to the browser (only its last 4 characters). url = where this server
+  -- reaches Immich; web_url (1.2.18, optional) = the address for the browser's
+  -- "open in Immich" links when the browser can't use url (NULL = Immich's own
+  -- external domain, else url).
   CREATE TABLE IF NOT EXISTS immich_settings (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     url TEXT NOT NULL,
+    web_url TEXT,
     api_key TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     radius_km REAL NOT NULL DEFAULT 5,
@@ -401,6 +405,9 @@ function migrate() {
   if (!userCols.includes('show_shared')) db.exec('ALTER TABLE users ADD COLUMN show_shared INTEGER NOT NULL DEFAULT 1');
   // milestones found automatically in the log (1.2.4; off = only recorded ones count)
   if (!userCols.includes('ms_auto')) db.exec('ALTER TABLE users ADD COLUMN ms_auto INTEGER NOT NULL DEFAULT 1');
+  // Immich: the address for links in the browser (1.2.18)
+  const immCols = db.prepare('PRAGMA table_info(immich_settings)').all().map((c) => c.name);
+  if (!immCols.includes('web_url')) db.exec('ALTER TABLE immich_settings ADD COLUMN web_url TEXT');
   // gear: purchase price (1.1.7)
   const gearCols = db.prepare('PRAGMA table_info(gear)').all().map((c) => c.name);
   if (!gearCols.includes('price')) db.exec('ALTER TABLE gear ADD COLUMN price REAL');

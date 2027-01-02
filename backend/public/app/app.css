@@ -1249,6 +1249,7 @@ body.readonly .ro-hide { display: none !important; }
 /* the Mehr card */
 .imm-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .imm-help { margin: 10px 0 0; }
+.imm-linkwarn { margin: 0; color: var(--warn); }
 .imm-help b { color: var(--text); font-weight: 600; }
 @media (pointer: coarse) { .imm-nav { width: 48px; } }
 /* ---- Immich offline states (immich.js): append after the Immich block ---- */

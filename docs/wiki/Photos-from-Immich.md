@@ -22,6 +22,24 @@ so inside your home network or your tailnet that's fine:
 `http://192.168.1.20:2283`, `http://immich:2283` (Tailscale MagicDNS) or
 `https://immich.your-tailnet.ts.net`. Without `http://` the app adds it.
 
+### Address for links in the browser (Adresse für Links im Browser)
+
+**Open in Immich** opens the picture in Immich's own web app
+(`<address>/photos/<id>`) – that is your **browser** going there, not the
+app's server. So the link needs an address your browser can reach, with its
+port. The app picks, in this order:
+
+1. **Address for links in the browser** (optional field in the card), e.g.
+   `http://192.168.1.20:2283` or `https://photos.example.org`;
+2. Immich's own **External domain** (in Immich: *Administration → Settings →
+   Server → External domain*), if you set one there;
+3. the **Immich address** above.
+
+Fill in the field when the Immich address only works for the app's server –
+typically when both run in Docker: `http://immich-server:2283` (a container
+name) or `http://localhost:2283` mean nothing to your phone's browser. The
+card warns you when the links would go to such an address.
+
 ## What shows up
 
 - **Activities with a start and end** (typed in, or from a track): photos taken
@@ -34,7 +52,35 @@ so inside your home network or your tailnet that's fine:
 - Entries with only a month (older logs) get no photos.
 
 Tap a picture for the full-screen view: swipe or use the arrows, videos play
-right there, **Open in Immich** jumps to it.
+right there, **Open in Immich** jumps to it (see the link address above).
+
+## Videos stutter?
+
+Videos come through the app's server (your API key must never reach the
+browser), streamed piece by piece as the player asks for them – seeking works,
+nothing is kept in memory. Measured on a PC, this costs under 2 CPU seconds
+per GB passed through and answers a seek in about a millisecond more than
+Immich itself. A Raspberry Pi 4 is several times slower – roughly estimated a
+few percent of one core for a 1080p video, 15–20 % for a 100 Mbit/s 4K
+original. So stutter almost always comes from the **video file itself**:
+
+- **Immich plays the original when it made no copy of its own.** With Immich's
+  default transcode policy ("required") a 4K or high-bitrate H.264 video from
+  a phone or action cam is *not* converted – the browser gets the full
+  50–100 Mbit/s file. In Immich: *Administration → Settings → Video
+  Transcoding Settings → Transcode policy* **"Optimal"** (converts everything
+  above the target resolution, default 720p – 1080p is a good middle), then
+  run *Administration → Jobs → Transcode videos → Missing*. After that every
+  video plays from Immich's smaller copy – in Immich's own app too.
+- **Immich on a Raspberry Pi** converts slowly (no hardware encoder Immich can
+  use) – the job takes long, but it runs once per video.
+- **The device playing it:** a browser on a Raspberry Pi can't decode 4K
+  H.264 smoothly (the Pi 5 has no H.264 hardware decoder at all); the
+  converted copy fixes that too.
+- **The network:** a video travels Immich → app server → browser. On a Pi 3
+  (network and USB share one bus) or over Wi-Fi, a 100 Mbit/s original can be
+  more than the link carries; a converted copy is about 5–10 Mbit/s.
+
 
 ## When Immich is offline
 

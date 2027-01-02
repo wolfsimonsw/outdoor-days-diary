@@ -140,8 +140,10 @@
 - **Photos from Immich.** Connect your own Immich (per account, http is fine
   on a LAN or tailnet): the day view shows the pictures and videos taken
   during each activity and near it – by time and place, or for days without
-  times by place over the whole day – with a full-screen viewer. Keeps
-  working when Immich is offline.
+  times by place over the whole day – with a full-screen viewer and "Open in
+  Immich" links (an optional separate address for the browser, when Immich's
+  address only works for the server). Videos are streamed through the server
+  with seeking. Keeps working when Immich is offline.
 - **API for other tools**: per-account API keys with granular read-only scopes (activities, GPS
   tracks, gear, passes, training, family, profile, full export), optional expiry, revocable; a
   versioned, paginated JSON API under `/api/v1` – for Home Assistant, Grafana, scripts and backups

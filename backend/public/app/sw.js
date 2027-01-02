@@ -5,7 +5,12 @@
    - GET /api/days, /api/training, /api/crew, /api/gear, /api/passes, /api/milestones, /health: network first, the
      last answer when offline (read-only). Cleared on logout (message
      'logout' from the page). Everything else goes straight to the network.
-   - Map tiles are not cached (they belong to the providers). */
+   - Map tiles are not cached (they belong to the providers).
+   - Immich pictures and videos (/api/immich/assets/…) never pass the worker:
+     a video is many Range requests, and each one waiting for the worker adds
+     a delay. Browsers with static routing (Chrome/Edge 123+) skip the worker
+     for them entirely; the others get no answer from the fetch handler below,
+     so they go to the network unchanged. */
 const SHELL = 'odd-shell-v1';
 const DATA = 'odd-data-v1';
 const PRECACHE = ['/app/', '/app/app.css', '/app/sports.js', '/app/i18n.js', '/app/lib.js', '/app/charts.js', '/app/maps.js',
@@ -14,6 +19,11 @@ const PRECACHE = ['/app/', '/app/app.css', '/app/sports.js', '/app/i18n.js', '/a
 const DATA_PATHS = [/^\/api\/auth\/me$/, /^\/api\/days$/, /^\/api\/training$/, /^\/api\/crew$/, /^\/api\/gear$/, /^\/api\/passes$/, /^\/api\/milestones$/, /^\/health$/];
 
 self.addEventListener('install', (e) => {
+  if (e.addRoutes) {
+    try {
+      e.addRoutes({ condition: { urlPattern: '/api/immich/assets/*' }, source: 'network' }).catch(() => {});
+    } catch { /* an older form of the API: the fetch handler leaves them alone anyway */ }
+  }
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
@@ -42,6 +52,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/immich/')) return; // media and Range requests: straight to the network
   if (DATA_PATHS.some((r) => r.test(url.pathname))) {
     // one entry per path (the query only carries the time zone)
     e.respondWith(networkFirst(req, DATA, new Request(url.origin + url.pathname)));

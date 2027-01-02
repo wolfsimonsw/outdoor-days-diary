@@ -13,7 +13,17 @@
 // fileCreatedAt (UTC), localDateTime (the wall-clock time where it was taken,
 // written with a Z), exifInfo.latitude/longitude/timeZone, duration (ms since
 // v3.x, "H:MM:SS.ffffff" before). Key permissions: asset.read (search),
-// asset.view (thumbnails, video) – or "all".
+// asset.view (thumbnails, video) – or "all". GET /api/server/config (no key)
+// → { externalDomain } – Immich's own "External domain" setting (Administration
+// → Settings → Server), used for the "open in Immich" links. The web app shows
+// a picture at <web address>/photos/<id> (web/src/routes/(user)/photos/
+// [[assetId=id]] in v4.0.1).
+//
+// Two addresses (1.2.18): `url` is where THIS server reaches Immich (often a
+// Docker service name or a LAN address); the browser's links use `web_url`
+// (optional, typed in by the user), else Immich's external domain, else `url`
+// (linkBase). The key never goes to the browser, so videos always run through
+// this server (routes/immich.js).
 //
 // Matching (per activity, pure functions below):
 // - time: the activity's span – hand-entered time_from/time_to (local), else
@@ -78,10 +88,61 @@ function settings(userId) {
   return db.prepare('SELECT * FROM immich_settings WHERE user_id = ?').get(userId) || null;
 }
 
+/** Does the browser most likely fail to reach this address? localhost / a loopback
+    address (this server's own machine – inside a container that's the container) or a
+    one-word host name (a Docker service name such as "immich-server"). */
+function serverOnlyUrl(url) {
+  let h;
+  try { h = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  h = h.replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h === '::1' || /^127\./.test(h) || h === '0.0.0.0') return true;
+  return !h.includes('.') && !h.includes(':');
+}
+
+// Immich's "External domain" per server URL (GET /api/server/config), asked at
+// most once an hour; bounded (a few entries – one per saved Immich).
+const DOMAIN_TTL_MS = HOUR;
+const domains = new Map(); // url -> { value: '' | 'https://…', at }
+
+/** Immich's external domain for `url` ('' when none is set or Immich doesn't say). Never throws. */
+async function externalDomain(url, { force = false } = {}) {
+  const hit = domains.get(url);
+  if (!force && hit && Date.now() - hit.at < DOMAIN_TTL_MS) return hit.value;
+  let value = '';
+  try {
+    const c = await call(url, null, '/api/server/config');
+    value = (c && typeof c.externalDomain === 'string' && normalizeUrl(c.externalDomain)) || '';
+  } catch {
+    if (hit) return hit.value; // keep the last answer while Immich is away
+  }
+  domains.delete(url);
+  domains.set(url, { value, at: Date.now() });
+  while (domains.size > 50) domains.delete(domains.keys().next().value);
+  return value;
+}
+
+/** Where the browser's "open in Immich" links point: web_url › Immich's external domain › url. */
+function linkBase(row) {
+  if (!row) return '';
+  return row.web_url || domains.get(row.url)?.value || row.url;
+}
+
 /** What the browser may see (never the key). */
 function publicSettings(row) {
-  if (!row) return { configured: false, url: '', enabled: false, radius_km: 5, key_last4: null };
-  return { configured: true, url: row.url, enabled: row.enabled === 1, radius_km: row.radius_km, key_last4: row.api_key.slice(-4) };
+  if (!row) return { configured: false, url: '', web_url: '', link_base: '', link_source: null, link_warn: false, enabled: false, radius_km: 5, key_last4: null };
+  const base = linkBase(row);
+  const source = row.web_url ? 'web_url' : domains.get(row.url)?.value ? 'immich' : 'url';
+  return {
+    configured: true,
+    url: row.url,
+    web_url: row.web_url || '',
+    link_base: base, // what the links use right now
+    link_source: source,
+    link_warn: source === 'url' && serverOnlyUrl(row.url), // the links likely don't work in the browser
+    enabled: row.enabled === 1,
+    radius_km: row.radius_km,
+    key_last4: row.api_key.slice(-4),
+  };
 }
 
 /* ---------------- client ---------------- */
@@ -133,6 +194,7 @@ async function checkConnection(url, key) {
     const v = await call(url, null, '/api/server/version');
     if (v && v.major != null) version = `${v.major}.${v.minor}.${v.patch}`;
   } catch { /* older or locked down: not needed */ }
+  await externalDomain(url, { force: true });
   return { version };
 }
 
@@ -418,6 +480,7 @@ async function ping(cfg, userId) {
       const r = await call(cfg.url, null, '/api/server/ping');
       if (!r || r.res !== 'pong') throw new ImmichError(`${cfg.url} does not answer like an Immich server`, 'not_immich');
       if (healthOf(userId).lastErrorCode !== 'unauthorized' && healthOf(userId).lastErrorCode !== 'forbidden') noteOk(userId);
+      await externalDomain(cfg.url);
     } catch (e) { noteFailure(userId, e); }
   }
   return healthStatus(userId);
@@ -508,12 +571,13 @@ async function matchActivities(cfg, userId, acts, zone) {
   let found = { assets: [], stale: false, at: null };
   if (ranges.length) {
     const range = [Math.min(...ranges.map((r) => r[0])), Math.max(...ranges.map((r) => r[1]))];
-    found = await cachedSearch(cfg, userId, range);
+    // Immich's external domain (for the links) is asked alongside, at most hourly
+    [found] = await Promise.all([cachedSearch(cfg, userId, range), cfg.web_url || breakerOpen(userId) ? null : externalDomain(cfg.url)]);
   }
   const radius = Number(cfg.radius_km) > 0 ? Number(cfg.radius_km) : 5;
   const activities = {};
   acts.forEach((a, i) => {
-    activities[a.id] = { assets: matchAssets(found.assets, wins[i], activityArea(a, a.bboxes), radius, cfg.url), mode: wins[i]?.mode || null };
+    activities[a.id] = { assets: matchAssets(found.assets, wins[i], activityArea(a, a.bboxes), radius, linkBase(cfg)), mode: wins[i]?.mode || null };
   });
   return { activities, stale: found.stale, fetched_at: found.at ? new Date(found.at).toISOString() : null };
 }
@@ -522,6 +586,9 @@ module.exports = {
   ImmichError,
   UUID_RE,
   normalizeUrl,
+  serverOnlyUrl,
+  externalDomain,
+  linkBase,
   settings,
   publicSettings,
   checkConnection,

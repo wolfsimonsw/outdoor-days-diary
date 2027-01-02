@@ -1,7 +1,8 @@
 // The user's Immich (see immich.js), mounted at /api/immich:
-//   GET    /settings              { configured, url, enabled, radius_km, key_last4, status }
+//   GET    /settings              { configured, url, web_url, link_base, link_source, link_warn,
+//                                   enabled, radius_km, key_last4, status }
 //   GET    /status                a quick ping (breaker respected) → { online, last_ok, last_error, … }
-//   PUT    /settings              { url, api_key?, enabled?, radius_km?, test? } – a new URL or key
+//   PUT    /settings              { url, web_url?, api_key?, enabled?, radius_km?, test? } – a new URL or key
 //                                 is checked with Immich first (test: true checks the saved ones,
 //                                 test: false saves without asking – Immich offline right now)
 //   DELETE /settings
@@ -12,13 +13,14 @@
 //                                 | { activities: {}, unavailable: true, reason }
 //   POST   /ticket                { ticket } – stands in for the session in <img>/<video> URLs (1 h)
 //   GET    /assets/:id/thumbnail?size=thumbnail|preview&t=<ticket>
-//   GET    /assets/:id/video?t=<ticket>   (Range passed through)
+//   GET    /assets/:id/video?t=<ticket>   (Range passed through: 206 + Content-Range as Immich sends them)
 // tz = the browser's time zone (IANA name): converts hand-entered local times
 // and track times into each other when a track has no offset of its own.
 // Immich being offline is normal (a NAS asleep): the day view gets 200 with
 // the last good answer (stale) or `unavailable`, media 503 at once – never a hang.
 const crypto = require('crypto');
-const { Readable } = require('stream');
+const http = require('http');
+const https = require('https');
 const { pipeline } = require('stream/promises');
 const express = require('express');
 const { db } = require('../db');
@@ -81,6 +83,12 @@ router.put('/settings', express.json(), async (req, res, next) => {
     const row = immich.settings(userId);
     const url = b.url === undefined && row ? row.url : immich.normalizeUrl(b.url);
     if (!url) return res.status(400).json({ error: 'Invalid Immich URL (http:// or https://)', code: 'invalid' });
+    // the address for the browser's links: optional, not checked from here (only the browser may reach it)
+    let webUrl = row ? row.web_url || null : null;
+    if (b.web_url !== undefined) {
+      webUrl = b.web_url === null || String(b.web_url).trim() === '' ? null : immich.normalizeUrl(b.web_url);
+      if (webUrl === null && b.web_url !== null && String(b.web_url).trim() !== '') return res.status(400).json({ error: 'Invalid Immich link address (http:// or https://)', code: 'invalid' });
+    }
     const newKey = typeof b.api_key === 'string' ? b.api_key.trim() : '';
     if (newKey && (newKey.length > 512 || /\s/.test(newKey))) return res.status(400).json({ error: 'Invalid API key', code: 'invalid' });
     if (!row && !newKey) return res.status(400).json({ error: 'API key missing', code: 'invalid' });
@@ -115,10 +123,10 @@ router.put('/settings', express.json(), async (req, res, next) => {
       }
     }
     if (!row) {
-      db.prepare('INSERT INTO immich_settings (user_id, url, api_key, enabled, radius_km) VALUES (?, ?, ?, ?, ?)').run(userId, url, key, enabled, radius);
+      db.prepare('INSERT INTO immich_settings (user_id, url, web_url, api_key, enabled, radius_km) VALUES (?, ?, ?, ?, ?, ?)').run(userId, url, webUrl, key, enabled, radius);
     } else {
-      db.prepare("UPDATE immich_settings SET url = ?, api_key = ?, enabled = ?, radius_km = ?, updated_at = datetime('now') WHERE user_id = ?")
-        .run(url, key, enabled, radius, userId);
+      db.prepare("UPDATE immich_settings SET url = ?, web_url = ?, api_key = ?, enabled = ?, radius_km = ?, updated_at = datetime('now') WHERE user_id = ?")
+        .run(url, webUrl, key, enabled, radius, userId);
     }
     immich.invalidate(userId, { cache: changed });
     if (checked) immich.noteOk(userId);
@@ -171,7 +179,41 @@ router.get('/day/:dayId', async (req, res, next) => {
 });
 
 // ---- Media, streamed through with the user's key ----
-const PASS_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
+// The key never reaches the browser, so every picture and video runs through
+// here. node:http straight into the response, read in 256 KB pieces (no web
+// streams: fetch + Readable.fromWeb cost ~30 % more JS CPU per byte, ~15 % more
+// in all – measured; it counts on a Pi),
+// backpressure by pipeline (a paused <video> pauses the read from Immich, so
+// memory stays flat), kept-alive connections (a video is many Range requests),
+// never compressed (the gzip in index.js only touches res.json).
+// the raw body goes through unchanged (no Accept-Encoding is sent, so Immich doesn't compress; if it does, the encoding goes along)
+const PASS_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-encoding', 'etag', 'last-modified'];
+const AGENT_OPTS = { keepAlive: true, keepAliveMsecs: 15000, maxSockets: 16, maxFreeSockets: 4, timeout: 60000 };
+const agents = { 'http:': new http.Agent(AGENT_OPTS), 'https:': new https.Agent(AGENT_OPTS) };
+
+/** GET `url` → the IncomingMessage once its headers are in. Follows up to 3
+    redirects on the same host (http → https behind a reverse proxy), no others:
+    the key goes along. */
+function upstreamGet(url, headers, signal, redirects = 3) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(url); } catch (e) { reject(e); return; }
+    const mod = u.protocol === 'https:' ? https : http;
+    const req = mod.request(u, { method: 'GET', headers, agent: agents[u.protocol], signal, highWaterMark: 256 * 1024 }, (up) => {
+      if ([301, 302, 303, 307, 308].includes(up.statusCode) && up.headers.location && redirects > 0) {
+        up.resume();
+        let next = null;
+        try { next = new URL(up.headers.location, u); } catch { /* below */ }
+        if (!next || next.hostname !== u.hostname || !/^https?:$/.test(next.protocol)) { reject(new Error('redirected elsewhere')); return; }
+        upstreamGet(next.href, headers, signal, redirects - 1).then(resolve, reject);
+        return;
+      }
+      resolve(up);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
 
 const offline = (res) => res.status(503).set({ 'Retry-After': '60', 'Cache-Control': 'no-store' }).json({ error: 'Immich is not reachable', code: 'immich_unreachable' });
 
@@ -183,14 +225,14 @@ async function proxy(req, res, path, { range = false } = {}) {
   if (immich.breakerOpen(userId)) return offline(res); // down a moment ago: answer at once
   const ac = new AbortController();
   let gone = false;
-  res.on('close', () => { gone = true; ac.abort(); });
+  res.on('close', () => { if (!res.writableFinished) { gone = true; ac.abort(); } });
   const timer = setTimeout(() => ac.abort(), MEDIA_TIMEOUT_MS); // until the first byte only
   const headers = { 'x-api-key': cfg.api_key, Accept: '*/*' };
   if (range && typeof req.headers.range === 'string') headers.Range = req.headers.range;
   if (typeof req.headers['if-none-match'] === 'string') headers['If-None-Match'] = req.headers['if-none-match'];
   let up;
   try {
-    up = await fetch(cfg.url + path, { headers, signal: ac.signal });
+    up = await upstreamGet(cfg.url + path, headers, ac.signal);
   } catch {
     clearTimeout(timer);
     if (gone) return;
@@ -199,27 +241,24 @@ async function proxy(req, res, path, { range = false } = {}) {
     return;
   }
   clearTimeout(timer);
-  if (up.status >= 500) {
-    await up.body?.cancel().catch(() => {});
-    immich.noteFailure(userId, new immich.ImmichError(`Immich answered HTTP ${up.status}`, 'http', up.status));
+  const status = up.statusCode;
+  if (status >= 500) {
+    up.resume();
+    immich.noteFailure(userId, new immich.ImmichError(`Immich answered HTTP ${status}`, 'http', status));
     return offline(res);
   }
-  if (up.status === 304) { await up.body?.cancel().catch(() => {}); return res.status(304).end(); }
-  if (!up.ok) {
-    await up.body?.cancel().catch(() => {});
-    const code = up.status === 401 ? 'immich_unauthorized' : up.status === 403 ? 'immich_forbidden' : up.status === 416 ? 'range' : 'not_found';
-    return res.status(code === 'not_found' ? 404 : code === 'range' ? 416 : 502).json({ error: `Immich answered HTTP ${up.status}`, code });
+  if (status === 304) { up.resume(); return res.status(304).end(); }
+  if (status < 200 || status >= 300) {
+    up.resume();
+    const code = status === 401 ? 'immich_unauthorized' : status === 403 ? 'immich_forbidden' : status === 416 ? 'range' : 'not_found';
+    return res.status(code === 'not_found' ? 404 : code === 'range' ? 416 : 502).json({ error: `Immich answered HTTP ${status}`, code });
   }
   immich.noteOk(userId);
-  res.status(up.status);
-  for (const h of PASS_HEADERS) {
-    const v = up.headers.get(h);
-    if (v && !(h === 'content-length' && up.headers.get('content-encoding'))) res.set(h, v);
-  }
+  res.status(status); // 206 stays 206, with Immich's Content-Range
+  for (const h of PASS_HEADERS) if (up.headers[h]) res.set(h, up.headers[h]);
   res.set('Cache-Control', 'private, max-age=86400');
-  if (!up.body) return res.end();
   try {
-    await pipeline(Readable.fromWeb(up.body), res);
+    await pipeline(up, res);
   } catch { /* the browser went away (video seeking does that all the time) or Immich did */ }
 }
 
